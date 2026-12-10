@@ -10,7 +10,9 @@
 use std::sync::Mutex;
 
 use windows::Win32::Foundation::{HWND, LPARAM};
-use windows::Win32::UI::Shell::{ABM_GETSTATE, ABM_SETSTATE, ABS_AUTOHIDE, APPBARDATA, SHAppBarMessage};
+use windows::Win32::UI::Shell::{
+    ABM_GETSTATE, ABM_SETSTATE, ABS_ALWAYSONTOP, ABS_AUTOHIDE, APPBARDATA, SHAppBarMessage,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     FindWindowExW, GetForegroundWindow, IsWindowVisible, SW_HIDE, SW_SHOW, ShowWindow,
 };
@@ -62,6 +64,19 @@ pub fn has_keyboard_focus() -> bool {
     // SAFETY: no parameters; returns the window the user is working in.
     let foreground_window = unsafe { GetForegroundWindow() };
     all_taskbars().contains(&foreground_window)
+}
+
+/// Shows the taskbar after a Vision that hid it was stopped without closing normally (by the
+/// installer or the uninstaller). Its original state was only known to that Vision, so the
+/// Windows default is used: always shown.
+pub fn show_after_vision_was_stopped() {
+    for taskbar in all_taskbars() {
+        // SAFETY: showing a window is always allowed; `taskbar` is a window handle from FindWindowExW.
+        let _ = unsafe { ShowWindow(taskbar, SW_SHOW) };
+    }
+    if let Some(main_taskbar) = main_taskbar() {
+        set_taskbar_state(main_taskbar, ABS_ALWAYSONTOP);
+    }
 }
 
 pub fn keep_hidden() {

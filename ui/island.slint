@@ -459,13 +459,6 @@ component ClaudeTab {
             horizontal-stretch: 1;
             alignment: start;
 
-            Text {
-                text: "Sessions";
-                color: Theme.data.island-text-secondary;
-                font-size: 11px;
-                font-weight: 600;
-            }
-
             if LiveData.claude-account != ClaudeAccountState.checking: HorizontalLayout {
                 spacing: 8px;
 
@@ -486,6 +479,13 @@ component ClaudeTab {
                     selected: LiveData.claude-account != ClaudeAccountState.signed-in;
                     clicked => { LiveData.claude-account-button(); }
                 }
+            }
+
+            Text {
+                text: "Sessions";
+                color: Theme.data.island-text-secondary;
+                font-size: 11px;
+                font-weight: 600;
             }
 
             if LiveData.claude-sessions.length == 0: Text {

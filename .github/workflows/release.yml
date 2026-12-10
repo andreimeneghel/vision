@@ -44,7 +44,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # The same program twice: Vision-Setup.exe shows the installer (see src/installer.rs),
+          # vision.exe is what running copies download to update themselves (src/updater.rs).
           cp target/release/vision.exe vision.exe
-          gh release create "$GITHUB_REF_NAME" vision.exe \
+          cp target/release/vision.exe Vision-Setup.exe
+          gh release create "$GITHUB_REF_NAME" Vision-Setup.exe vision.exe \
             --title "Vision ${GITHUB_REF_NAME#v}" \
             --generate-notes

@@ -20,9 +20,9 @@ use crate::dock;
 use crate::settings::{self, DockItemSettings};
 use crate::theme;
 use crate::ui::{
-    self, ClaudeAccountState, ClaudeActivity, ClaudeLimit, ClaudeSession, ClaudeUsage, DateInfo, DockWindow, IslandTab, IslandWindow,
-    LiveData, MediaInfo, MenuWindow, NetworkConnection, ShelfFile, SplashWindow, SystemInfo, Theme, ThemeData,
-    TimerInfo, TimerState, WeatherCondition, WeatherInfo,
+    self, ClaudeAccountState, ClaudeActivity, ClaudeLimit, ClaudeSession, ClaudeUsage, DateInfo, DockWindow, IslandTab,
+    IslandWindow, LiveData, MediaInfo, MenuWindow, NetworkConnection, SetupWindow, ShelfFile, SplashWindow, SystemInfo,
+    Theme, ThemeData, TimerInfo, TimerState, WeatherCondition, WeatherInfo,
 };
 use crate::windows_api::icons;
 
@@ -140,6 +140,24 @@ pub fn save_screenshots(folder: &Path) -> Result<()> {
     splash.set_appeared(true);
     splash.show()?;
     camera.save(&splash_window, (280.0, 360.0), &folder.join("opening.png"))?;
+
+    // ---- Installer ----
+    let setup = SetupWindow::new()?;
+    let setup_window = camera.window_of_last_component()?;
+    setup.set_version("version 0.2.0".into());
+    setup.set_install_folder("C:\\Users\\you\\AppData\\Local\\Programs\\vision".into());
+    setup.set_claude_code_found(true);
+    setup.show()?;
+    camera.save(&setup_window, (480.0, 680.0), &folder.join("installer.png"))?;
+
+    // ---- Installer ----
+    let setup = SetupWindow::new()?;
+    let setup_window = camera.window_of_last_component()?;
+    setup.set_version("version 0.2.0".into());
+    setup.set_install_folder("C:\\Users\\you\\AppData\\Local\\Programs\\vision".into());
+    setup.set_claude_code_found(true);
+    setup.show()?;
+    camera.save(&setup_window, (480.0, 680.0), &folder.join("installer.png"))?;
 
     Ok(())
 }

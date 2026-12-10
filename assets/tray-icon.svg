@@ -1,5 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-  <!-- A white island (pill) floating over a dock (bar): the two parts of Vision. -->
-  <rect x="14" y="10" width="36" height="14" rx="7" fill="#FFFFFF"/>
-  <rect x="6" y="38" width="52" height="16" rx="6" fill="#FFFFFF" fill-opacity="0.7"/>
+  <!-- The Vision logo (assets/logo.svg) made simple enough to read at 16 pixels:
+       the island at the top and the dock at the bottom of a blue screen. -->
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2AA7FF"/>
+      <stop offset="1" stop-color="#5B4BEB"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#background)"/>
+  <rect x="16" y="9" width="32" height="11" rx="5.5" fill="#05060A"/>
+  <rect x="10" y="40" width="44" height="14" rx="6" fill="#FFFFFF" fill-opacity="0.9"/>
 </svg>

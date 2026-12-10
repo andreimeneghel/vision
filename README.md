@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/logo.png" alt="Vision logo" width="112">
+
 # Vision
 
 **English** · [Português](README.pt-BR.md)
@@ -85,12 +87,22 @@ Right-click the tray icon for a plain Windows menu.
 
 ## Install
 
-1. Download `vision.exe` from the [latest release](https://github.com/andreimeneghel/vision/releases/latest).
-2. Put it in a folder of your own, for example `%LOCALAPPDATA%\Programs\vision\`.
-3. Run it. Vision appears in the tray; click its icon and turn on **Autostart** if you want.
+<img src="docs/screenshots/installer.png" alt="The Vision installer" width="320" align="right">
+
+1. Download **`Vision-Setup.exe`** from the [latest release](https://github.com/andreimeneghel/vision/releases/latest).
+2. Open it and choose how you want Vision: the taskbar hidden, the dock hiding itself, the
+   island, starting with Windows, Claude Code status, dark or light. Everything is already set
+   the way most people like it, so you can just press **Install**.
+3. Vision opens. Click its icon in the tray for the menu.
+
+It installs for your user only, without administrator rights, adds Vision to the Start menu
+and to **Settings > Apps** (uninstall from there; your settings are kept). Running the
+installer again updates Vision and starts from your current choices.
 
 Windows SmartScreen may warn about an unknown publisher the first time, because the program
 is not signed. Choose **More info > Run anyway**, or build it yourself (below).
+
+<br clear="right">
 
 ### Build from source
 

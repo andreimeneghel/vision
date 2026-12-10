@@ -23,12 +23,14 @@
 
 mod claude;
 mod claude_account;
+mod claude_setup;
 mod clipboard_history;
 mod countdown;
 mod dock;
 mod dock_auto_hide;
 mod dock_menu;
 mod file_shelf;
+mod installer;
 mod island;
 mod live_data;
 mod media;
@@ -87,6 +89,15 @@ fn main() -> Result<()> {
         std::io::stdin().read_to_string(&mut status_json)?;
         println!("{}", claude::record_status_line(&status_json)?);
         return Ok(());
+    }
+
+    // `Vision-Setup.exe` (or `vision.exe install`) is the installer; Windows' Uninstall button
+    // runs `vision.exe uninstall`. See installer.rs.
+    if installer::is_setup_program() || std::env::args().nth(1).as_deref() == Some("install") {
+        return installer::run();
+    }
+    if std::env::args().nth(1).as_deref() == Some("uninstall") {
+        return installer::uninstall();
     }
 
     // `vision.exe screenshots <folder>` draws the windows with sample data for the README.
@@ -213,9 +224,17 @@ fn run_app() -> Result<()> {
 
     let app_for_tools = Rc::clone(&app);
     let tools_timer = Timer::default();
+    // The installer asks a running Vision to close before replacing it.
+    let quit_requests = single_instance::QuitRequests::listen();
     tools_timer.start(TimerMode::Repeated, TOOLS_UPDATE_INTERVAL, move || {
         tools.refresh();
         app_for_tools.hide_during_full_screen();
+        if quit_requests
+            .as_ref()
+            .is_some_and(single_instance::QuitRequests::received)
+        {
+            quit();
+        }
     });
 
     let app_for_status = Rc::clone(&app);

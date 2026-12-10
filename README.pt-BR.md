@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/logo.png" alt="Logo do Vision" width="112">
+
 # Vision
 
 [English](README.md) · **Português**
@@ -84,13 +86,23 @@ O clique direito no ícone da bandeja abre um menu simples do Windows.
 
 ## Instalar
 
-1. Baixe o `vision.exe` da [última versão](https://github.com/andreimeneghel/vision/releases/latest).
-2. Coloque numa pasta sua, por exemplo `%LOCALAPPDATA%\Programs\vision\`.
-3. Abra. O Vision aparece na bandeja; clique no ícone e ligue o **Autostart** se quiser.
+<img src="docs/screenshots/installer.png" alt="O instalador do Vision" width="320" align="right">
+
+1. Baixe o **`Vision-Setup.exe`** da [última versão](https://github.com/andreimeneghel/vision/releases/latest).
+2. Abra e escolha como quer o Vision: barra de tarefas escondida, dock que some sozinho, a
+   ilha, iniciar com o Windows, status do Claude Code, tema escuro ou claro. Já vem tudo do
+   jeito que a maioria gosta, então é só apertar **Install**.
+3. O Vision abre. Clique no ícone dele na bandeja para o menu.
+
+Ele instala só para o seu usuário, sem pedir administrador, aparece no Menu Iniciar e em
+**Configurações > Aplicativos** (desinstale por lá; suas configurações ficam guardadas).
+Abrir o instalador de novo atualiza o Vision e começa das suas escolhas atuais.
 
 Na primeira vez, o Windows SmartScreen pode avisar sobre um editor desconhecido, porque o
 programa não é assinado. Escolha **Mais informações > Executar assim mesmo**, ou compile
 você mesmo (abaixo).
+
+<br clear="right">
 
 ### Compilar do código
 

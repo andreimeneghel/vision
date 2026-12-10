@@ -9,6 +9,7 @@ pub mod clipboard;
 pub mod clock;
 pub mod cursor;
 pub mod icons;
+pub mod install;
 pub mod keyboard;
 pub mod media;
 pub mod running_apps;

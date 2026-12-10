@@ -18,18 +18,22 @@ pub fn is_enabled() -> bool {
 
 /// Starts this copy of Vision when the user signs in to Windows (or stops doing so).
 pub fn set_enabled(enabled: bool) -> Result<()> {
-    if !enabled {
-        // SAFETY: both names are valid wide string literals.
-        let result = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN_KEY, VALUE_NAME) };
-        // "Not found" means it was already off, which is what we wanted.
-        if result.is_err() && is_enabled() {
-            return Err(windows::core::Error::from(result.to_hresult()))
-                .context("could not turn off start with Windows");
-        }
-        return Ok(());
+    if enabled {
+        let program_path = std::env::current_exe().context("could not find Vision's own program file")?;
+        return enable_for(&program_path);
     }
+    // SAFETY: both names are valid wide string literals.
+    let result = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN_KEY, VALUE_NAME) };
+    // "Not found" means it was already off, which is what we wanted.
+    if result.is_err() && is_enabled() {
+        return Err(windows::core::Error::from(result.to_hresult())).context("could not turn off start with Windows");
+    }
+    Ok(())
+}
 
-    let program_path = std::env::current_exe().context("could not find Vision's own program file")?;
+/// Starts `program_path` when the user signs in to Windows (the installer uses this for the
+/// installed copy).
+pub fn enable_for(program_path: &std::path::Path) -> Result<()> {
     // Quotes keep paths with spaces working.
     let command: Vec<u16> = format!("\"{}\"", program_path.display())
         .encode_utf16()

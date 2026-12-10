@@ -122,20 +122,10 @@ export component MenuWindow inherits Window {
             HorizontalLayout {
                 spacing: 10px;
 
-                // A tiny island as the logo.
-                Rectangle {
-                    width: 30px;
-                    height: 30px;
-                    border-radius: 9px;
-                    background: #000000;
-
-                    Rectangle {
-                        y: 8px;
-                        width: 18px;
-                        height: 6px;
-                        border-radius: 3px;
-                        background: #FFFFFF;
-                    }
+                Image {
+                    source: @image-url("../assets/logo.svg");
+                    width: 32px;
+                    height: 32px;
                 }
                 VerticalLayout {
                     alignment: center;

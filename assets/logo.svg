@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- The Vision logo: the island at the top of a screen and the dock at the bottom.
+       Used for the program icon (assets/vision.ico), the opening card, the installer and the menu. -->
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2AA7FF"/>
+      <stop offset="0.55" stop-color="#0A6CFF"/>
+      <stop offset="1" stop-color="#5B4BEB"/>
+    </linearGradient>
+    <radialGradient id="shine" cx="0.3" cy="0.12" r="0.75">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.16"/>
+    </linearGradient>
+  </defs>
+
+  <!-- The screen. -->
+  <rect x="16" y="16" width="480" height="480" rx="116" fill="url(#background)"/>
+  <rect x="16" y="16" width="480" height="480" rx="116" fill="url(#shine)"/>
+
+  <!-- The island, with a small light for "something is happening". -->
+  <rect x="146" y="70" width="220" height="70" rx="35" fill="#05060A"/>
+  <circle cx="322" cy="105" r="11" fill="#5BE37D"/>
+
+  <!-- The dock: a glass bar with three apps; the middle one is magnified under the mouse. -->
+  <rect x="70" y="330" width="372" height="112" rx="38" fill="url(#glass)" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="3"/>
+  <rect x="112" y="362" width="62" height="62" rx="18" fill="#FFD43B"/>
+  <rect x="212" y="336" width="88" height="88" rx="24" fill="#FFFFFF"/>
+  <rect x="338" y="362" width="62" height="62" rx="18" fill="#FF4F7B"/>
+</svg>

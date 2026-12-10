@@ -1,0 +1,400 @@
+// The installer window (Vision-Setup.exe): choose the options, install, done.
+// The steps are in src/installer.rs.
+//
+// Colors are fixed (not from the theme): the user has not chosen a theme yet.
+
+import { FluentIcon } from "components.slint";
+
+export enum SetupStep {
+    choose,
+    installing,
+    done,
+    failed,
+}
+
+// An on / off switch, like the ones in Windows Settings.
+component Switch {
+    in-out property <bool> on;
+
+    width: 40px;
+    height: 22px;
+
+    Rectangle {
+        border-radius: self.height / 2;
+        background: on ? #0A84FF : #FFFFFF26;
+        animate background { duration: 150ms; }
+    }
+    Rectangle {
+        x: on ? parent.width - self.width - 3px : 3px;
+        y: 3px;
+        width: parent.height - 6px;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: #FFFFFF;
+        animate x { duration: 150ms; easing: ease-in-out; }
+    }
+    TouchArea {
+        clicked => { root.on = !root.on; }
+    }
+}
+
+// One option: a title, a short explanation and a switch.
+component Option {
+    in property <string> glyph;
+    in property <string> title;
+    in property <string> explanation;
+    in-out property <bool> on;
+
+    min-height: 58px;
+
+    Rectangle {
+        border-radius: 14px;
+        background: touch.has-hover ? #FFFFFF14 : #FFFFFF0D;
+        animate background { duration: 120ms; }
+    }
+    // Clicking anywhere on the row flips the switch.
+    touch := TouchArea {
+        clicked => { root.on = !root.on; }
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
+
+        FluentIcon {
+            text: glyph;
+            font-size: 16px;
+            color: #FFFFFFCC;
+            width: 20px;
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+
+            Text {
+                text: title;
+                color: #FFFFFF;
+                font-size: 13px;
+                font-weight: 600;
+            }
+            Text {
+                text: explanation;
+                color: #FFFFFF8C;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+
+            Switch {
+                on <=> root.on;
+            }
+        }
+    }
+}
+
+component Button {
+    in property <string> text;
+    in property <bool> primary;
+    callback clicked();
+
+    min-width: label.preferred-width + 36px;
+    height: 38px;
+
+    Rectangle {
+        border-radius: 12px;
+        background: primary ? (touch.has-hover ? #3D9CFF : #0A84FF) : (touch.has-hover ? #FFFFFF26 : #FFFFFF14);
+        animate background { duration: 120ms; }
+    }
+    label := Text {
+        text: root.text;
+        color: #FFFFFF;
+        font-size: 13px;
+        font-weight: 600;
+    }
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+// The Vision logo (assets/logo.svg).
+component Logo {
+    in property <length> size: 64px;
+
+    Image {
+        source: @image-url("../assets/logo.svg");
+        width: size;
+        height: size;
+    }
+}
+
+export component SetupWindow inherits Window {
+    in property <string> version;
+    // Where Vision goes, for example C:\Users\Ana\AppData\Local\Programs\vision.
+    in property <string> install-folder;
+    // True when Vision is already installed: the button says "Update".
+    in property <bool> already-installed;
+    in property <bool> claude-code-found;
+
+    in-out property <bool> hide-taskbar: true;
+    in-out property <bool> auto-hide-dock: true;
+    in-out property <bool> show-island: true;
+    in-out property <bool> start-with-windows: true;
+    in-out property <bool> connect-claude: true;
+    in-out property <bool> light-theme: false;
+
+    in property <SetupStep> step: SetupStep.choose;
+    // What the installer is doing, or what went wrong.
+    in property <string> message;
+
+    callback install();
+    callback close-requested();
+    // The title area was pressed: Rust lets Windows move the window with the mouse.
+    callback move-window();
+
+    title: "Vision Setup";
+    no-frame: true;
+    background: transparent;
+    default-font-family: "Segoe UI Variable Text";
+    width: 480px;
+    height: 680px;
+
+    Rectangle {
+        border-radius: 22px;
+        background: #1C1C1E;
+        border-width: 1px;
+        border-color: #FFFFFF1F;
+        clip: true;
+
+        // A soft blue glow behind the logo.
+        Rectangle {
+            y: -160px;
+            height: 360px;
+            background: @radial-gradient(circle, #0A84FF40 0%, #0A84FF00 60%);
+        }
+
+        // Anywhere on the top part moves the window, like a title bar.
+        TouchArea {
+            height: 150px;
+            y: 0px;
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
+                    root.move-window();
+                }
+            }
+        }
+
+        // Close button.
+        Rectangle {
+            x: parent.width - self.width - 14px;
+            y: 14px;
+            width: 30px;
+            height: 30px;
+            border-radius: self.width / 2;
+            background: close-touch.has-hover ? #FFFFFF26 : transparent;
+            visible: step != SetupStep.installing;
+
+            FluentIcon {
+                // "Cancel"
+                text: "\u{E711}";
+                font-size: 11px;
+                color: #FFFFFFCC;
+            }
+            close-touch := TouchArea {
+                clicked => { root.close-requested(); }
+            }
+        }
+
+        VerticalLayout {
+            padding: 28px;
+            padding-top: 36px;
+            spacing: 18px;
+
+            // ---- Header ----
+            VerticalLayout {
+                spacing: 10px;
+
+                HorizontalLayout {
+                    alignment: center;
+
+                    Logo { size: 68px; }
+                }
+                Text {
+                    text: "Vision";
+                    color: #FFFFFF;
+                    font-size: 26px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: "A Dynamic Island and a dock for Windows · " + version;
+                    color: #FFFFFF8C;
+                    font-size: 12px;
+                    horizontal-alignment: center;
+                }
+            }
+
+            // ---- Options ----
+            if step == SetupStep.choose: VerticalLayout {
+                spacing: 8px;
+
+                Option {
+                    // "Full screen"
+                    glyph: "\u{E740}";
+                    title: "Hide the Windows taskbar";
+                    explanation: "The dock takes its place. It comes back when Vision closes.";
+                    on <=> root.hide-taskbar;
+                }
+                Option {
+                    // "View all"
+                    glyph: "\u{E8A9}";
+                    title: "Hide the dock when not in use";
+                    explanation: "Touch the bottom of the screen to bring it back, like on a Mac.";
+                    on <=> root.auto-hide-dock;
+                }
+                Option {
+                    // "TV monitor"
+                    glyph: "\u{E7F4}";
+                    title: "Show the Dynamic Island";
+                    explanation: "Music, timer, files and Claude Code at the top of the screen.";
+                    on <=> root.show-island;
+                }
+                Option {
+                    // "Power button"
+                    glyph: "\u{E7E8}";
+                    title: "Start with Windows";
+                    explanation: "Open Vision when you sign in.";
+                    on <=> root.start-with-windows;
+                }
+                Option {
+                    // "Robot"
+                    glyph: "\u{E99A}";
+                    title: "Show Claude Code status";
+                    explanation: claude-code-found
+                        ? "Adds Vision to Claude Code's hooks and status line."
+                        : "Claude Code was not found; this can be turned on later.";
+                    on <=> root.connect-claude;
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    padding-top: 4px;
+
+                    Text {
+                        text: "Look";
+                        color: #FFFFFF8C;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    Button {
+                        text: "Dark";
+                        primary: !root.light-theme;
+                        clicked => { root.light-theme = false; }
+                    }
+                    Button {
+                        text: "Light";
+                        primary: root.light-theme;
+                        clicked => { root.light-theme = true; }
+                    }
+                }
+            }
+
+            // ---- Installing, done, failed ----
+            if step != SetupStep.choose: VerticalLayout {
+                alignment: center;
+                spacing: 16px;
+                vertical-stretch: 1;
+
+                if step == SetupStep.installing: HorizontalLayout {
+                    alignment: center;
+
+                    Rectangle {
+                        width: 160px;
+                        height: 4px;
+                        border-radius: 2px;
+                        background: #FFFFFF26;
+                        clip: true;
+
+                        Rectangle {
+                            // 0 to 1 and back, once per 1.2 seconds.
+                            private property <float> swing: (1 - cos(animation-tick() / 1200ms * 360deg)) / 2;
+                            x: (parent.width - self.width) * swing;
+                            width: 48px;
+                            height: parent.height;
+                            border-radius: 2px;
+                            background: #0A84FF;
+                        }
+                    }
+                }
+                if step == SetupStep.done || step == SetupStep.failed: HorizontalLayout {
+                    alignment: center;
+
+                    Rectangle {
+                        width: 64px;
+                        height: 64px;
+                        border-radius: self.width / 2;
+                        background: step == SetupStep.done ? #30D158 : #FF453A;
+
+                        FluentIcon {
+                            // "Check mark" or "Error"
+                            text: step == SetupStep.done ? "\u{E73E}" : "\u{E783}";
+                            font-size: 26px;
+                            color: #FFFFFF;
+                        }
+                    }
+                }
+                Text {
+                    text: step == SetupStep.done ? "Vision is ready" : step == SetupStep.failed ? "Something went wrong" : "Installing…";
+                    color: #FFFFFF;
+                    font-size: 18px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: message;
+                    color: #FFFFFF8C;
+                    font-size: 12px;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+            }
+
+            // ---- Footer ----
+            if step == SetupStep.choose: VerticalLayout {
+                spacing: 10px;
+
+                Text {
+                    text: "Installs for you only, no administrator needed:\n" + install-folder;
+                    color: #FFFFFF66;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+
+                    Button {
+                        text: "Cancel";
+                        clicked => { root.close-requested(); }
+                    }
+                    Button {
+                        text: already-installed ? "Update" : "Install";
+                        primary: true;
+                        clicked => { root.install(); }
+                    }
+                }
+            }
+            if step == SetupStep.done || step == SetupStep.failed: HorizontalLayout {
+                alignment: end;
+
+                Button {
+                    text: step == SetupStep.done ? "Done" : "Close";
+                    primary: true;
+                    clicked => { root.close-requested(); }
+                }
+            }
+        }
+    }
+}

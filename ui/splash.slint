@@ -41,24 +41,13 @@ export component SplashWindow inherits Window {
             alignment: center;
             spacing: 14px;
 
-            // The logo: a black rounded square with the island pill inside.
             HorizontalLayout {
                 alignment: center;
 
-                Rectangle {
-                    width: 76px;
-                    height: 76px;
-                    border-radius: 22px;
-                    background: #000000;
-                    border-width: 1px;
-                    border-color: #FFFFFF26;
-
-                    Rectangle {
-                        width: 44px;
-                        height: 14px;
-                        border-radius: 7px;
-                        background: #FFFFFF;
-                    }
+                Image {
+                    source: @image-url("../assets/logo.svg");
+                    width: 84px;
+                    height: 84px;
                 }
             }
 
