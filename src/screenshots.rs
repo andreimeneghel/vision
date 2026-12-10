@@ -201,19 +201,88 @@ fn trim_transparent_edges(drawing: &RgbaImage) -> RgbaImage {
     image::imageops::crop_imm(drawing, left, top, right - left + 1, bottom - top + 1).to_image()
 }
 
-/// Places the drawing on a soft gradient, like a desktop wallpaper.
+/// A deep blue wallpaper: a dark gradient lit by a few soft glows of light.
+struct Glow {
+    /// Center, as a share of the picture's width and height (0 to 1).
+    x: f32,
+    y: f32,
+    /// Size, as a share of the picture's diagonal.
+    radius: f32,
+    color: [f32; 3],
+    strength: f32,
+}
+
+const WALLPAPER_TOP: [f32; 3] = [6.0, 16.0, 46.0];
+const WALLPAPER_BOTTOM: [f32; 3] = [12.0, 34.0, 92.0];
+const WALLPAPER_GLOWS: [Glow; 4] = [
+    Glow {
+        x: 0.12,
+        y: 0.10,
+        radius: 0.55,
+        color: [56.0, 189.0, 248.0],
+        strength: 0.55,
+    },
+    Glow {
+        x: 0.85,
+        y: 0.25,
+        radius: 0.50,
+        color: [59.0, 130.0, 246.0],
+        strength: 0.65,
+    },
+    Glow {
+        x: 0.55,
+        y: 1.05,
+        radius: 0.60,
+        color: [99.0, 102.0, 241.0],
+        strength: 0.55,
+    },
+    Glow {
+        x: 0.30,
+        y: 0.75,
+        radius: 0.35,
+        color: [14.0, 165.0, 233.0],
+        strength: 0.35,
+    },
+];
+/// Rounded corners of the wallpaper, in logical pixels.
+const WALLPAPER_CORNER_RADIUS: f32 = 24.0;
+
+/// Places the drawing on the blue wallpaper, with rounded corners.
 fn on_backdrop(drawing: &RgbaImage) -> RgbaImage {
     let margin = (MARGIN as f32 * SCALE) as u32;
     let (width, height) = (drawing.width() + 2 * margin, drawing.height() + 2 * margin);
-    let top_left = [94.0, 92.0, 230.0];
-    let bottom_right = [219.0, 39.0, 119.0];
+    let diagonal = ((width * width + height * height) as f32).sqrt();
+    let corner_radius = WALLPAPER_CORNER_RADIUS * SCALE;
+
     let mut picture = RgbaImage::from_fn(width, height, |x, y| {
-        let amount = (x as f32 / width as f32 * 0.6 + y as f32 / height as f32 * 0.4).clamp(0.0, 1.0);
-        let mix = |channel: usize| (top_left[channel] + (bottom_right[channel] - top_left[channel]) * amount) as u8;
-        Rgba([mix(0), mix(1), mix(2), 255])
+        let (x, y) = (x as f32, y as f32);
+        let down = y / height as f32;
+        let mut color: [f32; 3] = std::array::from_fn(|channel| {
+            WALLPAPER_TOP[channel] + (WALLPAPER_BOTTOM[channel] - WALLPAPER_TOP[channel]) * down
+        });
+        for glow in &WALLPAPER_GLOWS {
+            let distance_x = x - glow.x * width as f32;
+            let distance_y = y - glow.y * height as f32;
+            let distance = (distance_x * distance_x + distance_y * distance_y).sqrt() / (glow.radius * diagonal);
+            // Bright in the middle, fading smoothly to nothing at the edge of the glow.
+            let light = (-distance * distance * 3.0).exp() * glow.strength;
+            for channel in 0..3 {
+                color[channel] += (glow.color[channel] - color[channel]) * light;
+            }
+        }
+        let alpha = rounded_corner_alpha(x, y, width as f32, height as f32, corner_radius);
+        Rgba([color[0] as u8, color[1] as u8, color[2] as u8, (alpha * 255.0) as u8])
     });
     image::imageops::overlay(&mut picture, drawing, i64::from(margin), i64::from(margin));
     picture
+}
+
+/// 1 inside the rounded rectangle, 0 outside, with a one-pixel soft edge so the curve is smooth.
+fn rounded_corner_alpha(x: f32, y: f32, width: f32, height: f32, radius: f32) -> f32 {
+    let nearest_corner_x = x.clamp(radius, width - radius);
+    let nearest_corner_y = y.clamp(radius, height - radius);
+    let distance = ((x + 0.5 - nearest_corner_x).powi(2) + (y + 0.5 - nearest_corner_y).powi(2)).sqrt();
+    (radius - distance + 0.5).clamp(0.0, 1.0)
 }
 
 /// Made-up information, the same in every window.
