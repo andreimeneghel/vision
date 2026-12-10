@@ -61,8 +61,17 @@ struct RowInfo {
     /// The settings item the row comes from. Open apps that are not pinned all come from the
     /// `running-apps` item.
     settings_index: usize,
-    /// True for apps from the settings, false for open apps that are not pinned and for widgets.
-    pinned: bool,
+    source: RowSource,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RowSource {
+    /// An app, file or folder from the settings.
+    PinnedApp,
+    /// An open app that is not pinned.
+    OpenApp,
+    /// A widget (music, weather, Start button...) from the settings.
+    Widget,
 }
 
 pub struct Dock {
@@ -291,9 +300,11 @@ impl Dock {
             return;
         };
         let target_index = self.settings_index_at_pointer();
-        match (&info.action, info.pinned) {
-            (_, true) => self.change_items(|items| move_item(items, info.settings_index, target_index)),
-            (ClickAction::Activate(app), false) if can_be_pinned(app) => {
+        match (&info.action, info.source) {
+            (_, RowSource::PinnedApp | RowSource::Widget) => {
+                self.change_items(|items| move_item(items, info.settings_index, target_index));
+            }
+            (ClickAction::Activate(app), RowSource::OpenApp) if can_be_pinned(app) => {
                 let pinned_app = pinned_app_for(app);
                 self.change_items(|items| pin_item(items, pinned_app, target_index));
             }
@@ -331,11 +342,15 @@ impl Dock {
         let Some(info) = self.state.borrow().row_infos.get(row).cloned() else {
             return;
         };
-        let app_name = self
-            .rows
-            .row_data(row)
-            .map(|item| item.label.to_string())
-            .unwrap_or_default();
+        let settings_item = self.state.borrow().configured_items.get(info.settings_index).cloned();
+        let title = match (info.source, &settings_item) {
+            (RowSource::Widget, Some(widget)) => widget_name(widget).to_string(),
+            _ => self
+                .rows
+                .row_data(row)
+                .map(|item| item.label.to_string())
+                .unwrap_or_default(),
+        };
         let mut choices: Vec<DockMenuChoice> = Vec::new();
 
         let running_app = match &info.action {
@@ -344,13 +359,18 @@ impl Dock {
             ClickAction::Nothing => None,
         };
 
-        if info.pinned {
+        if info.source != RowSource::OpenApp {
             let dock = Rc::downgrade(self);
+            let label = if info.source == RowSource::Widget {
+                "Remove from dock"
+            } else {
+                "Unpin from dock"
+            };
             choices.push(DockMenuChoice {
-                label: "Unpin from dock".to_string(),
+                label: label.to_string(),
                 action: Box::new(move || {
                     if let Some(dock) = dock.upgrade() {
-                        dock.change_items(|items| unpin_item(items, info.settings_index));
+                        dock.change_items(|items| remove_item(items, info.settings_index));
                     }
                 }),
             });
@@ -381,12 +401,28 @@ impl Dock {
             });
         }
 
+        // Widgets that are not in the dock can be added right after this item.
+        let current_items = self.state.borrow().configured_items.clone();
+        for widget in ADDABLE_WIDGETS.iter().filter(|widget| !current_items.contains(widget)) {
+            let dock = Rc::downgrade(self);
+            let widget = widget.clone();
+            let position = info.settings_index + 1;
+            choices.push(DockMenuChoice {
+                label: format!("Add {}", widget_name(&widget)),
+                action: Box::new(move || {
+                    if let Some(dock) = dock.upgrade() {
+                        dock.change_items(|items| items.insert(position.min(items.len()), widget.clone()));
+                    }
+                }),
+            });
+        }
+
         let Some(cursor_position) = cursor::cursor_position() else {
             return;
         };
         let space_above_mouse = (MENU_SPACE_ABOVE_MOUSE * self.window.window().scale_factor()) as i32;
         let anchor = PhysicalPosition::new(cursor_position.x, cursor_position.y - space_above_mouse);
-        self.menu.open(&app_name, choices, anchor);
+        self.menu.open(&title, choices, anchor);
     }
 
     /// Changes the dock items, saves them to the settings file and shows the result.
@@ -439,7 +475,7 @@ impl DockState {
                     row_infos.push(RowInfo {
                         action: ClickAction::OpenOrActivate { target, running },
                         settings_index,
-                        pinned: true,
+                        source: RowSource::PinnedApp,
                     });
                 }
                 DockItemSettings::RunningApps => {
@@ -453,7 +489,7 @@ impl DockState {
                         row_infos.push(RowInfo {
                             action: ClickAction::Activate(app),
                             settings_index,
-                            pinned: false,
+                            source: RowSource::OpenApp,
                         });
                     }
                 }
@@ -462,7 +498,7 @@ impl DockState {
                     row_infos.push(RowInfo {
                         action: ClickAction::Nothing,
                         settings_index,
-                        pinned: false,
+                        source: RowSource::Widget,
                     });
                 }
             }
@@ -591,9 +627,45 @@ fn pin_item(items: &mut Vec<DockItemSettings>, item: DockItemSettings, before: u
     items.insert(before.min(items.len()), item);
 }
 
-fn unpin_item(items: &mut Vec<DockItemSettings>, index: usize) {
-    if matches!(items.get(index), Some(DockItemSettings::App { .. })) {
+/// Removes a pinned app or a widget. The open apps group is never removed: it is where open
+/// apps appear.
+fn remove_item(items: &mut Vec<DockItemSettings>, index: usize) {
+    if items
+        .get(index)
+        .is_some_and(|item| *item != DockItemSettings::RunningApps)
+    {
         items.remove(index);
+    }
+}
+
+/// Widgets the right-click menu offers to add when they are not in the dock.
+const ADDABLE_WIDGETS: [DockItemSettings; 9] = [
+    DockItemSettings::StartButton,
+    DockItemSettings::Music,
+    DockItemSettings::Calendar,
+    DockItemSettings::Clock,
+    DockItemSettings::Weather,
+    DockItemSettings::System,
+    DockItemSettings::Network,
+    DockItemSettings::Claude,
+    DockItemSettings::Tray,
+];
+
+/// The name of a widget in the right-click menu.
+fn widget_name(item: &DockItemSettings) -> &'static str {
+    match item {
+        DockItemSettings::App { .. } => "App",
+        DockItemSettings::RunningApps => "Open apps",
+        DockItemSettings::StartButton => "Start button",
+        DockItemSettings::Separator => "Separator",
+        DockItemSettings::Music => "Music",
+        DockItemSettings::Calendar => "Calendar",
+        DockItemSettings::Clock => "Clock",
+        DockItemSettings::Weather => "Weather",
+        DockItemSettings::System => "System",
+        DockItemSettings::Network => "Network speed",
+        DockItemSettings::Tray => "Tray icons",
+        DockItemSettings::Claude => "Claude usage",
     }
 }
 
@@ -734,7 +806,7 @@ mod tests {
     }
 
     #[test]
-    fn pinning_inserts_once_and_unpinning_only_removes_apps() {
+    fn pinning_inserts_once_and_removing_keeps_the_open_apps_group() {
         let mut items = vec![app("a"), DockItemSettings::RunningApps];
         pin_item(&mut items, app("b"), 1);
         assert_eq!(items, [app("a"), app("b"), DockItemSettings::RunningApps]);
@@ -742,10 +814,19 @@ mod tests {
         pin_item(&mut items, app("b"), 0);
         assert_eq!(items, [app("b"), app("a"), DockItemSettings::RunningApps]);
 
-        unpin_item(&mut items, 2);
+        remove_item(&mut items, 2);
         assert_eq!(items.len(), 3);
-        unpin_item(&mut items, 0);
+        remove_item(&mut items, 0);
         assert_eq!(items, [app("a"), DockItemSettings::RunningApps]);
+    }
+
+    #[test]
+    fn widgets_can_be_moved_and_removed() {
+        let mut items = vec![DockItemSettings::Music, app("a"), DockItemSettings::Weather];
+        move_item(&mut items, 2, 0);
+        assert_eq!(items, [DockItemSettings::Weather, DockItemSettings::Music, app("a")]);
+        remove_item(&mut items, 1);
+        assert_eq!(items, [DockItemSettings::Weather, app("a")]);
     }
 
     #[test]

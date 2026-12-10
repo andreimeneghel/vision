@@ -7,16 +7,64 @@ import { Theme } from "theme.slint";
 import { LiveData, NetworkConnection } from "live_data.slint";
 import { Artwork, ClaudeStar, FluentIcon, IconButton, ProgressRing, WeatherIcon } from "components.slint";
 
-// The rounded background shared by all widgets.
+// What every dock item does with the mouse: click, right-click, and drag to move it.
+export component DockItemTouchArea inherits TouchArea {
+    callback item-clicked();
+    callback right-clicked();
+    callback drag-started();
+    callback drag-ended();
+
+    // A press becomes a drag once the mouse moves this far; a shorter move is still a click.
+    private property <length> drag-threshold: 8px;
+    private property <length> press-x;
+    private property <bool> dragging;
+
+    pointer-event(event) => {
+        if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
+            root.press-x = self.mouse-x;
+            root.dragging = false;
+        }
+        if event.button == PointerEventButton.left && event.kind == PointerEventKind.up && root.dragging {
+            root.drag-ended();
+        }
+        if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
+            root.right-clicked();
+        }
+    }
+    moved => {
+        if self.pressed && !root.dragging && abs(self.mouse-x - root.press-x) > root.drag-threshold {
+            root.dragging = true;
+            root.drag-started();
+        }
+    }
+    // After a drag, letting go is not a click.
+    clicked => {
+        if !root.dragging {
+            root.item-clicked();
+        }
+    }
+}
+
+// The rounded background shared by all widgets. Buttons inside a widget (like play / pause)
+// sit on top of it; the rest of the tile clicks, right-clicks and drags.
 component WidgetTile inherits Rectangle {
+    // True while this widget is being dragged to a new place: it fades.
+    in property <bool> being-dragged;
     callback clicked();
+    callback right-clicked();
+    callback drag-started();
+    callback drag-ended();
 
     border-radius: Theme.data.dock-corner-radius * 0.6;
     background: Theme.data.dock-widget-background;
     clip: true;
+    opacity: being-dragged ? 0.35 : 1;
 
-    touch := TouchArea {
-        clicked => { root.clicked(); }
+    DockItemTouchArea {
+        item-clicked => { root.clicked(); }
+        right-clicked => { root.right-clicked(); }
+        drag-started => { root.drag-started(); }
+        drag-ended => { root.drag-ended(); }
     }
 
     @children

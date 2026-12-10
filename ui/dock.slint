@@ -10,7 +10,7 @@
 import { Theme } from "theme.slint";
 import { LiveData } from "live_data.slint";
 import {
-    CalendarWidget, ClaudeWidget, ClockWidget, MusicWidget, NetworkWidget, SeparatorWidget, StartButtonWidget,
+    CalendarWidget, ClaudeWidget, ClockWidget, DockItemTouchArea, MusicWidget, NetworkWidget, SeparatorWidget, StartButtonWidget,
     SystemWidget, TrayWidget, WeatherWidget,
 } from "dock_widgets.slint";
 
@@ -56,11 +56,6 @@ component AppIcon {
     callback drag-started();
     callback drag-ended();
 
-    // A press becomes a drag once the mouse moves this far; a shorter move is still a click.
-    private property <length> drag-threshold: 8px;
-    private property <length> press-x;
-    private property <bool> dragging;
-
     width: size;
     height: size;
     opacity: being-dragged ? 0.35 : 1;
@@ -96,35 +91,15 @@ component AppIcon {
         background: Theme.data.dock-running-indicator;
     }
 
-    touch := TouchArea {
-        pointer-event(event) => {
-            if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
-                root.press-x = self.mouse-x;
-                root.dragging = false;
-            }
-            if event.button == PointerEventButton.left && event.kind == PointerEventKind.up && root.dragging {
-                root.drag-ended();
-            }
-            if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
-                root.right-clicked();
-            }
-        }
-        moved => {
-            if self.pressed && !root.dragging && abs(self.mouse-x - root.press-x) > root.drag-threshold {
-                root.dragging = true;
-                root.drag-started();
-            }
-        }
-        // After a drag, letting go is not a click.
-        clicked => {
-            if !root.dragging {
-                root.clicked();
-            }
-        }
+    touch := DockItemTouchArea {
+        item-clicked => { root.clicked(); }
+        right-clicked => { root.right-clicked(); }
+        drag-started => { root.drag-started(); }
+        drag-ended => { root.drag-ended(); }
     }
 
     // Name bubble shown above the icon under the mouse.
-    if touch.has-hover && !root.dragging && item.label != "": Rectangle {
+    if touch.has-hover && !touch.pressed && item.label != "": Rectangle {
         y: -32px;
         x: (root.width - self.width) / 2;
         width: label-text.preferred-width + 20px;
@@ -259,26 +234,50 @@ export component DockWindow inherits Window {
             if item.kind == DockItemKind.music: MusicWidget {
                 width: item.resting-width;
                 height: Theme.data.dock-icon-size;
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
             }
             if item.kind == DockItemKind.calendar: CalendarWidget {
                 width: item.resting-width;
                 height: Theme.data.dock-icon-size;
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
             }
             if item.kind == DockItemKind.clock: ClockWidget {
                 width: item.resting-width;
                 height: Theme.data.dock-icon-size;
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
             }
             if item.kind == DockItemKind.weather: WeatherWidget {
                 width: item.resting-width;
                 height: Theme.data.dock-icon-size;
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
             }
             if item.kind == DockItemKind.system: SystemWidget {
                 width: item.resting-width;
                 height: Theme.data.dock-icon-size;
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
             }
             if item.kind == DockItemKind.network: NetworkWidget {
                 width: item.resting-width;
                 height: Theme.data.dock-icon-size;
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
             }
             if item.kind == DockItemKind.tray: TrayWidget {
                 width: item.resting-width;
@@ -287,6 +286,10 @@ export component DockWindow inherits Window {
             if item.kind == DockItemKind.claude: ClaudeWidget {
                 width: item.resting-width;
                 height: Theme.data.dock-icon-size;
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
             }
         }
     }
