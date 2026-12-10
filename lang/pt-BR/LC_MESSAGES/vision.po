@@ -12,7 +12,7 @@ msgid "Set a city"
 msgstr "Defina uma cidade"
 
 msgid "WEEK"
-msgstr "SEMANA"
+msgstr "SEM"
 
 msgid "Working"
 msgstr "Trabalhando"
@@ -230,9 +230,6 @@ msgstr "Fechar {} janelas"
 msgid "Close window"
 msgstr "Fechar janela"
 
-msgid "Add {}"
-msgstr "Adicionar {}"
-
 msgid "App"
 msgstr "App"
 
@@ -414,3 +411,9 @@ msgstr "Médio"
 
 msgid "Large"
 msgstr "Grande"
+
+msgid "End task"
+msgstr "Finalizar tarefa"
+
+msgid "Add to the dock"
+msgstr "Adicionar ao dock"

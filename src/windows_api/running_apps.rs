@@ -6,7 +6,8 @@ use std::path::PathBuf;
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::System::Threading::{
-    OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+    OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, QueryFullProcessImageNameW,
+    TerminateProcess,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GW_OWNER, GWL_EXSTYLE, GetForegroundWindow, GetWindow, GetWindowLongPtrW, GetWindowTextLengthW,
@@ -107,6 +108,38 @@ pub fn activate_or_minimize(app: &RunningApp) {
 pub fn close(app: &RunningApp) {
     for window in &app.windows {
         window.close();
+    }
+}
+
+/// Whether "End task" is offered for the app. Not for File Explorer (it is also the Windows
+/// desktop and taskbar) nor for the host of Store apps (it holds every Store app's window).
+pub fn can_end_task(app: &RunningApp) -> bool {
+    let program = app
+        .program_path
+        .file_name()
+        .map(|name| name.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    !program.is_empty() && !["explorer.exe", "applicationframehost.exe"].contains(&program.as_str())
+}
+
+/// Ends the app at once, like "End task" on the taskbar: its processes stop without asking to
+/// save anything. Only offered after [`can_end_task`].
+pub fn end_task(app: &RunningApp) {
+    let mut process_ids: Vec<u32> = app
+        .windows
+        .iter()
+        .filter_map(|window| program_of_window(window.0).map(|(process_id, _)| process_id))
+        .collect();
+    process_ids.sort_unstable();
+    process_ids.dedup();
+    for process_id in process_ids {
+        // SAFETY: the handle is only used to end the process and is closed right after.
+        unsafe {
+            if let Ok(process) = OpenProcess(PROCESS_TERMINATE, false, process_id) {
+                let _ = TerminateProcess(process, 1);
+                let _ = CloseHandle(process);
+            }
+        }
     }
 }
 

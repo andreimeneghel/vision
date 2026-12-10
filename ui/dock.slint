@@ -184,6 +184,12 @@ export component DockWindow inherits Window {
         return Theme.data.dock-icon-size + magnification-height * smooth-closeness;
     }
 
+    // How much bigger a widget is drawn under the mouse: it grows like the app icons, but
+    // less, because widgets are wide and would push the rest of the dock too far.
+    pure function widget-scale(resting-center-x: length) -> float {
+        return 1 + (magnified-size(resting-center-x) / Theme.data.dock-icon-size - 1) * 0.35;
+    }
+
     background := Rectangle {
         width: item-row.width;
         height: resting-dock-height;
@@ -232,60 +238,68 @@ export component DockWindow inherits Window {
                 height: Theme.data.dock-icon-size;
             }
             if item.kind == DockItemKind.music: MusicWidget {
-                width: item.resting-width;
-                height: Theme.data.dock-icon-size;
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
                 being-dragged: root.dragged-row == index;
                 right-clicked => { root.item-right-clicked(index); }
                 drag-started => { root.dragged-row = index; }
                 drag-ended => { root.item-drag-ended(index); }
             }
             if item.kind == DockItemKind.calendar: CalendarWidget {
-                width: item.resting-width;
-                height: Theme.data.dock-icon-size;
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
                 being-dragged: root.dragged-row == index;
                 right-clicked => { root.item-right-clicked(index); }
                 drag-started => { root.dragged-row = index; }
                 drag-ended => { root.item-drag-ended(index); }
             }
             if item.kind == DockItemKind.clock: ClockWidget {
-                width: item.resting-width;
-                height: Theme.data.dock-icon-size;
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
                 being-dragged: root.dragged-row == index;
                 right-clicked => { root.item-right-clicked(index); }
                 drag-started => { root.dragged-row = index; }
                 drag-ended => { root.item-drag-ended(index); }
             }
             if item.kind == DockItemKind.weather: WeatherWidget {
-                width: item.resting-width;
-                height: Theme.data.dock-icon-size;
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
                 being-dragged: root.dragged-row == index;
                 right-clicked => { root.item-right-clicked(index); }
                 drag-started => { root.dragged-row = index; }
                 drag-ended => { root.item-drag-ended(index); }
             }
             if item.kind == DockItemKind.system: SystemWidget {
-                width: item.resting-width;
-                height: Theme.data.dock-icon-size;
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
                 being-dragged: root.dragged-row == index;
                 right-clicked => { root.item-right-clicked(index); }
                 drag-started => { root.dragged-row = index; }
                 drag-ended => { root.item-drag-ended(index); }
             }
             if item.kind == DockItemKind.network: NetworkWidget {
-                width: item.resting-width;
-                height: Theme.data.dock-icon-size;
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
                 being-dragged: root.dragged-row == index;
                 right-clicked => { root.item-right-clicked(index); }
                 drag-started => { root.dragged-row = index; }
                 drag-ended => { root.item-drag-ended(index); }
             }
             if item.kind == DockItemKind.tray: TrayWidget {
-                width: item.resting-width;
-                height: Theme.data.dock-icon-size;
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
             }
             if item.kind == DockItemKind.claude: ClaudeWidget {
-                width: item.resting-width;
-                height: Theme.data.dock-icon-size;
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
                 being-dragged: root.dragged-row == index;
                 right-clicked => { root.item-right-clicked(index); }
                 drag-started => { root.dragged-row = index; }

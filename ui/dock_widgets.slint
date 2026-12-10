@@ -263,14 +263,15 @@ export component SystemWidget inherits WidgetTile {
                 Text {
                     text: round(usage.value * 100) + "%";
                     color: Theme.data.dock-widget-text;
-                    font-size: 10px;
+                    // Sized to the ring, so the text fits at every dock size.
+                    font-size: parent.width * 0.27;
                     font-weight: 600;
                     horizontal-alignment: center;
                 }
                 Text {
                     text: usage.label;
                     color: Theme.data.dock-widget-text-secondary;
-                    font-size: 7px;
+                    font-size: parent.width * 0.18;
                     horizontal-alignment: center;
                 }
             }
@@ -335,14 +336,15 @@ export component ClaudeWidget inherits WidgetTile {
                 Text {
                     text: round(limit.data.used * 100) + "%";
                     color: Theme.data.dock-widget-text;
-                    font-size: 10px;
+                    // Sized to the ring, so the text fits at every dock size.
+                    font-size: parent.width * 0.27;
                     font-weight: 600;
                     horizontal-alignment: center;
                 }
                 Text {
                     text: limit.label;
                     color: Theme.data.dock-widget-text-secondary;
-                    font-size: 7px;
+                    font-size: parent.width * 0.18;
                     horizontal-alignment: center;
                 }
             }

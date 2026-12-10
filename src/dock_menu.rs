@@ -9,12 +9,34 @@ use anyhow::Result;
 use slint::{ComponentHandle, ModelRc, PhysicalPosition, VecModel};
 
 use crate::popup::{self, PopupState};
-use crate::ui::{DockMenuWindow, Theme, ThemeData};
+use crate::ui::{DockMenuItem, DockMenuWindow, Theme, ThemeData};
 
-/// One line of the menu: its text and what happens when it is picked.
+/// One line of the menu: its icon, its text and what happens when it is picked.
 pub struct DockMenuChoice {
+    /// A Segoe Fluent Icons character.
+    pub glyph: &'static str,
     pub label: String,
+    /// Shown in red: for what cannot be undone.
+    pub danger: bool,
     pub action: Box<dyn Fn()>,
+}
+
+impl DockMenuChoice {
+    pub fn new(glyph: &'static str, label: String, action: impl Fn() + 'static) -> Self {
+        Self {
+            glyph,
+            label,
+            danger: false,
+            action: Box::new(action),
+        }
+    }
+}
+
+/// Choices that belong together. Groups are separated by a line; empty groups are left out.
+pub struct DockMenuGroup {
+    /// A small title above the group, if any.
+    pub title: Option<String>,
+    pub choices: Vec<DockMenuChoice>,
 }
 
 pub struct DockMenu {
@@ -65,13 +87,32 @@ impl DockMenu {
     }
 
     /// Opens the menu with its bottom-center at `anchor` (in physical pixels on the screen).
-    pub fn open(&self, app_name: &str, choices: Vec<DockMenuChoice>, anchor: PhysicalPosition) {
+    pub fn open(&self, app_name: &str, groups: Vec<DockMenuGroup>, anchor: PhysicalPosition) {
+        let mut items: Vec<DockMenuItem> = Vec::new();
+        let mut choices: Vec<DockMenuChoice> = Vec::new();
+        for group in groups.into_iter().filter(|group| !group.choices.is_empty()) {
+            for (index, choice) in group.choices.into_iter().enumerate() {
+                let first_of_group = index == 0;
+                items.push(DockMenuItem {
+                    glyph: choice.glyph.into(),
+                    label: choice.label.as_str().into(),
+                    group_title: if first_of_group {
+                        group.title.as_deref().unwrap_or_default().into()
+                    } else {
+                        Default::default()
+                    },
+                    // The first group needs no line: the app's name is above it.
+                    starts_group: first_of_group && !choices.is_empty(),
+                    danger: choice.danger,
+                });
+                choices.push(choice);
+            }
+        }
         if choices.is_empty() {
             return;
         }
-        let labels: Vec<slint::SharedString> = choices.iter().map(|choice| choice.label.as_str().into()).collect();
         self.window.set_app_name(app_name.into());
-        self.window.set_choices(ModelRc::new(VecModel::from(labels)));
+        self.window.set_choices(ModelRc::new(VecModel::from(items)));
         *self.choices.borrow_mut() = choices;
 
         self.popup.open(self.window.window(), |size| {

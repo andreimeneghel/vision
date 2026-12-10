@@ -2,6 +2,20 @@
 // Rust decides which choices it has (see `src/dock_menu.rs`).
 
 import { Theme } from "theme.slint";
+import { FluentIcon } from "components.slint";
+
+// One line of the menu.
+export struct DockMenuItem {
+    // A Segoe Fluent Icons character.
+    glyph: string,
+    label: string,
+    // When not empty, a line and this small title come before the item (starts a group).
+    group-title: string,
+    // A line comes before the item, without a title.
+    starts-group: bool,
+    // Drawn in red: something that cannot be undone, like ending a task.
+    danger: bool,
+}
 
 export component DockMenuWindow inherits Window {
     private property <length> shadow-space: 12px;
@@ -9,7 +23,7 @@ export component DockMenuWindow inherits Window {
     // The name of the app, shown at the top.
     title: "Vision";
     in property <string> app-name;
-    in property <[string]> choices;
+    in property <[DockMenuItem]> choices;
     callback chosen(int);
     callback escape-pressed();
 
@@ -17,7 +31,7 @@ export component DockMenuWindow inherits Window {
     always-on-top: true;
     background: transparent;
     default-font-family: Theme.data.font-family;
-    width: 220px;
+    width: 260px;
     height: panel.height + 2 * shadow-space;
 
     FocusScope {
@@ -61,20 +75,57 @@ export component DockMenuWindow inherits Window {
                 }
             }
 
-            for choice[index] in choices: Rectangle {
-                height: 30px;
-                border-radius: 8px;
-                background: touch.has-hover ? Theme.data.dock-widget-background : transparent;
+            for choice[index] in choices: VerticalLayout {
+                if choice.starts-group || choice.group-title != "": Rectangle {
+                    height: 9px;
 
-                Text {
-                    x: 10px;
-                    text: choice;
-                    color: Theme.data.dock-widget-text;
-                    font-size: 13px;
-                    vertical-alignment: center;
+                    Rectangle {
+                        x: 8px;
+                        width: parent.width - 16px;
+                        height: 1px;
+                        background: Theme.data.dock-border;
+                    }
                 }
-                touch := TouchArea {
-                    clicked => { root.chosen(index); }
+                if choice.group-title != "": HorizontalLayout {
+                    height: 22px;
+                    padding-left: 10px;
+
+                    Text {
+                        text: choice.group-title;
+                        color: Theme.data.dock-widget-text-secondary;
+                        font-size: 11px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                }
+                Rectangle {
+                    height: 32px;
+                    border-radius: 8px;
+                    background: touch.has-hover ? (choice.danger ? #FF453A33 : Theme.data.dock-widget-background) : transparent;
+
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        spacing: 10px;
+
+                        FluentIcon {
+                            width: 16px;
+                            text: choice.glyph;
+                            font-size: 13px;
+                            color: choice.danger ? #FF6961 : Theme.data.dock-widget-text;
+                        }
+                        Text {
+                            text: choice.label;
+                            color: choice.danger ? #FF6961 : Theme.data.dock-widget-text;
+                            font-size: 13px;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                    }
+                    touch := TouchArea {
+                        clicked => { root.chosen(index); }
+                    }
                 }
             }
         }

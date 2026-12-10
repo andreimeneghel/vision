@@ -17,7 +17,7 @@ use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint::{ComponentHandle, Model, PhysicalPosition, VecModel};
 
 use crate::auto_hide::{AutoHide, Surroundings};
-use crate::dock_menu::{DockMenu, DockMenuChoice};
+use crate::dock_menu::{DockMenu, DockMenuChoice, DockMenuGroup};
 use crate::language::tr;
 use crate::overlay::{InteractiveArea, Overlay, ScreenEdge};
 use crate::settings::{self, DockItemSettings};
@@ -401,85 +401,109 @@ impl Dock {
         };
         let settings_item = self.state.borrow().configured_items.get(info.settings_index).cloned();
         let title = match (info.source, &settings_item) {
-            (RowSource::Widget, Some(widget)) => widget_name(widget).to_string(),
+            (RowSource::Widget, Some(widget)) => tr(widget_name(widget)),
             _ => self
                 .rows
                 .row_data(row)
                 .map(|item| item.label.to_string())
                 .unwrap_or_default(),
         };
-        let mut choices: Vec<DockMenuChoice> = Vec::new();
-
         let running_app = match &info.action {
             ClickAction::OpenOrActivate { running, .. } => running.clone(),
             ClickAction::Activate(app) => Some(app.clone()),
             ClickAction::Nothing => None,
         };
 
+        // First group: keep it in the dock or not.
+        let mut item_choices: Vec<DockMenuChoice> = Vec::new();
         if info.source != RowSource::OpenApp {
             let dock = Rc::downgrade(self);
-            let label = if info.source == RowSource::Widget {
-                tr("Remove from dock")
+            let (glyph, label) = if info.source == RowSource::Widget {
+                // "Remove"
+                ("\u{E738}", tr("Remove from dock"))
             } else {
-                tr("Unpin from dock")
+                // "Unpin"
+                ("\u{E77A}", tr("Unpin from dock"))
             };
-            choices.push(DockMenuChoice {
-                label,
-                action: Box::new(move || {
-                    if let Some(dock) = dock.upgrade() {
-                        dock.change_items(|items| remove_item(items, info.settings_index));
-                    }
-                }),
-            });
+            item_choices.push(DockMenuChoice::new(glyph, label, move || {
+                if let Some(dock) = dock.upgrade() {
+                    dock.change_items(|items| remove_item(items, info.settings_index));
+                }
+            }));
         } else if let Some(app) = running_app.clone().filter(can_be_pinned) {
             let dock = Rc::downgrade(self);
             let pinned_app = pinned_app_for(&app);
             // Pinned apps go just before the open ones, like on the taskbar.
             let position = info.settings_index;
-            choices.push(DockMenuChoice {
-                label: tr("Pin to dock"),
-                action: Box::new(move || {
-                    if let Some(dock) = dock.upgrade() {
-                        dock.change_items(|items| pin_item(items, pinned_app.clone(), position));
-                    }
-                }),
-            });
+            // "Pin"
+            item_choices.push(DockMenuChoice::new("\u{E718}", tr("Pin to dock"), move || {
+                if let Some(dock) = dock.upgrade() {
+                    dock.change_items(|items| pin_item(items, pinned_app.clone(), position));
+                }
+            }));
         }
 
+        // Second group: widgets that are not in the dock, added right after this item.
+        let current_items = self.state.borrow().configured_items.clone();
+        let widget_choices: Vec<DockMenuChoice> = ADDABLE_WIDGETS
+            .iter()
+            .filter(|widget| !current_items.contains(widget))
+            .map(|widget| {
+                let dock = Rc::downgrade(self);
+                let widget = widget.clone();
+                let position = info.settings_index + 1;
+                // "Add"
+                DockMenuChoice::new("\u{E710}", tr(widget_name(&widget)), move || {
+                    if let Some(dock) = dock.upgrade() {
+                        dock.change_items(|items| items.insert(position.min(items.len()), widget.clone()));
+                    }
+                })
+            })
+            .collect();
+
+        // Last group: the app's windows, like the taskbar's menu.
+        let mut window_choices: Vec<DockMenuChoice> = Vec::new();
         if let Some(app) = running_app {
             let label = if app.windows.len() > 1 {
                 tr("Close {} windows").replace("{}", &app.windows.len().to_string())
             } else {
                 tr("Close window")
             };
-            choices.push(DockMenuChoice {
-                label,
-                action: Box::new(move || running_apps::close(&app)),
-            });
+            let app_to_close = app.clone();
+            // "Cancel" (an X)
+            window_choices.push(DockMenuChoice::new("\u{E711}", label, move || {
+                running_apps::close(&app_to_close)
+            }));
+            if running_apps::can_end_task(&app) {
+                // "Stop"
+                let mut end_task =
+                    DockMenuChoice::new("\u{E71A}", tr("End task"), move || running_apps::end_task(&app));
+                end_task.danger = true;
+                window_choices.push(end_task);
+            }
         }
 
-        // Widgets that are not in the dock can be added right after this item.
-        let current_items = self.state.borrow().configured_items.clone();
-        for widget in ADDABLE_WIDGETS.iter().filter(|widget| !current_items.contains(widget)) {
-            let dock = Rc::downgrade(self);
-            let widget = widget.clone();
-            let position = info.settings_index + 1;
-            choices.push(DockMenuChoice {
-                label: tr("Add {}").replace("{}", &tr(widget_name(&widget))),
-                action: Box::new(move || {
-                    if let Some(dock) = dock.upgrade() {
-                        dock.change_items(|items| items.insert(position.min(items.len()), widget.clone()));
-                    }
-                }),
-            });
-        }
+        let groups = vec![
+            DockMenuGroup {
+                title: None,
+                choices: item_choices,
+            },
+            DockMenuGroup {
+                title: Some(tr("Add to the dock")),
+                choices: widget_choices,
+            },
+            DockMenuGroup {
+                title: None,
+                choices: window_choices,
+            },
+        ];
 
         let Some(cursor_position) = cursor::cursor_position() else {
             return;
         };
         let space_above_mouse = (MENU_SPACE_ABOVE_MOUSE * self.window.window().scale_factor()) as i32;
         let anchor = PhysicalPosition::new(cursor_position.x, cursor_position.y - space_above_mouse);
-        self.menu.open(&title, choices, anchor);
+        self.menu.open(&title, groups, anchor);
     }
 
     /// Changes the dock items, saves them to the settings file and shows the result.
