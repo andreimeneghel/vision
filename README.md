@@ -204,7 +204,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). The code is written to be read: if any p
 to understand, that is a bug, so please open an issue.
 
 To publish a release, change `version` in `Cargo.toml` and push to `main`. GitHub sees the new
-version, builds `Vision-Setup.exe` and `vision.exe`, and publishes the release with its tag;
+version, builds `Vision-Setup.exe` and publishes the release with its tag;
 running copies of Vision install it within a few hours.
 
 ## License

@@ -4,8 +4,9 @@
 //! 1. A background thread asks GitHub for the latest release a little after Vision starts,
 //!    then every few hours. Only the version number goes back and forth; nothing about the
 //!    user is sent.
-//! 2. When the release is newer than this copy and has a `vision.exe` file, it is downloaded
-//!    and put in place of the running program: Windows lets a running program be renamed, so
+//! 2. When the release is newer than this copy, its `Vision-Setup.exe` is downloaded (the
+//!    installer is the same program: installed as `vision.exe`, it runs Vision) and put in
+//!    place of the running program: Windows lets a running program be renamed, so
 //!    the old file becomes `vision.exe.old` and the new one takes its name.
 //! 3. The menu then offers "Restart to update". The new version starts, waits for the old one
 //!    to close, and deletes `vision.exe.old`.
@@ -23,8 +24,9 @@ use serde::Deserialize;
 
 /// The GitHub repository whose releases are installed, as "owner/name".
 pub const REPOSITORY: &str = "andreimeneghel/vision";
-/// The file a release must contain to be installed.
-const RELEASE_FILE_NAME: &str = "vision.exe";
+/// The files a release may contain with the program, in order of preference. Releases up to
+/// 0.2.0 also had a separate `vision.exe`; newer ones only have the installer.
+const RELEASE_FILE_NAMES: [&str; 2] = ["Vision-Setup.exe", "vision.exe"];
 /// This copy's version, from Cargo.toml.
 const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -140,7 +142,10 @@ fn check_and_install(agent: &ureq::Agent, install: bool) -> Result<Option<Update
     if !is_newer(&latest_version, CURRENT_VERSION) {
         return Ok(None);
     }
-    let Some(program_file) = release.assets.iter().find(|file| file.name == RELEASE_FILE_NAME) else {
+    let program_file = RELEASE_FILE_NAMES
+        .iter()
+        .find_map(|wanted| release.assets.iter().find(|file| file.name == *wanted));
+    let Some(program_file) = program_file else {
         // A release without the program (for example, still being built): try again later.
         return Ok(None);
     };

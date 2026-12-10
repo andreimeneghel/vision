@@ -204,7 +204,7 @@ Veja o [CONTRIBUTING.md](CONTRIBUTING.md) (em inglês). O código foi escrito pa
 alguma parte for difícil de entender, isso é um bug, então abra uma issue.
 
 Para publicar uma versão, mude o `version` no `Cargo.toml` e envie para a `main`. O GitHub vê
-a versão nova, compila o `Vision-Setup.exe` e o `vision.exe` e publica a versão com a tag; as
+a versão nova, compila o `Vision-Setup.exe` e publica a versão com a tag; as
 cópias do Vision em uso instalam ela em poucas horas.
 
 ## Licença
