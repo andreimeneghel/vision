@@ -18,9 +18,9 @@ fazendo, tudo a um olhar de distância. Nativo, leve e de código aberto.
 
 <br>
 
-<img src="docs/screenshots/island-home.png" alt="A ilha aberta na aba Início" width="640">
+<img src="docs/screenshots/pt-BR/island-home.png" alt="A ilha aberta na aba Início" width="640">
 
-<img src="docs/screenshots/dock-dark.png" alt="O dock com apps e widgets" width="100%">
+<img src="docs/screenshots/pt-BR/dock-dark.png" alt="O dock com apps e widgets" width="100%">
 
 </div>
 
@@ -44,7 +44,8 @@ fazendo, tudo a um olhar de distância. Nativo, leve e de código aberto.
 - se esconde até o mouse encostar embaixo da tela, como no Mac.
 
 **E também:** some em jogos e vídeos em tela cheia, um menu na bandeja com todas as opções,
-temas claro e escuro, atualização automática e um instalador que já deixa tudo configurado.
+temas claro e escuro, inglês e português (traduções para outros idiomas são bem-vindas, veja o
+[`src/language.rs`](src/language.rs)), atualização automática e um instalador que já deixa tudo configurado.
 
 <details>
 <summary><b>Mais fotos</b></summary>
@@ -52,14 +53,14 @@ temas claro e escuro, atualização automática e um instalador que já deixa tu
 
 | | |
 | :-: | :-: |
-| <img src="docs/screenshots/island-new-song.png" alt="Música nova"> | <img src="docs/screenshots/island-claude.png" alt="Aba Claude"> |
+| <img src="docs/screenshots/pt-BR/island-new-song.png" alt="Música nova"> | <img src="docs/screenshots/pt-BR/island-claude.png" alt="Aba Claude"> |
 | A música mudou | Uso e sessões do Claude Code |
-| <img src="docs/screenshots/island-timer.png" alt="Aba Timer"> | <img src="docs/screenshots/island-files.png" alt="Aba Arquivos"> |
+| <img src="docs/screenshots/pt-BR/island-timer.png" alt="Aba Timer"> | <img src="docs/screenshots/pt-BR/island-files.png" alt="Aba Arquivos"> |
 | Timer | Arquivos à mão |
-| <img src="docs/screenshots/menu.png" alt="Menu do Vision" width="300"> | <img src="docs/screenshots/installer.png" alt="Instalador" width="300"> |
+| <img src="docs/screenshots/pt-BR/menu.png" alt="Menu do Vision" width="300"> | <img src="docs/screenshots/pt-BR/installer.png" alt="Instalador" width="300"> |
 | O menu do Vision | O instalador |
 
-<img src="docs/screenshots/dock-light.png" alt="O dock com o tema claro" width="100%">
+<img src="docs/screenshots/pt-BR/dock-light.png" alt="O dock com o tema claro" width="100%">
 
 </details>
 

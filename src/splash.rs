@@ -6,7 +6,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use anyhow::Result;
-use slint::{ComponentHandle, PhysicalPosition, Timer};
+use slint::{ComponentHandle, Timer};
 
 use crate::ui::SplashWindow;
 use crate::windows_api::screen;
@@ -21,7 +21,7 @@ pub fn play(finished: impl FnOnce() + 'static) -> Result<()> {
     let window = SplashWindow::new()?;
     window.show()?;
     // The size is only known once the window is shown; the card is still invisible here.
-    place_in_middle_of_screen(window.window());
+    screen::place_in_middle(window.window());
     window.set_appeared(true);
 
     let window = Rc::new(window);
@@ -36,15 +36,4 @@ pub fn play(finished: impl FnOnce() + 'static) -> Result<()> {
         });
     });
     Ok(())
-}
-
-fn place_in_middle_of_screen(window: &slint::Window) {
-    let Some(work_area) = screen::main_screen_work_area() else {
-        return;
-    };
-    let size = window.size();
-    window.set_position(PhysicalPosition::new(
-        work_area.left + (work_area.width() - size.width as i32) / 2,
-        work_area.top + (work_area.bottom - work_area.top - size.height as i32) / 2,
-    ));
 }

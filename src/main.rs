@@ -32,6 +32,7 @@ mod dock_menu;
 mod file_shelf;
 mod installer;
 mod island;
+mod language;
 mod live_data;
 mod media;
 mod menu;
@@ -60,6 +61,7 @@ use slint::{ComponentHandle, ModelRc, Timer, TimerMode, VecModel};
 
 use crate::dock::Dock;
 use crate::island::Island;
+use crate::language::tr;
 use crate::live_data::LiveDataWriter;
 use crate::menu::Menu;
 use crate::settings::WeatherSettings;
@@ -101,10 +103,12 @@ fn main() -> Result<()> {
         return installer::uninstall();
     }
 
-    // `vision.exe screenshots <folder>` draws the windows with sample data for the README.
+    // `vision.exe screenshots <folder> [language]` draws the windows with sample data for the
+    // README, in English unless a language code like "pt-BR" is given.
     if std::env::args().nth(1).as_deref() == Some("screenshots") {
         let folder = std::env::args().nth(2).unwrap_or_else(|| "screenshots".to_string());
-        return screenshots::save_screenshots(std::path::Path::new(&folder));
+        let language = std::env::args().nth(3).unwrap_or_else(|| "en".to_string());
+        return screenshots::save_screenshots(std::path::Path::new(&folder), &language);
     }
 
     // A second copy would draw a second island and dock on top of the first. After an update,
@@ -241,7 +245,7 @@ fn run_app() -> Result<()> {
     let app_for_status = Rc::clone(&app);
     let mut system_monitor = SystemMonitor::default();
     let update_status = move || {
-        live_data.show_date(clock::today());
+        live_data.show_date(clock::today(language::current().code));
         live_data.show_claude(claude::read_sessions(), claude::read_usage_limits());
         live_data.show_system(system_monitor.read());
         app_for_status.dock.update_running_apps();
@@ -301,6 +305,7 @@ impl App {
         match result {
             Ok((user_settings, user_theme)) => {
                 self.apply_theme(&user_theme.to_ui_theme());
+                language::apply(&user_settings.language);
                 self.dock.set_items(&user_settings.dock.items);
                 self.dock.set_auto_hide(user_settings.auto_hide_dock);
                 self.island_enabled.set(user_settings.show_island);
@@ -342,6 +347,9 @@ impl App {
 
         window.set_themes(ModelRc::new(VecModel::from(theme_names)));
         window.set_current_theme(current_settings.theme.as_str().into());
+        let language_choices: Vec<slint::SharedString> = language::choices().into_iter().map(Into::into).collect();
+        window.set_languages(ModelRc::new(VecModel::from(language_choices)));
+        window.set_current_language(language::choice_for_setting(&current_settings.language) as i32);
         window.set_hide_taskbar(current_settings.hide_windows_taskbar);
         window.set_auto_hide_dock(current_settings.auto_hide_dock);
         window.set_show_island(current_settings.show_island);
@@ -406,6 +414,12 @@ fn connect_menu(app: &Rc<App>) {
 
     let app_for_theme = Rc::clone(app);
     window.on_theme_chosen(move |name| app_for_theme.change_setting("theme", name.as_str()));
+
+    let app_for_language = Rc::clone(app);
+    window.on_language_chosen(move |index| {
+        let setting = language::setting_for_choice(usize::try_from(index).unwrap_or(0));
+        app_for_language.change_setting("language", setting);
+    });
 
     let app_for_taskbar = Rc::clone(app);
     window.on_hide_taskbar_toggled(move || {
@@ -506,9 +520,9 @@ fn show_update_status(menu: &MenuWindow, status: &UpdateStatus) {
             menu.set_update_ready(true);
             String::new()
         }
-        UpdateStatus::Checking => "Checking…".to_owned(),
-        UpdateStatus::UpToDate => format!("Up to date · {}", env!("CARGO_PKG_VERSION")),
-        UpdateStatus::CheckFailed => "Could not reach GitHub".to_owned(),
+        UpdateStatus::Checking => tr("Checking…"),
+        UpdateStatus::UpToDate => tr("Up to date · {}").replace("{}", env!("CARGO_PKG_VERSION")),
+        UpdateStatus::CheckFailed => tr("Could not reach GitHub"),
     };
     menu.set_update_check_result(check_result.into());
 }

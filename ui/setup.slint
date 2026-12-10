@@ -133,7 +133,7 @@ export component SetupWindow inherits Window {
     in property <string> version;
     // Where Vision goes, for example C:\Users\Ana\AppData\Local\Programs\vision.
     in property <string> install-folder;
-    // True when Vision is already installed: the button says "Update".
+    // True when Vision is already installed: the button says @tr("Update").
     in property <bool> already-installed;
     in property <bool> claude-code-found;
 
@@ -196,7 +196,7 @@ export component SetupWindow inherits Window {
             visible: step != SetupStep.installing;
 
             FluentIcon {
-                // "Cancel"
+                // @tr("Cancel")
                 text: "\u{E711}";
                 font-size: 11px;
                 color: #FFFFFFCC;
@@ -228,7 +228,7 @@ export component SetupWindow inherits Window {
                     horizontal-alignment: center;
                 }
                 Text {
-                    text: "A Dynamic Island and a dock for Windows · " + version;
+                    text: @tr("A Dynamic Island and a dock for Windows · {}", version);
                     color: #FFFFFF8C;
                     font-size: 12px;
                     horizontal-alignment: center;
@@ -242,38 +242,38 @@ export component SetupWindow inherits Window {
                 Option {
                     // "Full screen"
                     glyph: "\u{E740}";
-                    title: "Hide the Windows taskbar";
-                    explanation: "The dock takes its place. It comes back when Vision closes.";
+                    title: @tr("Hide the Windows taskbar");
+                    explanation: @tr("The dock takes its place. It comes back when Vision closes.");
                     on <=> root.hide-taskbar;
                 }
                 Option {
                     // "View all"
                     glyph: "\u{E8A9}";
-                    title: "Hide the dock when not in use";
-                    explanation: "Touch the bottom of the screen to bring it back, like on a Mac.";
+                    title: @tr("Hide the dock when not in use");
+                    explanation: @tr("Touch the bottom of the screen to bring it back, like on a Mac.");
                     on <=> root.auto-hide-dock;
                 }
                 Option {
                     // "TV monitor"
                     glyph: "\u{E7F4}";
-                    title: "Show the Dynamic Island";
-                    explanation: "Music, timer, files and Claude Code at the top of the screen.";
+                    title: @tr("Show the Dynamic Island");
+                    explanation: @tr("Music, timer, files and Claude Code at the top of the screen.");
                     on <=> root.show-island;
                 }
                 Option {
                     // "Power button"
                     glyph: "\u{E7E8}";
-                    title: "Start with Windows";
-                    explanation: "Open Vision when you sign in.";
+                    title: @tr("Start with Windows");
+                    explanation: @tr("Open Vision when you sign in.");
                     on <=> root.start-with-windows;
                 }
                 Option {
                     // "Robot"
                     glyph: "\u{E99A}";
-                    title: "Show Claude Code status";
+                    title: @tr("Show Claude Code status");
                     explanation: claude-code-found
-                        ? "Adds Vision to Claude Code's hooks and status line."
-                        : "Claude Code was not found; this can be turned on later.";
+                        ? @tr("Adds Vision to Claude Code's hooks and status line.")
+                        : @tr("Claude Code was not found; this can be turned on later.");
                     on <=> root.connect-claude;
                 }
 
@@ -282,19 +282,19 @@ export component SetupWindow inherits Window {
                     padding-top: 4px;
 
                     Text {
-                        text: "Look";
+                        text: @tr("Look");
                         color: #FFFFFF8C;
                         font-size: 12px;
                         vertical-alignment: center;
                         horizontal-stretch: 1;
                     }
                     Button {
-                        text: "Dark";
+                        text: @tr("Dark");
                         primary: !root.light-theme;
                         clicked => { root.light-theme = false; }
                     }
                     Button {
-                        text: "Light";
+                        text: @tr("Light");
                         primary: root.light-theme;
                         clicked => { root.light-theme = true; }
                     }
@@ -346,7 +346,7 @@ export component SetupWindow inherits Window {
                     }
                 }
                 Text {
-                    text: step == SetupStep.done ? "Vision is ready" : step == SetupStep.failed ? "Something went wrong" : "Installing…";
+                    text: step == SetupStep.done ? @tr("Vision is ready") : step == SetupStep.failed ? @tr("Something went wrong") : @tr("Installing…");
                     color: #FFFFFF;
                     font-size: 18px;
                     font-weight: 600;
@@ -366,7 +366,7 @@ export component SetupWindow inherits Window {
                 spacing: 10px;
 
                 Text {
-                    text: "Installs for you only, no administrator needed:\n" + install-folder;
+                    text: @tr("Installs for you only, no administrator needed:\n{}", install-folder);
                     color: #FFFFFF66;
                     font-size: 11px;
                     wrap: word-wrap;
@@ -376,11 +376,11 @@ export component SetupWindow inherits Window {
                     alignment: end;
 
                     Button {
-                        text: "Cancel";
+                        text: @tr("Cancel");
                         clicked => { root.close-requested(); }
                     }
                     Button {
-                        text: already-installed ? "Update" : "Install";
+                        text: already-installed ? @tr("Update") : @tr("Install");
                         primary: true;
                         clicked => { root.install(); }
                     }
@@ -390,7 +390,7 @@ export component SetupWindow inherits Window {
                 alignment: end;
 
                 Button {
-                    text: step == SetupStep.done ? "Done" : "Close";
+                    text: step == SetupStep.done ? @tr("Done") : @tr("Close");
                     primary: true;
                     clicked => { root.close-requested(); }
                 }

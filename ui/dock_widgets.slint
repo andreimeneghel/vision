@@ -148,7 +148,7 @@ export component MusicWidget inherits WidgetTile {
             alignment: center;
 
             Text {
-                text: LiveData.media.available ? LiveData.media.title : "Nothing playing";
+                text: LiveData.media.available ? LiveData.media.title : @tr("Nothing playing");
                 color: Theme.data.dock-widget-text;
                 font-size: 12px;
                 font-weight: 600;
@@ -224,7 +224,7 @@ export component WeatherWidget inherits WidgetTile {
                 font-weight: 600;
             }
             Text {
-                text: LiveData.weather.available ? LiveData.weather.city : "Set a city";
+                text: LiveData.weather.available ? LiveData.weather.city : @tr("Set a city");
                 color: #FFFFFFB3;
                 font-size: 10px;
                 overflow: elide;
@@ -316,7 +316,7 @@ export component ClaudeWidget inherits WidgetTile {
 
         for limit in [
             { label: "5H", data: LiveData.claude-usage.five-hour },
-            { label: "WEEK", data: LiveData.claude-usage.week },
+            { label: @tr("WEEK"), data: LiveData.claude-usage.week },
         ]: Rectangle {
             width: root.height * 0.72;
 

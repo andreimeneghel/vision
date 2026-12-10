@@ -60,3 +60,16 @@ pub fn an_app_is_in_full_screen() -> bool {
         Err(_) => false,
     }
 }
+
+/// Moves a window to the middle of the main screen. Call it after `show()`: the size is only
+/// known then.
+pub fn place_in_middle(window: &slint::Window) {
+    let Some(work_area) = main_screen_work_area() else {
+        return;
+    };
+    let size = window.size();
+    window.set_position(slint::PhysicalPosition::new(
+        work_area.left + (work_area.width() - size.width as i32) / 2,
+        work_area.top + (work_area.bottom - work_area.top - size.height as i32) / 2,
+    ));
+}

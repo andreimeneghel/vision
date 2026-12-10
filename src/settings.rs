@@ -16,6 +16,10 @@ const EXAMPLE_SETTINGS: &str = include_str!("../config.example.toml");
 pub struct Settings {
     /// Name of the theme to use, for example "dark".
     pub theme: String,
+    /// "auto" (the language Windows is in), or a language code like "en" or "pt-BR"
+    /// (see `src/language.rs`).
+    #[serde(default = "automatic_language")]
+    pub language: String,
     /// Hide the Windows taskbar while Vision is open (it comes back when Vision closes).
     #[serde(default)]
     pub hide_windows_taskbar: bool,
@@ -96,6 +100,10 @@ pub enum DockItemSettings {
 /// Used by serde for settings that are on unless the user turns them off.
 fn yes() -> bool {
     true
+}
+
+fn automatic_language() -> String {
+    crate::language::AUTOMATIC.to_owned()
 }
 
 /// The settings shipped with Vision, used until the user's own settings are loaded.

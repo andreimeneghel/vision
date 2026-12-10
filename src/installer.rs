@@ -28,6 +28,7 @@ use slint::ComponentHandle;
 use slint::winit_030::WinitWindowAccessor;
 
 use crate::claude_setup;
+use crate::language::{self, tr};
 use crate::settings;
 use crate::ui::{SetupStep, SetupWindow};
 use crate::windows_api::install::{self, InstalledApp};
@@ -62,8 +63,9 @@ pub fn is_setup_program() -> bool {
 /// Shows the setup window until the user closes it.
 pub fn run() -> Result<()> {
     let window = Rc::new(SetupWindow::new()?);
+    use_chosen_language();
     let folder = install_folder()?;
-    window.set_version(format!("version {}", env!("CARGO_PKG_VERSION")).into());
+    window.set_version(tr("version {}").replace("{}", env!("CARGO_PKG_VERSION")).into());
     window.set_install_folder(folder.display().to_string().into());
     window.set_already_installed(folder.join(PROGRAM_FILE_NAME).exists());
     window.set_claude_code_found(claude_code_folder().is_some_and(|claude_folder| claude_folder.exists()));
@@ -111,9 +113,7 @@ pub fn run() -> Result<()> {
             match install(&choices, &progress) {
                 Ok(()) => report(
                     SetupStep::Done,
-                    "Vision is running: the island is at the top of the screen and the dock at the bottom. \
-                     Click its icon in the tray for the menu."
-                        .to_owned(),
+                    tr("Vision is running: the island is at the top of the screen and the dock at the bottom. Click its icon in the tray for the menu."),
                 ),
                 Err(error) => report(SetupStep::Failed, format!("{error:#}")),
             }
@@ -121,6 +121,7 @@ pub fn run() -> Result<()> {
     });
 
     window.show()?;
+    crate::windows_api::screen::place_in_middle(window.window());
     slint::run_event_loop_until_quit()?;
     Ok(())
 }
@@ -146,17 +147,17 @@ fn install(choices: &Choices, progress: &dyn Fn(&str)) -> Result<()> {
     let folder = install_folder()?;
     let program = folder.join(PROGRAM_FILE_NAME);
 
-    progress("Closing Vision…");
+    progress(&tr("Closing Vision…"));
     stop_running_vision();
 
-    progress("Copying Vision…");
+    progress(&tr("Copying Vision…"));
     fs::create_dir_all(&folder).with_context(|| format!("could not create {}", folder.display()))?;
     let this_program = std::env::current_exe().context("could not find the installer's own file")?;
     if this_program != program {
         copy_with_retries(&this_program, &program)?;
     }
 
-    progress("Saving your choices…");
+    progress(&tr("Saving your choices…"));
     settings::load_settings()?; // Creates config.toml on the first install.
     settings::save_setting("hide_windows_taskbar", choices.hide_taskbar)?;
     settings::save_setting("auto_hide_dock", choices.auto_hide_dock)?;
@@ -168,7 +169,7 @@ fn install(choices: &Choices, progress: &dyn Fn(&str)) -> Result<()> {
         startup::set_enabled(false)?;
     }
 
-    progress("Adding Vision to the Start menu…");
+    progress(&tr("Adding Vision to the Start menu…"));
     install::create_shortcut(
         &start_menu_shortcut()?,
         &program,
@@ -186,11 +187,11 @@ fn install(choices: &Choices, progress: &dyn Fn(&str)) -> Result<()> {
     })?;
 
     if choices.connect_claude {
-        progress("Connecting Claude Code…");
+        progress(&tr("Connecting Claude Code…"));
         claude_setup::connect(&program)?;
     }
 
-    progress("Starting Vision…");
+    progress(&tr("Starting Vision…"));
     Command::new(&program)
         .current_dir(&folder)
         .spawn()
@@ -198,11 +199,20 @@ fn install(choices: &Choices, progress: &dyn Fn(&str)) -> Result<()> {
     Ok(())
 }
 
+/// The language from the settings of an earlier install, or the language of Windows.
+fn use_chosen_language() {
+    let setting =
+        settings::load_settings().map_or_else(|_| language::AUTOMATIC.to_owned(), |settings| settings.language);
+    language::apply(&setting);
+}
+
 /// Removes Vision, after asking. Settings in `%APPDATA%\vision` are kept.
 pub fn uninstall() -> Result<()> {
-    let question = "Remove Vision from this computer?\n\n\
-                    Your settings (in %APPDATA%\\vision) are kept, so installing again starts where you left off.";
-    if !install::ask_yes_no("Uninstall Vision", question) {
+    use_chosen_language();
+    let question = tr(
+        "Remove Vision from this computer?\n\nYour settings (in %APPDATA%\\vision) are kept, so installing again starts where you left off.",
+    );
+    if !install::ask_yes_no(&tr("Uninstall Vision"), &question) {
         return Ok(());
     }
 
@@ -219,7 +229,7 @@ pub fn uninstall() -> Result<()> {
     install::unregister_installed_app();
     remove_folder_after_exit(&install_folder()?)?;
 
-    install::tell("Vision", "Vision was removed.");
+    install::tell("Vision", &tr("Vision was removed."));
     Ok(())
 }
 

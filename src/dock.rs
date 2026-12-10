@@ -18,6 +18,7 @@ use slint::{ComponentHandle, Model, PhysicalPosition, VecModel};
 
 use crate::auto_hide::{AutoHide, Surroundings};
 use crate::dock_menu::{DockMenu, DockMenuChoice};
+use crate::language::tr;
 use crate::overlay::{InteractiveArea, Overlay, ScreenEdge};
 use crate::settings::{self, DockItemSettings};
 use crate::ui::{self, DockItem, DockItemKind, DockWindow, Theme, ThemeData};
@@ -404,12 +405,12 @@ impl Dock {
         if info.source != RowSource::OpenApp {
             let dock = Rc::downgrade(self);
             let label = if info.source == RowSource::Widget {
-                "Remove from dock"
+                tr("Remove from dock")
             } else {
-                "Unpin from dock"
+                tr("Unpin from dock")
             };
             choices.push(DockMenuChoice {
-                label: label.to_string(),
+                label,
                 action: Box::new(move || {
                     if let Some(dock) = dock.upgrade() {
                         dock.change_items(|items| remove_item(items, info.settings_index));
@@ -422,7 +423,7 @@ impl Dock {
             // Pinned apps go just before the open ones, like on the taskbar.
             let position = info.settings_index;
             choices.push(DockMenuChoice {
-                label: "Pin to dock".to_string(),
+                label: tr("Pin to dock"),
                 action: Box::new(move || {
                     if let Some(dock) = dock.upgrade() {
                         dock.change_items(|items| pin_item(items, pinned_app.clone(), position));
@@ -433,9 +434,9 @@ impl Dock {
 
         if let Some(app) = running_app {
             let label = if app.windows.len() > 1 {
-                format!("Close {} windows", app.windows.len())
+                tr("Close {} windows").replace("{}", &app.windows.len().to_string())
             } else {
-                "Close window".to_string()
+                tr("Close window")
             };
             choices.push(DockMenuChoice {
                 label,
@@ -450,7 +451,7 @@ impl Dock {
             let widget = widget.clone();
             let position = info.settings_index + 1;
             choices.push(DockMenuChoice {
-                label: format!("Add {}", widget_name(&widget)),
+                label: tr("Add {}").replace("{}", &tr(widget_name(&widget))),
                 action: Box::new(move || {
                     if let Some(dock) = dock.upgrade() {
                         dock.change_items(|items| items.insert(position.min(items.len()), widget.clone()));
@@ -696,6 +697,7 @@ const ADDABLE_WIDGETS: [DockItemSettings; 9] = [
 /// The name of a widget in the right-click menu.
 fn widget_name(item: &DockItemSettings) -> &'static str {
     match item {
+        // Each name is also in the translation files (see `language.rs`).
         DockItemSettings::App { .. } => "App",
         DockItemSettings::RunningApps => "Open apps",
         DockItemSettings::StartButton => "Start button",

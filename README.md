@@ -44,7 +44,8 @@ one glance away. Native, light and open source.
 - hides itself until the mouse touches the bottom of the screen, like on a Mac.
 
 **And also:** hides in full screen games and videos, a tray menu for every option, light and
-dark themes, automatic updates, and an installer that sets everything up for you.
+dark themes, English and Portuguese (translations of other languages are welcome, see
+[`src/language.rs`](src/language.rs)), automatic updates, and an installer that sets everything up for you.
 
 <details>
 <summary><b>More screenshots</b></summary>

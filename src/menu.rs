@@ -40,6 +40,21 @@ impl Menu {
             }
         });
 
+        let menu_for_height = Rc::downgrade(&menu);
+        menu.window.on_height_changed(move || {
+            let menu = menu_for_height.clone();
+            // Later: the native window takes its new size only after this change is handled.
+            slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+                if let Some(menu) = menu.upgrade()
+                    && menu.popup.is_open()
+                {
+                    let window = menu.window.window();
+                    window.set_position(in_screen_corner(window.size()));
+                }
+            });
+        });
+
+        menu.window.set_version(env!("CARGO_PKG_VERSION").into());
         Ok(menu)
     }
 
@@ -61,19 +76,21 @@ impl Menu {
             return;
         }
         fill(&self.window);
-        // The bottom-right corner of the screen, above the taskbar: where the tray icon is.
-        self.popup.open(self.window.window(), |size| {
-            let Some(work_area) = screen::main_screen_work_area() else {
-                return PhysicalPosition::default();
-            };
-            PhysicalPosition::new(
-                work_area.right - size.width as i32 - SCREEN_MARGIN,
-                work_area.bottom - size.height as i32 - SCREEN_MARGIN,
-            )
-        });
+        self.popup.open(self.window.window(), in_screen_corner);
     }
 
     pub fn close(&self) {
         self.popup.close(self.window.window());
     }
+}
+
+/// The bottom-right corner of the screen, above the taskbar: where the tray icon is.
+fn in_screen_corner(size: slint::PhysicalSize) -> PhysicalPosition {
+    let Some(work_area) = screen::main_screen_work_area() else {
+        return PhysicalPosition::default();
+    };
+    PhysicalPosition::new(
+        work_area.right - size.width as i32 - SCREEN_MARGIN,
+        work_area.bottom - size.height as i32 - SCREEN_MARGIN,
+    )
 }

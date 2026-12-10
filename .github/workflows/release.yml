@@ -4,8 +4,10 @@
 # workflow sees there is no `v0.3.0` release yet, tests, builds, and publishes it with the tag.
 # Pushes that keep the same version do nothing here (CI still checks them).
 #
-# The release has one file, `Vision-Setup.exe`: people download it to install Vision
-# (src/installer.rs), and running copies download it to update themselves (src/updater.rs).
+# People download `Vision-Setup.exe` to install Vision (src/installer.rs), and running copies
+# download it to update themselves (src/updater.rs). The same file is also published as
+# `vision.exe`, the only name Vision 0.2.0 looks for when updating; the text at the top of the
+# release (.github/release-notes.md) tells people which one to download.
 name: Release
 
 on:
@@ -60,7 +62,8 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
           cp target/release/vision.exe Vision-Setup.exe
-          gh release create "$TAG" Vision-Setup.exe \
+          gh release create "$TAG" Vision-Setup.exe target/release/vision.exe \
             --target "$GITHUB_SHA" \
             --title "Vision ${TAG#v}" \
+            --notes-file .github/release-notes.md \
             --generate-notes

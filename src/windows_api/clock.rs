@@ -9,22 +9,28 @@ use windows::core::{PCWSTR, w};
 pub struct Today {
     /// "HH:MM", for example "09:05".
     pub time: String,
-    /// Short weekday name in the user's language, in capitals, for example "THU" or "QUI".
+    /// Short weekday name in Vision's language, in capitals, for example "THU" or "QUI".
     pub weekday: String,
     /// Day of the month, 1 to 31.
     pub day: u16,
 }
 
-pub fn today() -> Today {
+/// `language` is a language code like "en" or "pt-BR", for the weekday name.
+pub fn today(language: &str) -> Today {
+    // Windows wants a country with English to know which names to use.
+    let locale: Vec<u16> = (if language == "en" { "en-US" } else { language })
+        .encode_utf16()
+        .chain([0])
+        .collect();
     // SAFETY: GetLocalTime has no preconditions and only returns a plain struct.
     let now = unsafe { GetLocalTime() };
 
     let mut buffer = [0u16; 32];
     // SAFETY: `now` is a valid date, the format is a null-terminated literal, and Windows writes
-    // at most `buffer.len()` characters. A null locale name means "the user's language".
+    // at most `buffer.len()` characters. `locale` is null-terminated and outlives the call.
     let written_length = unsafe {
         GetDateFormatEx(
-            PCWSTR::null(),
+            PCWSTR(locale.as_ptr()),
             ENUM_DATE_FORMATS_FLAGS(0),
             Some(&now),
             w!("ddd"),

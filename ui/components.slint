@@ -113,7 +113,20 @@ export component ProgressRing {
         viewbox-height: 100;
         stroke: track-color;
         stroke-width: thickness;
-        commands: "M 50 \{50 - radius} A \{radius} \{radius} 0 1 1 49.99 \{50 - radius}";
+        // Drawn with elements, not a text of commands: in some languages numbers are written
+        // with a comma ("3,7"), which a text of commands cannot read.
+        MoveTo {
+            x: 50;
+            y: 50 - radius;
+        }
+        ArcTo {
+            x: 49.99;
+            y: 50 - radius;
+            radius-x: radius;
+            radius-y: radius;
+            large-arc: true;
+            sweep: true;
+        }
     }
 
     Path {

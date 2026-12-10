@@ -36,12 +36,12 @@ export struct ShelfFile {
 global ClaudeText {
     pure public function label(activity: ClaudeActivity) -> string {
         if activity == ClaudeActivity.working {
-            return "Working";
+            return @tr("Working");
         }
         if activity == ClaudeActivity.waiting-for-you {
-            return "Needs you";
+            return @tr("Needs you");
         }
-        return "Done";
+        return @tr("Done");
     }
 
     pure public function color(activity: ClaudeActivity) -> color {
@@ -59,15 +59,15 @@ global ClaudeText {
 global TimerText {
     pure public function label(state: TimerState) -> string {
         if state == TimerState.running {
-            return "Focus";
+            return @tr("Focus");
         }
         if state == TimerState.paused {
-            return "Paused";
+            return @tr("Paused");
         }
         if state == TimerState.finished {
-            return "Time's up";
+            return @tr("Time's up");
         }
-        return "Ready";
+        return @tr("Ready");
     }
 
     pure public function is-active(state: TimerState) -> bool {
@@ -170,7 +170,7 @@ component HomeTab {
             height: 120px;
 
             HomeCard {
-                title: "Weather";
+                title: @tr("Weather");
 
                 HorizontalLayout {
                     spacing: 6px;
@@ -190,13 +190,13 @@ component HomeTab {
                     }
                 }
                 Text {
-                    text: LiveData.weather.available ? LiveData.weather.city : "Set a city in the settings";
+                    text: LiveData.weather.available ? LiveData.weather.city : @tr("Set a city in the settings");
                     color: Theme.data.island-text;
                     font-size: 12px;
                     overflow: elide;
                 }
                 if LiveData.weather.available: Text {
-                    text: "H " + LiveData.weather.high + "  L " + LiveData.weather.low;
+                    text: @tr("H {0}  L {1}", LiveData.weather.high, LiveData.weather.low);
                     color: Theme.data.island-text-secondary;
                     font-size: 11px;
                 }
@@ -222,7 +222,7 @@ component HomeTab {
                         color: Theme.data.island-text-secondary;
                     }
                     Text {
-                        text: LiveData.system.has-speakers ? LiveData.system.volume-percent + "%" : "No sound";
+                        text: LiveData.system.has-speakers ? LiveData.system.volume-percent + "%" : @tr("No sound");
                         color: Theme.data.island-text-secondary;
                         font-size: 11px;
                     }
@@ -230,7 +230,7 @@ component HomeTab {
             }
 
             HomeCard {
-                title: "Timer";
+                title: @tr("Timer");
                 clicked => { root.show-tab(IslandTab.timer); }
 
                 HorizontalLayout {
@@ -265,7 +265,7 @@ component HomeTab {
             }
 
             HomeCard {
-                title: "System";
+                title: @tr("System");
 
                 HorizontalLayout {
                     spacing: 8px;
@@ -391,12 +391,12 @@ component HomeTab {
                     horizontal-stretch: 1;
                 }
                 if LiveData.claude-usage.week.available: UsageBar {
-                    label: "Week";
+                    label: @tr("Week");
                     used: LiveData.claude-usage.week.used;
                     horizontal-stretch: 1;
                 }
                 if !LiveData.claude-usage.five-hour.available: Text {
-                    text: LiveData.claude-sessions.length + (LiveData.claude-sessions.length == 1 ? " session" : " sessions")
+                    text: @tr("{n} session" | "{n} sessions" % LiveData.claude-sessions.length)
                         + (LiveData.has-claude-headline ? "  ·  " + ClaudeText.label(LiveData.claude-headline) : "");
                     color: Theme.data.island-text;
                     font-size: 12px;
@@ -414,8 +414,8 @@ component ClaudeTab {
         spacing: 20px;
 
         for limit in [
-            { name: "5 hours", data: LiveData.claude-usage.five-hour },
-            { name: "Week", data: LiveData.claude-usage.week },
+            { name: @tr("5 hours"), data: LiveData.claude-usage.five-hour },
+            { name: @tr("Week"), data: LiveData.claude-usage.week },
         ]: VerticalLayout {
             spacing: 6px;
             alignment: center;
@@ -447,7 +447,7 @@ component ClaudeTab {
                 horizontal-alignment: center;
             }
             Text {
-                text: limit.data.available ? "resets in " + limit.data.resets-in : "not reported";
+                text: limit.data.available ? @tr("resets in {}", limit.data.resets-in) : @tr("not reported");
                 color: Theme.data.island-text-secondary;
                 font-size: 11px;
                 horizontal-alignment: center;
@@ -464,8 +464,8 @@ component ClaudeTab {
 
                 Text {
                     text: LiveData.claude-account == ClaudeAccountState.signed-in
-                        ? (LiveData.claude-plan == "" ? "Signed in" : "Signed in · " + LiveData.claude-plan)
-                        : LiveData.claude-account == ClaudeAccountState.signed-out ? "Not signed in" : "Claude Code is not installed";
+                        ? (LiveData.claude-plan == "" ? @tr("Signed in") : @tr("Signed in · {}", LiveData.claude-plan))
+                        : LiveData.claude-account == ClaudeAccountState.signed-out ? @tr("Not signed in") : @tr("Claude Code is not installed");
                     color: Theme.data.island-text-secondary;
                     font-size: 12px;
                     vertical-alignment: center;
@@ -473,8 +473,8 @@ component ClaudeTab {
                     overflow: elide;
                 }
                 Chip {
-                    text: LiveData.claude-account == ClaudeAccountState.signed-in ? "Open Claude Code"
-                        : LiveData.claude-account == ClaudeAccountState.signed-out ? "Sign in" : "Get Claude Code";
+                    text: LiveData.claude-account == ClaudeAccountState.signed-in ? @tr("Open Claude Code")
+                        : LiveData.claude-account == ClaudeAccountState.signed-out ? @tr("Sign in") : @tr("Get Claude Code");
                     // The button to press stands out when something is missing.
                     selected: LiveData.claude-account != ClaudeAccountState.signed-in;
                     clicked => { LiveData.claude-account-button(); }
@@ -482,14 +482,14 @@ component ClaudeTab {
             }
 
             Text {
-                text: "Sessions";
+                text: @tr("Sessions");
                 color: Theme.data.island-text-secondary;
                 font-size: 11px;
                 font-weight: 600;
             }
 
             if LiveData.claude-sessions.length == 0: Text {
-                text: "No Claude Code session right now.";
+                text: @tr("No Claude Code session right now.");
                 color: Theme.data.island-text-secondary;
                 font-size: 12px;
                 wrap: word-wrap;
@@ -522,7 +522,7 @@ component ClaudeTab {
                     }
                 }
                 if session.context-percent >= 0: UsageBar {
-                    label: "Context";
+                    label: @tr("Context");
                     used: session.context-percent / 100;
                 }
             }
@@ -573,7 +573,7 @@ component FilesTab {
 
         HorizontalLayout {
             Text {
-                text: "Files at hand";
+                text: @tr("Files at hand");
                 color: Theme.data.island-text-secondary;
                 font-size: 11px;
                 font-weight: 600;
@@ -581,7 +581,7 @@ component FilesTab {
                 horizontal-stretch: 1;
             }
             if files.length > 0: Chip {
-                text: "Clear";
+                text: @tr("Clear");
                 clicked => { root.clear-files(); }
             }
         }
@@ -603,7 +603,7 @@ component FilesTab {
                     color: Theme.data.island-text-secondary;
                 }
                 Text {
-                    text: "Drop files here to keep them at hand.\nClick to open, or copy and paste them anywhere.";
+                    text: @tr("Drop files here to keep them at hand.\nClick to open, or copy and paste them anywhere.");
                     color: Theme.data.island-text-secondary;
                     font-size: 12px;
                     horizontal-alignment: center;
@@ -690,7 +690,7 @@ component FilesTab {
         border-color: Theme.data.island-accent;
 
         Text {
-            text: "Drop to keep";
+            text: @tr("Drop to keep");
             color: Theme.data.island-text;
             font-size: 15px;
             font-weight: 600;
@@ -713,14 +713,14 @@ component MusicTab {
             alignment: center;
 
             Text {
-                text: LiveData.media.available ? LiveData.media.title : "Nothing playing";
+                text: LiveData.media.available ? LiveData.media.title : @tr("Nothing playing");
                 color: Theme.data.island-text;
                 font-size: 17px;
                 font-weight: 600;
                 overflow: elide;
             }
             Text {
-                text: LiveData.media.available ? LiveData.media.artist : "Play something in any app";
+                text: LiveData.media.available ? LiveData.media.artist : @tr("Play something in any app");
                 color: Theme.data.island-text-secondary;
                 font-size: 13px;
                 overflow: elide;
@@ -813,7 +813,7 @@ component TimerTab {
             spacing: 10px;
 
             Text {
-                text: "Minutes";
+                text: @tr("Minutes");
                 color: Theme.data.island-text-secondary;
                 font-size: 11px;
                 font-weight: 600;
@@ -857,7 +857,7 @@ component ClipboardTab {
 
         HorizontalLayout {
             Text {
-                text: "Recently copied";
+                text: @tr("Recently copied");
                 color: Theme.data.island-text-secondary;
                 font-size: 11px;
                 font-weight: 600;
@@ -865,13 +865,13 @@ component ClipboardTab {
                 horizontal-stretch: 1;
             }
             if LiveData.clipboard-items.length > 0: Chip {
-                text: "Clear";
+                text: @tr("Clear");
                 clicked => { LiveData.clipboard-clear(); }
             }
         }
 
         if LiveData.clipboard-items.length == 0: Text {
-            text: "Copy some text and it shows up here.\nNothing is saved to disk.";
+            text: @tr("Copy some text and it shows up here.\nNothing is saved to disk.");
             color: Theme.data.island-text-secondary;
             font-size: 13px;
             horizontal-alignment: center;
@@ -1057,7 +1057,7 @@ export component IslandWindow inherits Window {
                 color: LiveData.timer.state == TimerState.finished ? #30D158 : #FF9F0A;
             }
             if shows-timer-activity: Text {
-                text: LiveData.timer.state == TimerState.finished ? "Time's up" : LiveData.timer.remaining;
+                text: LiveData.timer.state == TimerState.finished ? @tr("Time's up") : LiveData.timer.remaining;
                 color: LiveData.timer.state == TimerState.finished ? #30D158 : #FF9F0A;
                 font-size: 13px;
                 font-weight: 600;

@@ -51,7 +51,7 @@ impl Platform for ScreenshotPlatform {
     }
 }
 
-pub fn save_screenshots(folder: &Path) -> Result<()> {
+pub fn save_screenshots(folder: &Path, language: &str) -> Result<()> {
     std::fs::create_dir_all(folder).with_context(|| format!("could not create {}", folder.display()))?;
     let last_window = Rc::new(RefCell::new(None));
     let clock = Rc::new(Cell::new(Duration::ZERO));
@@ -67,6 +67,8 @@ pub fn save_screenshots(folder: &Path) -> Result<()> {
 
     // ---- Island ----
     let island = IslandWindow::new()?;
+    // After the first window: the language applies to every window from then on.
+    crate::language::apply(language);
     let island_window = camera.window_of_last_component()?;
     island.global::<Theme>().set_data(dark_theme.clone());
     fill_live_data(&island.global::<LiveData>());
@@ -128,12 +130,16 @@ pub fn save_screenshots(folder: &Path) -> Result<()> {
     fill_live_data(&menu.global::<LiveData>());
     menu.set_themes(ModelRc::new(VecModel::from(vec!["dark".into(), "light".into()])));
     menu.set_current_theme("dark".into());
+    let language_choices: Vec<slint::SharedString> = crate::language::choices().into_iter().map(Into::into).collect();
+    menu.set_languages(ModelRc::new(VecModel::from(language_choices)));
+    menu.set_current_language(crate::language::choice_for_setting(crate::language::AUTOMATIC) as i32);
     menu.set_hide_taskbar(true);
     menu.set_auto_hide_dock(true);
     menu.set_show_island(true);
     menu.set_auto_hide_island(false);
     menu.set_start_with_windows(true);
-    menu.set_update_version("0.2.0".into());
+    menu.set_version("0.3.0".into());
+    menu.set_update_version("0.4.0".into());
     menu.set_update_ready(true);
     menu.show()?;
     camera.save(&menu_window, (340.0, 720.0), &folder.join("menu.png"))?;
@@ -148,7 +154,7 @@ pub fn save_screenshots(folder: &Path) -> Result<()> {
     // ---- Installer ----
     let setup = SetupWindow::new()?;
     let setup_window = camera.window_of_last_component()?;
-    setup.set_version("version 0.2.0".into());
+    setup.set_version(crate::language::tr("version {}").replace("{}", "0.3.0").into());
     setup.set_install_folder("C:\\Users\\you\\AppData\\Local\\Programs\\vision".into());
     setup.set_claude_code_found(true);
     setup.show()?;
@@ -157,7 +163,7 @@ pub fn save_screenshots(folder: &Path) -> Result<()> {
     // ---- Installer ----
     let setup = SetupWindow::new()?;
     let setup_window = camera.window_of_last_component()?;
-    setup.set_version("version 0.2.0".into());
+    setup.set_version(crate::language::tr("version {}").replace("{}", "0.3.0").into());
     setup.set_install_folder("C:\\Users\\you\\AppData\\Local\\Programs\\vision".into());
     setup.set_claude_code_found(true);
     setup.show()?;

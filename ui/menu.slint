@@ -12,7 +12,7 @@ import { Chip, FluentIcon, Slider, ToggleTile } from "components.slint";
 component MenuRow {
     in property <string> glyph;
     in property <string> label;
-    // Small text on the right, for example the result of "Check for updates".
+    // Small text on the right, for example the result of @tr("Check for updates").
     in property <string> detail;
     in property <color> color: Theme.data.dock-widget-text;
     callback clicked();
@@ -66,6 +66,9 @@ export component MenuWindow inherits Window {
     // Filled by Rust each time the menu opens.
     in property <[string]> themes;
     in property <string> current-theme;
+    // "Automatic" first, then each language by its own name; `current-language` is an index.
+    in property <[string]> languages;
+    in property <int> current-language;
     in property <bool> hide-taskbar;
     in property <bool> auto-hide-dock;
     in property <bool> show-island;
@@ -77,11 +80,19 @@ export component MenuWindow inherits Window {
     in property <string> update-version;
     in property <bool> update-ready;
     callback update-clicked();
-    // What the last "Check for updates" found, or empty. Set by Rust.
+    // What the last @tr("Check for updates") found, or empty. Set by Rust.
     in property <string> update-check-result;
     callback check-for-updates();
 
+    // This copy's version, always shown next to the name.
+    in property <string> version;
+    // The menu got taller or shorter (for example when a new version is announced): Rust moves
+    // it so it stays in the corner of the screen instead of growing past its bottom edge.
+    callback height-changed();
+    changed height => { root.height-changed(); }
+
     callback theme-chosen(string);
+    callback language-chosen(int);
     callback hide-taskbar-toggled();
     callback auto-hide-dock-toggled();
     callback show-island-toggled();
@@ -142,11 +153,22 @@ export component MenuWindow inherits Window {
                 VerticalLayout {
                     alignment: center;
 
-                    Text {
-                        text: "Vision";
-                        color: text-color;
-                        font-size: 15px;
-                        font-weight: 700;
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+
+                        Text {
+                            text: "Vision";
+                            color: text-color;
+                            font-size: 15px;
+                            font-weight: 700;
+                        }
+                        Text {
+                            text: root.version;
+                            color: secondary-text-color;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                        }
                     }
                     Text {
                         text: LiveData.date.weekday + " " + LiveData.date.day + "  ·  " + LiveData.date.time;
@@ -178,7 +200,7 @@ export component MenuWindow inherits Window {
                         color: white;
                     }
                     Text {
-                        text: update-ready ? "Vision " + update-version + " is installed" : "Vision " + update-version + " is available";
+                        text: update-ready ? @tr("Vision {} is installed", update-version) : @tr("Vision {} is available", update-version);
                         color: white;
                         font-size: 12px;
                         font-weight: 600;
@@ -187,7 +209,7 @@ export component MenuWindow inherits Window {
                         overflow: elide;
                     }
                     Text {
-                        text: update-ready ? "Restart" : "Install";
+                        text: update-ready ? @tr("Restart") : @tr("Install");
                         color: white;
                         font-size: 12px;
                         font-weight: 700;
@@ -204,8 +226,8 @@ export component MenuWindow inherits Window {
                     ToggleTile {
                         // "Full screen"
                         glyph: "\u{E740}";
-                        label: "Taskbar";
-                        detail: hide-taskbar ? "Hidden" : "Shown";
+                        label: @tr("Taskbar");
+                        detail: hide-taskbar ? @tr("Hidden") : @tr("Shown");
                         on: hide-taskbar;
                         background: tile-background;
                         text-color: text-color;
@@ -215,8 +237,8 @@ export component MenuWindow inherits Window {
                     ToggleTile {
                         // "View all"
                         glyph: "\u{E8A9}";
-                        label: "Dock";
-                        detail: auto-hide-dock ? "Auto-hide" : "Always shown";
+                        label: @tr("Dock");
+                        detail: auto-hide-dock ? @tr("Auto-hide") : @tr("Always shown");
                         on: auto-hide-dock;
                         background: tile-background;
                         text-color: text-color;
@@ -228,8 +250,8 @@ export component MenuWindow inherits Window {
                     ToggleTile {
                         // "TV monitor"
                         glyph: "\u{E7F4}";
-                        label: "Island";
-                        detail: !show-island ? "Off" : auto-hide-island ? "Auto-hide" : "On";
+                        label: @tr("Island");
+                        detail: !show-island ? @tr("Off") : auto-hide-island ? @tr("Auto-hide") : @tr("On");
                         on: show-island;
                         background: tile-background;
                         text-color: text-color;
@@ -239,8 +261,8 @@ export component MenuWindow inherits Window {
                     ToggleTile {
                         // "Pin"
                         glyph: "\u{E718}";
-                        label: "Pin island";
-                        detail: island-pinned ? "Always open" : "On hover";
+                        label: @tr("Pin island");
+                        detail: island-pinned ? @tr("Always open") : @tr("On hover");
                         on: island-pinned;
                         background: tile-background;
                         text-color: text-color;
@@ -252,8 +274,8 @@ export component MenuWindow inherits Window {
                     ToggleTile {
                         // "Power button"
                         glyph: "\u{E7E8}";
-                        label: "Autostart";
-                        detail: start-with-windows ? "On" : "Off";
+                        label: @tr("Autostart");
+                        detail: start-with-windows ? @tr("On") : @tr("Off");
                         on: start-with-windows;
                         background: tile-background;
                         text-color: text-color;
@@ -261,10 +283,10 @@ export component MenuWindow inherits Window {
                         clicked => { root.start-with-windows-toggled(); }
                     }
                     ToggleTile {
-                        // "Microphone"
+                        // @tr("Microphone")
                         glyph: "\u{E720}";
-                        label: "Microphone";
-                        detail: !LiveData.system.has-microphone ? "None" : LiveData.system.microphone-muted ? "Muted" : "On";
+                        label: @tr("Microphone");
+                        detail: !LiveData.system.has-microphone ? @tr("None") : LiveData.system.microphone-muted ? @tr("Muted") : @tr("On");
                         on: LiveData.system.has-microphone && !LiveData.system.microphone-muted;
                         background: tile-background;
                         text-color: text-color;
@@ -288,7 +310,7 @@ export component MenuWindow inherits Window {
                     spacing: 4px;
 
                     Text {
-                        text: "Sound  ·  " + (LiveData.system.muted ? "Muted" : LiveData.system.volume-percent + "%");
+                        text: @tr("Sound") + "  ·  " + (LiveData.system.muted ? @tr("Muted") : LiveData.system.volume-percent + "%");
                         color: text-color;
                         font-size: 11px;
                         font-weight: 600;
@@ -309,7 +331,7 @@ export component MenuWindow inherits Window {
                 spacing: 6px;
 
                 Text {
-                    text: "Theme";
+                    text: @tr("Theme");
                     color: secondary-text-color;
                     font-size: 11px;
                     font-weight: 600;
@@ -328,6 +350,30 @@ export component MenuWindow inherits Window {
                 }
             }
 
+            // ---- Language ----
+            VerticalLayout {
+                spacing: 6px;
+
+                Text {
+                    text: @tr("Language");
+                    color: secondary-text-color;
+                    font-size: 11px;
+                    font-weight: 600;
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+
+                    for language-name[index] in languages: Chip {
+                        text: language-name;
+                        selected: index == current-language;
+                        text-color: text-color;
+                        background: tile-background;
+                        clicked => { root.language-chosen(index); }
+                    }
+                }
+            }
+
             Rectangle {
                 height: 1px;
                 background: Theme.data.dock-border;
@@ -340,32 +386,32 @@ export component MenuWindow inherits Window {
                 MenuRow {
                     // "Edit"
                     glyph: "\u{E70F}";
-                    label: "Edit settings";
+                    label: @tr("Edit settings");
                     clicked => { root.edit-settings(); }
                 }
                 MenuRow {
                     // "Folder"
                     glyph: "\u{E8B7}";
-                    label: "Open settings folder";
+                    label: @tr("Open settings folder");
                     clicked => { root.open-settings-folder(); }
                 }
                 MenuRow {
                     // "Refresh"
                     glyph: "\u{E72C}";
-                    label: "Reload settings and theme";
+                    label: @tr("Reload settings and theme");
                     clicked => { root.reload-settings(); }
                 }
                 MenuRow {
                     // "Sync"
                     glyph: "\u{E895}";
-                    label: "Check for updates";
+                    label: @tr("Check for updates");
                     detail: update-check-result;
                     clicked => { root.check-for-updates(); }
                 }
                 MenuRow {
                     // "Power button"
                     glyph: "\u{E7E8}";
-                    label: "Quit Vision";
+                    label: @tr("Quit Vision");
                     color: #FF6961;
                     clicked => { root.quit(); }
                 }

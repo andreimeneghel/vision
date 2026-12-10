@@ -13,19 +13,19 @@ export component VisionTray inherits SystemTrayIcon {
 
     Menu {
         MenuItem {
-            title: "Reload settings and theme";
+            title: @tr("Reload settings and theme");
             activated => { root.reload-requested(); }
         }
 
         MenuItem {
-            title: "Open settings folder";
+            title: @tr("Open settings folder");
             activated => { root.open-settings-folder-requested(); }
         }
 
         MenuSeparator { }
 
         MenuItem {
-            title: "Quit Vision";
+            title: @tr("Quit Vision");
             activated => { root.quit-requested(); }
         }
     }
