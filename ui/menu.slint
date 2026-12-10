@@ -12,6 +12,8 @@ import { Chip, FluentIcon, Slider, ToggleTile } from "components.slint";
 component MenuRow {
     in property <string> glyph;
     in property <string> label;
+    // Small text on the right, for example the result of "Check for updates".
+    in property <string> detail;
     in property <color> color: Theme.data.dock-widget-text;
     callback clicked();
 
@@ -41,6 +43,12 @@ component MenuRow {
             vertical-alignment: center;
             horizontal-stretch: 1;
         }
+        if detail != "": Text {
+            text: detail;
+            color: Theme.data.dock-widget-text-secondary;
+            font-size: 11px;
+            vertical-alignment: center;
+        }
     }
 
     touch := TouchArea {
@@ -68,6 +76,9 @@ export component MenuWindow inherits Window {
     in property <string> update-version;
     in property <bool> update-ready;
     callback update-clicked();
+    // What the last "Check for updates" found, or empty. Set by Rust.
+    in property <string> update-check-result;
+    callback check-for-updates();
 
     callback theme-chosen(string);
     callback hide-taskbar-toggled();
@@ -342,6 +353,13 @@ export component MenuWindow inherits Window {
                     glyph: "\u{E72C}";
                     label: "Reload settings and theme";
                     clicked => { root.reload-settings(); }
+                }
+                MenuRow {
+                    // "Sync"
+                    glyph: "\u{E895}";
+                    label: "Check for updates";
+                    detail: update-check-result;
+                    clicked => { root.check-for-updates(); }
                 }
                 MenuRow {
                     // "Power button"

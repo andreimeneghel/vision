@@ -41,14 +41,25 @@ pub const AFTER_UPDATE_FLAG: &str = "--after-update";
 pub enum UpdateStatus {
     /// A newer version exists but was not installed (a copy built from source, or automatic
     /// updates turned off). The user can install it from the menu.
-    Available { version: String },
+    Available {
+        version: String,
+    },
     /// A newer version is installed and starts at the next restart.
-    ReadyToRestart { version: String },
+    ReadyToRestart {
+        version: String,
+    },
+    /// Only for a check the user asked for: it started, found nothing newer, or failed.
+    Checking,
+    UpToDate,
+    CheckFailed,
 }
 
 /// What the menu can ask the updater to do.
 pub enum UpdateCommand {
+    /// Download and install the newer version the menu shows.
     InstallNow,
+    /// The user pressed "Check for updates".
+    CheckNow,
 }
 
 /// The parts of GitHub's "latest release" answer that we use.
@@ -85,18 +96,29 @@ fn watch(install_automatically: bool, on_status: &dyn Fn(UpdateStatus), commands
     let mut wait = FIRST_CHECK_DELAY;
 
     loop {
-        let install_now = match commands.recv_timeout(wait) {
-            Ok(UpdateCommand::InstallNow) => true,
-            Err(RecvTimeoutError::Timeout) => may_replace_this_copy,
+        // `asked_by_user`: the menu shows the outcome even when there is nothing new.
+        let (install_now, asked_by_user) = match commands.recv_timeout(wait) {
+            Ok(UpdateCommand::InstallNow) => (true, true),
+            Ok(UpdateCommand::CheckNow) => (may_replace_this_copy, true),
+            Err(RecvTimeoutError::Timeout) => (may_replace_this_copy, false),
             // The app is closing.
             Err(RecvTimeoutError::Disconnected) => return,
         };
         wait = CHECK_EVERY;
 
+        if asked_by_user {
+            on_status(UpdateStatus::Checking);
+        }
         match check_and_install(&agent, install_now) {
             Ok(Some(status)) => on_status(status),
+            Ok(None) if asked_by_user => on_status(UpdateStatus::UpToDate),
             Ok(None) => {}
-            Err(error) => eprintln!("Update check failed: {error:#}"),
+            Err(error) => {
+                eprintln!("Update check failed: {error:#}");
+                if asked_by_user {
+                    on_status(UpdateStatus::CheckFailed);
+                }
+            }
         }
     }
 }

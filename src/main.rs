@@ -459,6 +459,12 @@ fn connect_menu(app: &Rc<App>) {
 
     window.on_quit(quit);
 
+    let app_for_check = Rc::clone(app);
+    window.on_check_for_updates(move || {
+        // Ignoring the error is fine: it only fails if the update thread stopped.
+        let _ = app_for_check.update_commands.send(UpdateCommand::CheckNow);
+    });
+
     let app_for_update = Rc::clone(app);
     window.on_update_clicked(move || {
         let window = app_for_update.menu.window();
@@ -476,12 +482,22 @@ fn connect_menu(app: &Rc<App>) {
 }
 
 fn show_update_status(menu: &MenuWindow, status: &UpdateStatus) {
-    let (version, ready) = match status {
-        UpdateStatus::Available { version } => (version, false),
-        UpdateStatus::ReadyToRestart { version } => (version, true),
+    let check_result = match status {
+        UpdateStatus::Available { version } => {
+            menu.set_update_version(version.as_str().into());
+            menu.set_update_ready(false);
+            String::new()
+        }
+        UpdateStatus::ReadyToRestart { version } => {
+            menu.set_update_version(version.as_str().into());
+            menu.set_update_ready(true);
+            String::new()
+        }
+        UpdateStatus::Checking => "Checking…".to_owned(),
+        UpdateStatus::UpToDate => format!("Up to date · {}", env!("CARGO_PKG_VERSION")),
+        UpdateStatus::CheckFailed => "Could not reach GitHub".to_owned(),
     };
-    menu.set_update_version(version.as_str().into());
-    menu.set_update_ready(ready);
+    menu.set_update_check_result(check_result.into());
 }
 
 fn open_settings_folder(app: &App) {
