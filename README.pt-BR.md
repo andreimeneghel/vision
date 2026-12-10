@@ -61,6 +61,8 @@ temas claro e escuro, inglês e português (traduções para outros idiomas são
 | Timer | Arquivos à mão |
 | <img src="docs/screenshots/pt-BR/menu.png" alt="Menu do Vision" width="300"> | <img src="docs/screenshots/pt-BR/installer.png" alt="Instalador" width="300"> |
 | O menu do Vision | O instalador |
+| <img src="docs/screenshots/pt-BR/weather-panel.png" alt="Painel do clima" width="300"> | <img src="docs/screenshots/pt-BR/sound-panel.png" alt="Painel de som" width="300"> |
+| Clique no clima | Clique na música ou no alto-falante |
 
 <img src="docs/screenshots/pt-BR/dock-light.png" alt="O dock com o tema claro" width="100%">
 

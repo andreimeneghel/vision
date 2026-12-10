@@ -61,6 +61,8 @@ dark themes, English and Portuguese (translations of other languages are welcome
 | Timer | Files at hand |
 | <img src="docs/screenshots/menu.png" alt="Vision menu" width="300"> | <img src="docs/screenshots/installer.png" alt="Installer" width="300"> |
 | The Vision menu | The installer |
+| <img src="docs/screenshots/weather-panel.png" alt="Weather panel" width="300"> | <img src="docs/screenshots/sound-panel.png" alt="Sound panel" width="300"> |
+| Click the weather | Click the music or the speaker |
 
 <img src="docs/screenshots/dock-light.png" alt="The dock with the light theme" width="100%">
 
