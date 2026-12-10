@@ -41,6 +41,8 @@ one glance away. Native, light and open source.
   remove or add widgets;
 - widgets for music, calendar, weather (with a live sky), processor and memory, network,
   Claude usage and the tray;
+- click the weather for the next hours and days, or the music or speaker for a sound panel;
+- three sizes, and on two monitors it follows the mouse to the screen you are using;
 - hides itself until the mouse touches the bottom of the screen, like on a Mac.
 
 **And also:** hides in full screen games and videos, a tray menu for every option, light and

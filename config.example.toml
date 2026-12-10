@@ -9,6 +9,9 @@ theme = "dark"
 # Language: "auto" (the language Windows is in), "en" (English) or "pt-BR" (Português).
 language = "auto"
 
+# Size of the dock's icons and widgets: "small", "medium" or "large".
+dock_size = "medium"
+
 # Hide the Windows taskbar while Vision is open, even when the mouse touches the bottom of
 # the screen. It comes back when Vision closes.
 # If it ever stays hidden, start Vision and quit it from the tray icon, or restart Windows.

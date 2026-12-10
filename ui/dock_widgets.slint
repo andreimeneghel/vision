@@ -135,6 +135,7 @@ export component ClockWidget inherits WidgetTile {
 
 // Now playing: album art, title and the three buttons.
 export component MusicWidget inherits WidgetTile {
+    clicked => { LiveData.open-sound-panel(); }
     HorizontalLayout {
         padding: root.height * 0.12;
         spacing: root.height * 0.15;
@@ -192,6 +193,7 @@ export component MusicWidget inherits WidgetTile {
 
 export component WeatherWidget inherits WidgetTile {
     background: transparent;
+    clicked => { LiveData.open-weather-panel(); }
 
     WeatherSky {
         width: root.width;
@@ -410,7 +412,7 @@ export component TrayWidget {
                 glyph: LiveData.system.muted || !LiveData.system.has-speakers ? "\u{E74F}" : "\u{E767}";
                 glyph-size: 13px;
                 color: icon-color;
-                clicked => { LiveData.open-quick-settings(); }
+                clicked => { LiveData.open-sound-panel(); }
             }
             IconButton {
                 width: 26px;

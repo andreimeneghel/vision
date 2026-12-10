@@ -1,0 +1,376 @@
+// The panels that open above the dock when its weather or sound is clicked, like the
+// flyouts of Windows. They close when the user clicks somewhere else (see src/flyout.rs).
+
+import { Theme } from "theme.slint";
+import { LiveData, WeatherCondition } from "live_data.slint";
+import { Artwork, FluentIcon, IconButton, Slider, WeatherIcon, WeatherSky } from "components.slint";
+
+export enum FlyoutKind {
+    weather,
+    sound,
+}
+
+// Words for the weather, in the user's language.
+global WeatherWords {
+    public pure function describe(condition: WeatherCondition) -> string {
+        if condition == WeatherCondition.clear {
+            return @tr("Clear sky");
+        }
+        if condition == WeatherCondition.partly-cloudy {
+            return @tr("Partly cloudy");
+        }
+        if condition == WeatherCondition.cloudy {
+            return @tr("Cloudy");
+        }
+        if condition == WeatherCondition.fog {
+            return @tr("Fog");
+        }
+        if condition == WeatherCondition.drizzle {
+            return @tr("Drizzle");
+        }
+        if condition == WeatherCondition.rain {
+            return @tr("Rain");
+        }
+        if condition == WeatherCondition.snow {
+            return @tr("Snow");
+        }
+        return @tr("Thunderstorm");
+    }
+}
+
+component WeatherPanel inherits VerticalLayout {
+    spacing: 12px;
+
+    // The sky of the dock widget, bigger, with the current weather on it.
+    Rectangle {
+        height: 132px;
+        border-radius: 14px;
+        clip: true;
+
+        WeatherSky {
+            width: parent.width;
+            height: parent.height;
+            border-radius: parent.border-radius;
+            condition: LiveData.weather.condition;
+            is-day: LiveData.weather.is-day;
+        }
+
+        VerticalLayout {
+            padding: 16px;
+            spacing: 2px;
+            alignment: start;
+
+            Text {
+                text: LiveData.weather.city;
+                color: #FFFFFFD9;
+                font-size: 13px;
+                font-weight: 600;
+                overflow: elide;
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+
+                Text {
+                    text: LiveData.weather.temperature;
+                    color: white;
+                    font-size: 44px;
+                    font-weight: 600;
+                }
+                WeatherIcon {
+                    width: 40px;
+                    height: 40px;
+                    y: (parent.height - self.height) / 2;
+                    condition: LiveData.weather.condition;
+                }
+            }
+            Text {
+                text: WeatherWords.describe(LiveData.weather.condition) + "  ·  "
+                    + @tr("H {0}  L {1}", LiveData.weather.high, LiveData.weather.low);
+                color: white;
+                font-size: 12px;
+            }
+            Text {
+                text: @tr("Feels like {}", LiveData.weather.feels-like);
+                color: #FFFFFFB3;
+                font-size: 11px;
+            }
+        }
+    }
+
+    // The next hours.
+    HorizontalLayout {
+        for hour in LiveData.weather.hours: VerticalLayout {
+            spacing: 4px;
+            alignment: center;
+
+            Text {
+                text: hour.time;
+                color: Theme.data.dock-widget-text-secondary;
+                font-size: 11px;
+                horizontal-alignment: center;
+            }
+            HorizontalLayout {
+                alignment: center;
+
+                WeatherIcon {
+                    width: 26px;
+                    height: 26px;
+                    condition: hour.condition;
+                }
+            }
+            Text {
+                text: hour.temperature;
+                color: Theme.data.dock-widget-text;
+                font-size: 13px;
+                font-weight: 600;
+                horizontal-alignment: center;
+            }
+        }
+    }
+
+    Rectangle {
+        height: 1px;
+        background: Theme.data.dock-border;
+    }
+
+    // The next days.
+    VerticalLayout {
+        spacing: 2px;
+
+        for day in LiveData.weather.days: HorizontalLayout {
+            height: 30px;
+            spacing: 10px;
+
+            Text {
+                width: 72px;
+                text: day.name;
+                color: Theme.data.dock-widget-text;
+                font-size: 12px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+            WeatherIcon {
+                width: 24px;
+                height: 24px;
+                y: (parent.height - self.height) / 2;
+                condition: day.condition;
+            }
+            Text {
+                text: WeatherWords.describe(day.condition);
+                color: Theme.data.dock-widget-text-secondary;
+                font-size: 11px;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                overflow: elide;
+            }
+            Text {
+                width: 38px;
+                text: day.low;
+                color: Theme.data.dock-widget-text-secondary;
+                font-size: 12px;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+            Text {
+                width: 38px;
+                text: day.high;
+                color: Theme.data.dock-widget-text;
+                font-size: 12px;
+                font-weight: 600;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+component SoundPanel inherits VerticalLayout {
+    callback open-sound-settings();
+
+    spacing: 12px;
+
+    // What is playing, with its buttons.
+    HorizontalLayout {
+        spacing: 12px;
+
+        Artwork {
+            width: 64px;
+            height: 64px;
+            media: LiveData.media;
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+
+            Text {
+                text: LiveData.media.available ? LiveData.media.title : @tr("Nothing playing");
+                color: Theme.data.dock-widget-text;
+                font-size: 14px;
+                font-weight: 600;
+                overflow: elide;
+            }
+            Text {
+                text: LiveData.media.available ? LiveData.media.artist : @tr("Play something in any app");
+                color: Theme.data.dock-widget-text-secondary;
+                font-size: 12px;
+                overflow: elide;
+            }
+        }
+    }
+
+    if LiveData.media.available: HorizontalLayout {
+        alignment: center;
+        spacing: 12px;
+
+        IconButton {
+            // "Previous"
+            glyph: "\u{E892}";
+            color: Theme.data.dock-widget-text;
+            clicked => { LiveData.media-previous(); }
+        }
+        IconButton {
+            width: 48px;
+            height: 48px;
+            // "Pause" or "Play"
+            glyph: LiveData.media.playing ? "\u{E769}" : "\u{E768}";
+            glyph-size: 22px;
+            color: Theme.data.dock-widget-text;
+            clicked => { LiveData.media-play-pause(); }
+        }
+        IconButton {
+            // "Next"
+            glyph: "\u{E893}";
+            color: Theme.data.dock-widget-text;
+            clicked => { LiveData.media-next(); }
+        }
+    }
+
+    // Volume, with a button to mute.
+    Rectangle {
+        height: 48px;
+        border-radius: 14px;
+        background: Theme.data.dock-widget-background;
+
+        HorizontalLayout {
+            padding-left: 6px;
+            padding-right: 14px;
+            spacing: 6px;
+
+            IconButton {
+                width: 36px;
+                height: 36px;
+                y: (parent.height - self.height) / 2;
+                // "Mute" or "Volume"
+                glyph: LiveData.system.muted || !LiveData.system.has-speakers ? "\u{E74F}" : "\u{E767}";
+                glyph-size: 16px;
+                color: Theme.data.dock-widget-text;
+                clicked => { LiveData.toggle-mute(); }
+            }
+            Slider {
+                y: (parent.height - self.height) / 2;
+                height: 22px;
+                horizontal-stretch: 1;
+                value: LiveData.system.muted ? 0 : LiveData.system.volume-percent / 100;
+                track-color: Theme.data.dock-border;
+                changed(value) => { LiveData.set-volume(round(value * 100)); }
+            }
+            Text {
+                width: 34px;
+                text: LiveData.system.muted ? "0" : LiveData.system.volume-percent;
+                color: Theme.data.dock-widget-text;
+                font-size: 12px;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    // A link to the Windows sound settings (output device, apps' volume...).
+    Rectangle {
+        height: 34px;
+        border-radius: 10px;
+        background: settings-touch.has-hover ? Theme.data.dock-widget-background : transparent;
+
+        HorizontalLayout {
+            padding-left: 10px;
+            spacing: 10px;
+
+            FluentIcon {
+                // "Settings"
+                text: "\u{E713}";
+                font-size: 14px;
+                color: Theme.data.dock-widget-text;
+            }
+            Text {
+                text: @tr("Sound settings");
+                color: Theme.data.dock-widget-text;
+                font-size: 13px;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+        }
+        settings-touch := TouchArea {
+            clicked => { root.open-sound-settings(); }
+        }
+    }
+}
+
+export component FlyoutWindow inherits Window {
+    in property <FlyoutKind> kind;
+    callback escape-pressed();
+    callback open-sound-settings();
+    // The panel changed height (the forecast arrived, music started): Rust keeps it above the dock.
+    callback height-changed();
+    changed height => { root.height-changed(); }
+
+    // Room around the panel for its shadow.
+    private property <length> shadow-space: 12px;
+
+    title: "Vision";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    default-font-family: Theme.data.font-family;
+    width: 340px;
+    height: panel.height + 2 * shadow-space;
+
+    FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.escape-pressed();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    panel := Rectangle {
+        x: shadow-space;
+        y: shadow-space;
+        width: root.width - 2 * shadow-space;
+        height: content.preferred-height;
+        border-radius: 18px;
+        background: Theme.data.dock-background.with-alpha(0.97);
+        border-width: 1px;
+        border-color: Theme.data.dock-border;
+        drop-shadow-color: #00000059;
+        drop-shadow-blur: 16px;
+        drop-shadow-offset-y: 4px;
+
+        content := VerticalLayout {
+            padding: 14px;
+
+            if kind == FlyoutKind.weather && LiveData.weather.available: WeatherPanel { }
+            if kind == FlyoutKind.weather && !LiveData.weather.available: Text {
+                text: @tr("Set a city in the settings");
+                color: Theme.data.dock-widget-text;
+                font-size: 13px;
+                horizontal-alignment: center;
+            }
+            if kind == FlyoutKind.sound: SoundPanel {
+                open-sound-settings => { root.open-sound-settings(); }
+            }
+        }
+    }
+}

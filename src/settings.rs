@@ -20,6 +20,9 @@ pub struct Settings {
     /// (see `src/language.rs`).
     #[serde(default = "automatic_language")]
     pub language: String,
+    /// "small", "medium" (the theme's size) or "large": scales the dock's icons and widgets.
+    #[serde(default)]
+    pub dock_size: DockSize,
     /// Hide the Windows taskbar while Vision is open (it comes back when Vision closes).
     #[serde(default)]
     pub hide_windows_taskbar: bool,
@@ -52,6 +55,38 @@ pub struct WeatherSettings {
     /// "celsius" (default) or "fahrenheit".
     #[serde(default)]
     pub temperature_unit: TemperatureUnit,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DockSize {
+    Small,
+    #[default]
+    Medium,
+    Large,
+}
+
+impl DockSize {
+    /// In the order of the menu.
+    pub const ALL: [DockSize; 3] = [DockSize::Small, DockSize::Medium, DockSize::Large];
+
+    /// How much bigger than the theme's sizes the dock is.
+    pub fn scale(self) -> f32 {
+        match self {
+            DockSize::Small => 0.8,
+            DockSize::Medium => 1.0,
+            DockSize::Large => 1.25,
+        }
+    }
+
+    /// The value written in `config.toml`.
+    pub fn setting(self) -> &'static str {
+        match self {
+            DockSize::Small => "small",
+            DockSize::Medium => "medium",
+            DockSize::Large => "large",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]

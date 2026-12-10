@@ -62,6 +62,23 @@ export enum WeatherCondition {
     storm,
 }
 
+// One column of the hourly forecast in the weather panel.
+export struct WeatherHour {
+    // "Now", or the hour like "20:00".
+    time: string,
+    temperature: string,
+    condition: WeatherCondition,
+}
+
+// One row of the daily forecast in the weather panel.
+export struct WeatherDay {
+    // "Today", or the short weekday name like "FRI".
+    name: string,
+    high: string,
+    low: string,
+    condition: WeatherCondition,
+}
+
 export struct WeatherInfo {
     // False until the first forecast arrives (or when no city is set).
     available: bool,
@@ -74,6 +91,8 @@ export struct WeatherInfo {
     condition: WeatherCondition,
     // False between sunset and sunrise: the dock widget shows a night sky.
     is-day: bool,
+    hours: [WeatherHour],
+    days: [WeatherDay],
 }
 
 export enum NetworkConnection {
@@ -152,6 +171,9 @@ export global LiveData {
     callback open-hidden-tray-icons();
     callback open-start-menu();
     callback open-task-manager();
+    // The panels that open above the dock (src/flyout.rs).
+    callback open-weather-panel();
+    callback open-sound-panel();
     callback lock-computer();
     // Signs in to Claude Code, opens it, or shows where to get it, depending on `claude-account`.
     callback claude-account-button();

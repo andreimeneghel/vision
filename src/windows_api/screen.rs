@@ -45,6 +45,91 @@ pub fn main_screen_work_area() -> Option<ScreenArea> {
     })
 }
 
+/// The screen Vision is on: the dock and the island follow the mouse to another screen, like
+/// the macOS dock (see [`follow_pointer`]). Stored as the monitor handle Windows gives.
+#[derive(Default)]
+struct ActiveScreen {
+    monitor: Option<isize>,
+    /// Another screen the mouse is on, and since when.
+    candidate: Option<(isize, std::time::Instant)>,
+}
+
+thread_local! {
+    static ACTIVE_SCREEN: std::cell::RefCell<ActiveScreen> = std::cell::RefCell::default();
+}
+
+/// How long the mouse stays on another screen before Vision moves there. Long enough that
+/// crossing a screen on the way to something does not move it.
+const MOVE_TO_SCREEN_AFTER: std::time::Duration = std::time::Duration::from_millis(700);
+
+/// The part of the screen Vision is on that the Windows taskbar does not cover.
+pub fn active_screen_work_area() -> Option<ScreenArea> {
+    let monitor = ACTIVE_SCREEN.with(|active| active.borrow().monitor);
+    monitor.and_then(work_area_of_monitor).or_else(main_screen_work_area)
+}
+
+/// Called many times per second with the mouse position: moves Vision to the screen the mouse
+/// has stayed on. Returns true when it moved. `may_move` is false while Vision is in use (a
+/// menu is open, something is dragged), so it never moves away from under the user.
+pub fn follow_pointer(pointer: slint::PhysicalPosition, may_move: bool) -> bool {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromPoint};
+
+    // SAFETY: MonitorFromPoint only reads the point; it always returns a monitor here.
+    let monitor = unsafe {
+        MonitorFromPoint(
+            POINT {
+                x: pointer.x,
+                y: pointer.y,
+            },
+            MONITOR_DEFAULTTONEAREST,
+        )
+    }
+    .0 as isize;
+    let now = std::time::Instant::now();
+
+    ACTIVE_SCREEN.with(|active| {
+        let mut active = active.borrow_mut();
+        // At start Vision is on the main screen, which is where the mouse usually is.
+        let current = *active.monitor.get_or_insert(monitor);
+        if monitor == current {
+            active.candidate = None;
+            return false;
+        }
+        let since = match active.candidate {
+            Some((candidate, since)) if candidate == monitor => since,
+            _ => {
+                active.candidate = Some((monitor, now));
+                now
+            }
+        };
+        if may_move && now.duration_since(since) >= MOVE_TO_SCREEN_AFTER {
+            active.monitor = Some(monitor);
+            active.candidate = None;
+            return true;
+        }
+        false
+    })
+}
+
+fn work_area_of_monitor(monitor: isize) -> Option<ScreenArea> {
+    use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, HMONITOR, MONITORINFO};
+
+    let mut info = MONITORINFO {
+        cbSize: size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `info` is a valid MONITORINFO with its size set; a monitor that was unplugged
+    // makes the call fail, and then the main screen is used.
+    let found = unsafe { GetMonitorInfoW(HMONITOR(monitor as *mut _), &mut info) };
+    found.as_bool().then_some(ScreenArea {
+        left: info.rcWork.left,
+        top: info.rcWork.top,
+        right: info.rcWork.right,
+        bottom: info.rcWork.bottom,
+    })
+}
+
 /// Whether an app is filling the screen: a game, a video in full screen, a presentation.
 ///
 /// This is the same check Windows uses to hold back notifications, so it agrees with what

@@ -1,5 +1,6 @@
 //! Reads the current local date and time.
 
+use windows::Win32::Foundation::SYSTEMTIME;
 use windows::Win32::Globalization::{ENUM_DATE_FORMATS_FLAGS, GetDateFormatEx};
 use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows::core::{PCWSTR, w};
@@ -17,22 +18,41 @@ pub struct Today {
 
 /// `language` is a language code like "en" or "pt-BR", for the weekday name.
 pub fn today(language: &str) -> Today {
+    // SAFETY: GetLocalTime has no preconditions and only returns a plain struct.
+    let now = unsafe { GetLocalTime() };
+    Today {
+        time: format!("{:02}:{:02}", now.wHour, now.wMinute),
+        weekday: short_weekday(&now, language),
+        day: now.wDay,
+    }
+}
+
+/// The short name of the weekday of a date, in capitals, in `language` (for example "THU"
+/// or "QUI"). Empty if Windows does not know the date.
+pub fn weekday_of(year: u16, month: u16, day: u16, language: &str) -> String {
+    let date = SYSTEMTIME {
+        wYear: year,
+        wMonth: month,
+        wDay: day,
+        ..Default::default()
+    };
+    short_weekday(&date, language)
+}
+
+fn short_weekday(date: &SYSTEMTIME, language: &str) -> String {
     // Windows wants a country with English to know which names to use.
     let locale: Vec<u16> = (if language == "en" { "en-US" } else { language })
         .encode_utf16()
         .chain([0])
         .collect();
-    // SAFETY: GetLocalTime has no preconditions and only returns a plain struct.
-    let now = unsafe { GetLocalTime() };
-
     let mut buffer = [0u16; 32];
-    // SAFETY: `now` is a valid date, the format is a null-terminated literal, and Windows writes
-    // at most `buffer.len()` characters. `locale` is null-terminated and outlives the call.
+    // SAFETY: the format and `locale` are null-terminated and outlive the call, and Windows
+    // writes at most `buffer.len()` characters. Windows works out the weekday from the date.
     let written_length = unsafe {
         GetDateFormatEx(
             PCWSTR(locale.as_ptr()),
             ENUM_DATE_FORMATS_FLAGS(0),
-            Some(&now),
+            Some(date),
             w!("ddd"),
             Some(&mut buffer),
             PCWSTR::null(),
@@ -43,11 +63,18 @@ pub fn today(language: &str) -> Today {
         0 => String::new(),
         length => String::from_utf16_lossy(&buffer[..length as usize - 1]),
     };
+    // Some languages end abbreviations with a dot ("qui."): drop it, it looks odd on a calendar.
+    weekday.trim_end_matches('.').to_uppercase()
+}
 
-    Today {
-        time: format!("{:02}:{:02}", now.wHour, now.wMinute),
-        // Some languages end abbreviations with a dot ("qui."): drop it, it looks odd on a calendar.
-        weekday: weekday.trim_end_matches('.').to_uppercase(),
-        day: now.wDay,
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_the_weekday_of_a_date() {
+        // 10 December 2026 is a Thursday.
+        assert_eq!(weekday_of(2026, 12, 10, "en"), "THU");
+        assert_eq!(weekday_of(2026, 12, 10, "pt-BR"), "QUI");
     }
 }

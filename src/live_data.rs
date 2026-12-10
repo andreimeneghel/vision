@@ -14,11 +14,12 @@ use crate::claude::{self, ClaudeActivity, LimitWindow, SessionStatus, UsageLimit
 use crate::claude_account::{AccountState, ButtonClicked};
 use crate::clipboard_history;
 use crate::countdown::{CountdownState, format_remaining};
+use crate::language::{self, tr};
 use crate::media::{MediaCommand, MediaUpdate};
 use crate::system_monitor::{SystemReading, format_speed};
-use crate::ui::{self, DockWindow, IslandWindow, LiveData, MenuWindow};
+use crate::ui::{self, DockWindow, FlyoutWindow, IslandWindow, LiveData, MenuWindow};
 use crate::weather::{Condition, WeatherReport, format_temperature};
-use crate::windows_api::clock::Today;
+use crate::windows_api::clock::{self, Today};
 use crate::windows_api::system::Connection;
 use crate::windows_api::{audio, keyboard, session, shell, shell_flyouts};
 
@@ -27,6 +28,7 @@ pub struct LiveDataWriter {
     island: slint::Weak<IslandWindow>,
     dock: slint::Weak<DockWindow>,
     menu: slint::Weak<MenuWindow>,
+    flyout: slint::Weak<FlyoutWindow>,
 }
 
 /// What the timer shows, already worked out (see `src/countdown.rs`).
@@ -38,11 +40,12 @@ pub struct TimerDisplay {
 }
 
 impl LiveDataWriter {
-    pub fn new(island: &IslandWindow, dock: &DockWindow, menu: &MenuWindow) -> Self {
+    pub fn new(island: &IslandWindow, dock: &DockWindow, menu: &MenuWindow, flyout: &FlyoutWindow) -> Self {
         Self {
             island: island.as_weak(),
             dock: dock.as_weak(),
             menu: menu.as_weak(),
+            flyout: flyout.as_weak(),
         }
     }
 
@@ -126,6 +129,7 @@ impl LiveDataWriter {
         let island = self.island.clone();
         let dock = self.dock.clone();
         let menu = self.menu.clone();
+        let flyout = self.flyout.clone();
         // Ignoring the error is fine: it only fails when the app is closing.
         let _ = slint::invoke_from_event_loop(move || {
             if let Some(island) = island.upgrade() {
@@ -136,6 +140,9 @@ impl LiveDataWriter {
             }
             if let Some(menu) = menu.upgrade() {
                 change(&menu.global::<LiveData>());
+            }
+            if let Some(flyout) = flyout.upgrade() {
+                change(&flyout.global::<LiveData>());
             }
         });
     }
@@ -209,16 +216,55 @@ fn to_ui_weather(report: Option<&WeatherReport>) -> ui::WeatherInfo {
         high: format_temperature(report.today_high).into(),
         low: format_temperature(report.today_low).into(),
         is_day: report.is_day,
-        condition: match report.condition {
-            Condition::Clear => ui::WeatherCondition::Clear,
-            Condition::PartlyCloudy => ui::WeatherCondition::PartlyCloudy,
-            Condition::Cloudy => ui::WeatherCondition::Cloudy,
-            Condition::Fog => ui::WeatherCondition::Fog,
-            Condition::Drizzle => ui::WeatherCondition::Drizzle,
-            Condition::Rain => ui::WeatherCondition::Rain,
-            Condition::Snow => ui::WeatherCondition::Snow,
-            Condition::Storm => ui::WeatherCondition::Storm,
-        },
+        condition: to_ui_condition(report.condition),
+        hours: ModelRc::new(VecModel::from(
+            report
+                .hours
+                .iter()
+                .enumerate()
+                .map(|(index, hour)| ui::WeatherHour {
+                    time: if index == 0 {
+                        tr("Now")
+                    } else {
+                        format!("{:02}:00", hour.hour)
+                    }
+                    .into(),
+                    temperature: format_temperature(hour.temperature).into(),
+                    condition: to_ui_condition(hour.condition),
+                })
+                .collect::<Vec<_>>(),
+        )),
+        days: ModelRc::new(VecModel::from(
+            report
+                .days
+                .iter()
+                .enumerate()
+                .map(|(index, day)| ui::WeatherDay {
+                    name: if index == 0 {
+                        tr("Today")
+                    } else {
+                        clock::weekday_of(day.year, day.month, day.day, language::current().code)
+                    }
+                    .into(),
+                    high: format_temperature(day.high).into(),
+                    low: format_temperature(day.low).into(),
+                    condition: to_ui_condition(day.condition),
+                })
+                .collect::<Vec<_>>(),
+        )),
+    }
+}
+
+fn to_ui_condition(condition: Condition) -> ui::WeatherCondition {
+    match condition {
+        Condition::Clear => ui::WeatherCondition::Clear,
+        Condition::PartlyCloudy => ui::WeatherCondition::PartlyCloudy,
+        Condition::Cloudy => ui::WeatherCondition::Cloudy,
+        Condition::Fog => ui::WeatherCondition::Fog,
+        Condition::Drizzle => ui::WeatherCondition::Drizzle,
+        Condition::Rain => ui::WeatherCondition::Rain,
+        Condition::Snow => ui::WeatherCondition::Snow,
+        Condition::Storm => ui::WeatherCondition::Storm,
     }
 }
 

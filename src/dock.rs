@@ -259,6 +259,20 @@ impl Dock {
         }
     }
 
+    /// True while the user is doing something with the dock: dragging, a menu or previews open.
+    pub fn is_in_use(&self) -> bool {
+        self.window.get_dragged_row() >= 0
+            || self.files_dragged_over.get()
+            || self.menu.is_open()
+            || self.previews.is_open()
+    }
+
+    /// The top of the dock bar on the screen, in physical pixels (panels open above it).
+    pub fn top(&self) -> i32 {
+        let window = self.window.window();
+        window.position().y + (self.window.get_interactive_y() * window.scale_factor()) as i32
+    }
+
     /// Slides the dock up from below the screen, and keeps it there for a moment before
     /// auto-hide may take it away.
     pub fn arrive(&self) {
@@ -276,7 +290,7 @@ impl Dock {
 
     /// Whether the mouse touches the bottom edge of the screen, within the width of the dock.
     fn pointer_at_screen_bottom_below_dock(&self) -> bool {
-        let (Some(cursor), Some(work_area)) = (cursor::cursor_position(), screen::main_screen_work_area()) else {
+        let (Some(cursor), Some(work_area)) = (cursor::cursor_position(), screen::active_screen_work_area()) else {
             return false;
         };
         let window = self.window.window();

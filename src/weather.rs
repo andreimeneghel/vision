@@ -38,7 +38,33 @@ pub struct WeatherReport {
     pub condition: Condition,
     /// False between sunset and sunrise in the city: the widget shows a night sky.
     pub is_day: bool,
+    /// This hour and the next ones.
+    pub hours: Vec<HourForecast>,
+    /// Today and the next days.
+    pub days: Vec<DayForecast>,
 }
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct HourForecast {
+    /// 0 to 23, in the city's time.
+    pub hour: u8,
+    pub temperature: f64,
+    pub condition: Condition,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct DayForecast {
+    pub year: u16,
+    pub month: u16,
+    pub day: u16,
+    pub high: f64,
+    pub low: f64,
+    pub condition: Condition,
+}
+
+/// How many hours and days the weather panel shows.
+const FORECAST_HOURS: usize = 6;
+const FORECAST_DAYS: usize = 6;
 
 /// Starts the weather thread. Send the weather settings through the returned [`Sender`]
 /// (at start and after every settings reload). `on_update` receives `None` when weather is
@@ -93,7 +119,16 @@ struct Place {
 #[derive(Deserialize)]
 struct ForecastResponse {
     current: CurrentWeather,
+    hourly: HourlyWeather,
     daily: DailyWeather,
+}
+
+/// Lists with one value per hour; `time` is like "2026-12-10T19:00", in the city's time.
+#[derive(Deserialize)]
+struct HourlyWeather {
+    time: Vec<String>,
+    temperature_2m: Vec<f64>,
+    weather_code: Vec<u8>,
 }
 
 #[derive(Deserialize)]
@@ -110,8 +145,11 @@ fn one() -> u8 {
     1
 }
 
+/// Lists with one value per day; `time` is like "2026-12-10".
 #[derive(Deserialize)]
 struct DailyWeather {
+    time: Vec<String>,
+    weather_code: Vec<u8>,
     temperature_2m_max: Vec<f64>,
     temperature_2m_min: Vec<f64>,
 }
@@ -141,10 +179,13 @@ fn fetch_weather(agent: &ureq::Agent, city: &str, unit: TemperatureUnit) -> Resu
         .query("latitude", place.latitude.to_string())
         .query("longitude", place.longitude.to_string())
         .query("current", "temperature_2m,apparent_temperature,weather_code,is_day")
-        .query("daily", "temperature_2m_max,temperature_2m_min")
+        .query("hourly", "temperature_2m,weather_code")
+        .query("daily", "weather_code,temperature_2m_max,temperature_2m_min")
         .query("temperature_unit", unit_name)
         .query("timezone", "auto")
-        .query("forecast_days", "1")
+        .query("forecast_days", FORECAST_DAYS.to_string())
+        // Hourly values start at the current hour.
+        .query("forecast_hours", FORECAST_HOURS.to_string())
         .call()
         .context("could not reach Open-Meteo")?
         .body_mut()
@@ -159,7 +200,53 @@ fn fetch_weather(agent: &ureq::Agent, city: &str, unit: TemperatureUnit) -> Resu
         today_low: forecast.daily.temperature_2m_min.first().copied().unwrap_or_default(),
         condition: condition_for_code(forecast.current.weather_code),
         is_day: forecast.current.is_day != 0,
+        hours: hours_of(&forecast.hourly),
+        days: days_of(&forecast.daily),
     })
+}
+
+fn hours_of(hourly: &HourlyWeather) -> Vec<HourForecast> {
+    hourly
+        .time
+        .iter()
+        .zip(&hourly.temperature_2m)
+        .zip(&hourly.weather_code)
+        .filter_map(|((time, temperature), code)| {
+            // "2026-12-10T19:00" -> 19
+            let hour = time.get(11..13)?.parse().ok()?;
+            Some(HourForecast {
+                hour,
+                temperature: *temperature,
+                condition: condition_for_code(*code),
+            })
+        })
+        .take(FORECAST_HOURS)
+        .collect()
+}
+
+fn days_of(daily: &DailyWeather) -> Vec<DayForecast> {
+    daily
+        .time
+        .iter()
+        .zip(&daily.weather_code)
+        .zip(daily.temperature_2m_max.iter().zip(&daily.temperature_2m_min))
+        .filter_map(|((date, code), (high, low))| {
+            // "2026-12-10" -> 2026, 12, 10
+            let mut parts = date.split('-').map(str::parse::<u16>);
+            let (Some(Ok(year)), Some(Ok(month)), Some(Ok(day))) = (parts.next(), parts.next(), parts.next()) else {
+                return None;
+            };
+            Some(DayForecast {
+                year,
+                month,
+                day,
+                high: *high,
+                low: *low,
+                condition: condition_for_code(*code),
+            })
+        })
+        .take(FORECAST_DAYS)
+        .collect()
 }
 
 /// Turns a WMO weather code (the standard Open-Meteo uses) into one of our conditions.
@@ -186,6 +273,29 @@ pub fn format_temperature(degrees: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_the_hours_and_days_of_a_forecast() {
+        let hourly = HourlyWeather {
+            time: vec!["2026-12-10T19:00".into(), "2026-12-10T20:00".into()],
+            temperature_2m: vec![14.2, 13.8],
+            weather_code: vec![0, 61],
+        };
+        let hours = hours_of(&hourly);
+        assert_eq!(hours.iter().map(|hour| hour.hour).collect::<Vec<_>>(), [19, 20]);
+        assert_eq!(hours[1].condition, Condition::Rain);
+
+        let daily = DailyWeather {
+            time: vec!["2026-12-10".into(), "not a date".into()],
+            weather_code: vec![3, 0],
+            temperature_2m_max: vec![17.0, 18.0],
+            temperature_2m_min: vec![9.0, 10.0],
+        };
+        let days = days_of(&daily);
+        assert_eq!(days.len(), 1);
+        assert_eq!((days[0].year, days[0].month, days[0].day), (2026, 12, 10));
+        assert_eq!(days[0].condition, Condition::Cloudy);
+    }
 
     #[test]
     fn weather_codes_map_to_conditions() {

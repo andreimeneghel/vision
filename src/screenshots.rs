@@ -20,9 +20,10 @@ use crate::dock;
 use crate::settings::{self, DockItemSettings};
 use crate::theme;
 use crate::ui::{
-    self, ClaudeAccountState, ClaudeActivity, ClaudeLimit, ClaudeSession, ClaudeUsage, DateInfo, DockWindow, IslandTab,
-    IslandWindow, LiveData, MediaInfo, MenuWindow, NetworkConnection, SetupWindow, ShelfFile, SplashWindow, SystemInfo,
-    Theme, ThemeData, TimerInfo, TimerState, WeatherCondition, WeatherInfo,
+    self, ClaudeAccountState, ClaudeActivity, ClaudeLimit, ClaudeSession, ClaudeUsage, DateInfo, DockWindow,
+    FlyoutKind, FlyoutWindow, IslandTab, IslandWindow, LiveData, MediaInfo, MenuWindow, NetworkConnection, SetupWindow,
+    ShelfFile, SplashWindow, SystemInfo, Theme, ThemeData, TimerInfo, TimerState, WeatherCondition, WeatherDay,
+    WeatherHour, WeatherInfo,
 };
 use crate::windows_api::icons;
 
@@ -142,7 +143,21 @@ pub fn save_screenshots(folder: &Path, language: &str) -> Result<()> {
     menu.set_update_version("0.4.0".into());
     menu.set_update_ready(true);
     menu.show()?;
-    camera.save(&menu_window, (340.0, 720.0), &folder.join("menu.png"))?;
+    camera.save(&menu_window, (340.0, 790.0), &folder.join("menu.png"))?;
+
+    // ---- Weather and sound panels ----
+    for (kind, file_name, height) in [
+        (FlyoutKind::Weather, "weather-panel.png", 520.0),
+        (FlyoutKind::Sound, "sound-panel.png", 290.0),
+    ] {
+        let flyout = FlyoutWindow::new()?;
+        let flyout_window = camera.window_of_last_component()?;
+        flyout.global::<Theme>().set_data(dark_theme.clone());
+        fill_live_data(&flyout.global::<LiveData>());
+        flyout.set_kind(kind);
+        flyout.show()?;
+        camera.save(&flyout_window, (340.0, height), &folder.join(file_name))?;
+    }
 
     // ---- Opening card ----
     let splash = SplashWindow::new()?;
@@ -275,6 +290,39 @@ fn fill_live_data(live_data: &LiveData) {
         low: "18°".into(),
         condition: WeatherCondition::PartlyCloudy,
         is_day: true,
+        hours: ModelRc::new(VecModel::from(
+            [
+                ("Now", "24°", WeatherCondition::PartlyCloudy),
+                ("15:00", "25°", WeatherCondition::Clear),
+                ("16:00", "25°", WeatherCondition::Clear),
+                ("17:00", "23°", WeatherCondition::PartlyCloudy),
+                ("18:00", "21°", WeatherCondition::Cloudy),
+                ("19:00", "19°", WeatherCondition::Drizzle),
+            ]
+            .map(|(time, temperature, condition)| WeatherHour {
+                time: crate::language::tr(time).into(),
+                temperature: temperature.into(),
+                condition,
+            })
+            .to_vec(),
+        )),
+        days: ModelRc::new(VecModel::from(
+            [
+                ("Today", "27°", "18°", WeatherCondition::PartlyCloudy),
+                ("FRI", "25°", "17°", WeatherCondition::Rain),
+                ("SAT", "22°", "15°", WeatherCondition::Storm),
+                ("SUN", "24°", "16°", WeatherCondition::Cloudy),
+                ("MON", "28°", "18°", WeatherCondition::Clear),
+                ("TUE", "29°", "19°", WeatherCondition::Clear),
+            ]
+            .map(|(name, high, low, condition)| WeatherDay {
+                name: crate::language::tr(name).into(),
+                high: high.into(),
+                low: low.into(),
+                condition,
+            })
+            .to_vec(),
+        )),
     });
     live_data.set_system(SystemInfo {
         processor_usage: 0.32,

@@ -366,3 +366,51 @@ msgid "{n} session"
 msgid_plural "{n} sessions"
 msgstr[0] "{n} sessão"
 msgstr[1] "{n} sessões"
+
+msgid "Clear sky"
+msgstr "Céu limpo"
+
+msgid "Partly cloudy"
+msgstr "Parcialmente nublado"
+
+msgid "Cloudy"
+msgstr "Nublado"
+
+msgid "Fog"
+msgstr "Neblina"
+
+msgid "Drizzle"
+msgstr "Garoa"
+
+msgid "Rain"
+msgstr "Chuva"
+
+msgid "Snow"
+msgstr "Neve"
+
+msgid "Thunderstorm"
+msgstr "Tempestade"
+
+msgid "Feels like {}"
+msgstr "Sensação de {}"
+
+msgid "Sound settings"
+msgstr "Configurações de som"
+
+msgid "Now"
+msgstr "Agora"
+
+msgid "Today"
+msgstr "Hoje"
+
+msgid "Dock size"
+msgstr "Tamanho do dock"
+
+msgid "Small"
+msgstr "Pequeno"
+
+msgid "Medium"
+msgstr "Médio"
+
+msgid "Large"
+msgstr "Grande"

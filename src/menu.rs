@@ -79,6 +79,10 @@ impl Menu {
         self.popup.open(self.window.window(), in_screen_corner);
     }
 
+    pub fn is_open(&self) -> bool {
+        self.popup.is_open()
+    }
+
     pub fn close(&self) {
         self.popup.close(self.window.window());
     }

@@ -87,7 +87,7 @@ impl Overlay {
     }
 
     fn keep_at_screen_edge(&self, window: &slint::Window) {
-        let Some(work_area) = screen::main_screen_work_area() else {
+        let Some(work_area) = screen::active_screen_work_area() else {
             return;
         };
         let window_size = window.size();

@@ -41,6 +41,8 @@ fazendo, tudo a um olhar de distância. Nativo, leve e de código aberto.
   botão direito para remover ou adicionar widgets;
 - widgets de música, calendário, clima (com o céu animado), processador e memória, internet,
   uso do Claude e bandeja;
+- clique no clima para ver as próximas horas e dias, ou na música ou no alto-falante para o painel de som;
+- três tamanhos, e com dois monitores ele vai para a tela onde está o mouse;
 - se esconde até o mouse encostar embaixo da tela, como no Mac.
 
 **E também:** some em jogos e vídeos em tela cheia, um menu na bandeja com todas as opções,

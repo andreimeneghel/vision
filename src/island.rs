@@ -261,7 +261,7 @@ impl Island {
 
     /// Whether the mouse touches the top edge of the screen, within the width of the pill.
     fn pointer_at_screen_top_above_island(&self) -> bool {
-        let (Some(cursor), Some(work_area)) = (cursor::cursor_position(), screen::main_screen_work_area()) else {
+        let (Some(cursor), Some(work_area)) = (cursor::cursor_position(), screen::active_screen_work_area()) else {
             return false;
         };
         let window = self.window.window();

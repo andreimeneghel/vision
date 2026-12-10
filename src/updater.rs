@@ -200,11 +200,25 @@ fn replace_program(current_program: &Path, new_program: &[u8]) -> Result<()> {
     Ok(())
 }
 
-/// Deletes the previous version left by the last update. Called when Vision starts.
+/// Deletes the previous version left by the last update. Called when Vision starts. The old
+/// copy may still be closing (Windows keeps its file until it is fully gone), so this tries
+/// again for a few seconds, in the background.
 pub fn remove_previous_version() {
-    if let Ok(current_program) = std::env::current_exe() {
-        let _ = std::fs::remove_file(sibling_with_suffix(&current_program, ".old"));
+    let Ok(current_program) = std::env::current_exe() else {
+        return;
+    };
+    let previous_version = sibling_with_suffix(&current_program, ".old");
+    if !previous_version.exists() {
+        return;
     }
+    thread::spawn(move || {
+        for _ in 0..30 {
+            if std::fs::remove_file(&previous_version).is_ok() || !previous_version.exists() {
+                return;
+            }
+            thread::sleep(Duration::from_secs(1));
+        }
+    });
 }
 
 /// Starts the updated program and closes this one.

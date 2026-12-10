@@ -93,6 +93,9 @@ export component MenuWindow inherits Window {
 
     callback theme-chosen(string);
     callback language-chosen(int);
+    // 0 small, 1 medium, 2 large (`DockSize::ALL` in src/settings.rs).
+    in property <int> dock-size: 1;
+    callback dock-size-chosen(int);
     callback hide-taskbar-toggled();
     callback auto-hide-dock-toggled();
     callback show-island-toggled();
@@ -346,6 +349,30 @@ export component MenuWindow inherits Window {
                         text-color: text-color;
                         background: tile-background;
                         clicked => { root.theme-chosen(theme-name); }
+                    }
+                }
+            }
+
+            // ---- Dock size ----
+            VerticalLayout {
+                spacing: 6px;
+
+                Text {
+                    text: @tr("Dock size");
+                    color: secondary-text-color;
+                    font-size: 11px;
+                    font-weight: 600;
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+
+                    for size-name[index] in [@tr("Small"), @tr("Medium"), @tr("Large")]: Chip {
+                        text: size-name;
+                        selected: index == dock-size;
+                        text-color: text-color;
+                        background: tile-background;
+                        clicked => { root.dock-size-chosen(index); }
                     }
                 }
             }

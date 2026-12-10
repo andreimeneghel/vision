@@ -193,6 +193,9 @@ fn install(choices: &Choices, progress: &dyn Fn(&str)) -> Result<()> {
 
     progress(&tr("Starting Vision…"));
     Command::new(&program)
+        // If the old copy is still finishing closing, the new one waits for it instead of
+        // thinking Vision is already open and leaving.
+        .arg(crate::updater::AFTER_UPDATE_FLAG)
         .current_dir(&folder)
         .spawn()
         .with_context(|| format!("could not start {}", program.display()))?;

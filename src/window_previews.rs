@@ -225,7 +225,7 @@ impl WindowPreviews {
 fn position_above(hover: &Hover, size: slint::PhysicalSize, scale_factor: f32) -> PhysicalPosition {
     let gap = (SPACE_ABOVE_DOCK * scale_factor) as i32;
     let mut x = hover.icon_center_x - size.width as i32 / 2;
-    if let Some(work_area) = screen::main_screen_work_area() {
+    if let Some(work_area) = screen::active_screen_work_area() {
         x = x.clamp(
             work_area.left,
             (work_area.right - size.width as i32).max(work_area.left),

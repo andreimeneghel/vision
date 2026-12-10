@@ -30,6 +30,7 @@ mod countdown;
 mod dock;
 mod dock_menu;
 mod file_shelf;
+mod flyout;
 mod installer;
 mod island;
 mod language;
@@ -60,6 +61,7 @@ use anyhow::Result;
 use slint::{ComponentHandle, ModelRc, Timer, TimerMode, VecModel};
 
 use crate::dock::Dock;
+use crate::flyout::Flyout;
 use crate::island::Island;
 use crate::language::tr;
 use crate::live_data::LiveDataWriter;
@@ -67,9 +69,9 @@ use crate::menu::Menu;
 use crate::settings::WeatherSettings;
 use crate::system_monitor::SystemMonitor;
 use crate::tools::Tools;
-use crate::ui::{LiveData, MenuWindow, ThemeData, VisionTray};
+use crate::ui::{FlyoutKind, LiveData, MenuWindow, ThemeData, VisionTray};
 use crate::updater::{UpdateCommand, UpdateStatus};
-use crate::windows_api::{clock, screen, shell, single_instance, startup, taskbar};
+use crate::windows_api::{clock, cursor, screen, shell, single_instance, startup, taskbar};
 
 /// How often we check where the mouse is. 16 ms is about 60 times per second,
 /// which makes the dock magnification feel smooth.
@@ -153,7 +155,8 @@ fn run_app() -> Result<()> {
     let island_for_dock_errors = Rc::clone(&island);
     let dock = Dock::new(move |message| island_for_dock_errors.set_status(message))?;
     let menu = Menu::new()?;
-    let live_data = LiveDataWriter::new(island.window(), dock.window(), menu.window());
+    let flyout = Flyout::new()?;
+    let live_data = LiveDataWriter::new(island.window(), dock.window(), menu.window(), flyout.window());
 
     // Background work: media and weather report back through `live_data`.
     let live_data_for_media = live_data.clone();
@@ -181,15 +184,24 @@ fn run_app() -> Result<()> {
         island.window().global::<LiveData>(),
         dock.window().global::<LiveData>(),
         menu.window().global::<LiveData>(),
+        flyout.window().global::<LiveData>(),
     ] {
         live_data::connect_actions(&window_live_data, media_commands.clone(), claude_account_clicks.clone());
         tools.connect(&window_live_data);
     }
+    // The weather and sound panels open above the dock's widgets.
+    let dock_live_data = dock.window().global::<LiveData>();
+    let (flyout_for_weather, dock_for_weather) = (Rc::clone(&flyout), Rc::clone(&dock));
+    dock_live_data
+        .on_open_weather_panel(move || flyout_for_weather.toggle(FlyoutKind::Weather, dock_for_weather.top()));
+    let (flyout_for_sound, dock_for_sound) = (Rc::clone(&flyout), Rc::clone(&dock));
+    dock_live_data.on_open_sound_panel(move || flyout_for_sound.toggle(FlyoutKind::Sound, dock_for_sound.top()));
 
     let app = Rc::new(App {
         island,
         dock,
         menu,
+        flyout,
         weather_settings,
         update_commands,
         hidden_for_full_screen: Cell::new(false),
@@ -222,6 +234,14 @@ fn run_app() -> Result<()> {
     let app_for_mouse = Rc::clone(&app);
     let mouse_timer = Timer::default();
     mouse_timer.start(TimerMode::Repeated, MOUSE_CHECK_INTERVAL, move || {
+        if let Some(pointer) = cursor::cursor_position() {
+            let in_use =
+                app_for_mouse.dock.is_in_use() || app_for_mouse.menu.is_open() || app_for_mouse.flyout.is_open();
+            if screen::follow_pointer(pointer, !in_use) {
+                // On the new screen the dock shows itself for a moment, so the user sees where it went.
+                app_for_mouse.dock.arrive();
+            }
+        }
         app_for_mouse.island.refresh();
         app_for_mouse.dock.refresh();
         taskbar::keep_hidden();
@@ -280,6 +300,7 @@ struct App {
     island: Rc<Island>,
     dock: Rc<Dock>,
     menu: Rc<Menu>,
+    flyout: Rc<Flyout>,
     weather_settings: Sender<WeatherSettings>,
     update_commands: Sender<UpdateCommand>,
     /// True while the island and the dock are hidden because an app is in full screen.
@@ -293,6 +314,7 @@ impl App {
         self.island.apply_theme(theme);
         self.dock.apply_theme(theme);
         self.menu.apply_theme(theme);
+        self.flyout.apply_theme(theme);
     }
 
     /// Reads the user's settings and theme and applies them. Errors are shown in the island.
@@ -304,7 +326,12 @@ impl App {
 
         match result {
             Ok((user_settings, user_theme)) => {
-                self.apply_theme(&user_theme.to_ui_theme());
+                let mut ui_theme = user_theme.to_ui_theme();
+                let dock_scale = user_settings.dock_size.scale();
+                ui_theme.dock_icon_size *= dock_scale;
+                ui_theme.dock_icon_magnified_size *= dock_scale;
+                ui_theme.dock_icon_spacing *= dock_scale;
+                self.apply_theme(&ui_theme);
                 language::apply(&user_settings.language);
                 self.dock.set_items(&user_settings.dock.items);
                 self.dock.set_auto_hide(user_settings.auto_hide_dock);
@@ -349,6 +376,12 @@ impl App {
         window.set_current_theme(current_settings.theme.as_str().into());
         let language_choices: Vec<slint::SharedString> = language::choices().into_iter().map(Into::into).collect();
         window.set_languages(ModelRc::new(VecModel::from(language_choices)));
+        window.set_dock_size(
+            settings::DockSize::ALL
+                .iter()
+                .position(|size| *size == current_settings.dock_size)
+                .unwrap_or(1) as i32,
+        );
         window.set_current_language(language::choice_for_setting(&current_settings.language) as i32);
         window.set_hide_taskbar(current_settings.hide_windows_taskbar);
         window.set_auto_hide_dock(current_settings.auto_hide_dock);
@@ -414,6 +447,16 @@ fn connect_menu(app: &Rc<App>) {
 
     let app_for_theme = Rc::clone(app);
     window.on_theme_chosen(move |name| app_for_theme.change_setting("theme", name.as_str()));
+
+    let app_for_dock_size = Rc::clone(app);
+    window.on_dock_size_chosen(move |index| {
+        let size = usize::try_from(index)
+            .ok()
+            .and_then(|index| settings::DockSize::ALL.get(index))
+            .copied()
+            .unwrap_or_default();
+        app_for_dock_size.change_setting("dock_size", size.setting());
+    });
 
     let app_for_language = Rc::clone(app);
     window.on_language_chosen(move |index| {
