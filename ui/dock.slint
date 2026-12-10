@@ -291,10 +291,10 @@ export component DockWindow inherits Window {
                 drag-started => { root.dragged-row = index; }
                 drag-ended => { root.item-drag-ended(index); }
             }
+            // The tray keeps its size: its small buttons would move away under the mouse.
             if item.kind == DockItemKind.tray: TrayWidget {
-                width: item.resting-width * widget-scale(item.resting-center-x);
-                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
-                animate width, height { duration: 90ms; easing: ease-out; }
+                width: item.resting-width;
+                height: Theme.data.dock-icon-size;
             }
             if item.kind == DockItemKind.claude: ClaudeWidget {
                 width: item.resting-width * widget-scale(item.resting-center-x);
