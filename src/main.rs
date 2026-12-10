@@ -1,0 +1,437 @@
+//! Vision: a Dynamic Island and a macOS-style dock for Windows.
+//!
+//! How the program is organized:
+//! - `ui/*.slint`         what everything looks like (layout, animations)
+//! - `island.rs`          the island at the top of the screen: a pill that opens into a panel with tabs
+//! - `dock.rs`            the dock at the bottom of the screen: apps and widgets
+//! - `menu.rs`            the menu that opens when the tray icon is clicked
+//! - `file_shelf.rs`      the files dropped on the island, for its Files tab
+//! - `tools.rs`           the island's timer and clipboard history (`countdown.rs`, `clipboard_history.rs`)
+//! - `overlay.rs`         what both windows share: staying in place, letting clicks through
+//! - `live_data.rs`       the information both windows show, and their buttons
+//! - `media.rs`           what is playing, watched on a background thread
+//! - `weather.rs`         the forecast, fetched on a background thread
+//! - `system_monitor.rs`  processor, memory, network, battery and volume
+//! - `claude.rs`          Claude Code status, written by `vision claude-hook`, read by the island
+//! - `updater.rs`         installs new versions published on GitHub
+//! - `settings.rs`        the user's settings file
+//! - `theme.rs`           theme files (colors and sizes)
+//! - `windows_api/`       the only code that talks to Windows directly
+
+// In release builds, do not open a console window next to the app.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod claude;
+mod clipboard_history;
+mod countdown;
+mod dock;
+mod dock_menu;
+mod file_shelf;
+mod island;
+mod live_data;
+mod media;
+mod menu;
+mod overlay;
+mod popup;
+mod screenshots;
+mod settings;
+mod system_monitor;
+mod theme;
+mod tools;
+mod ui;
+mod updater;
+mod weather;
+mod windows_api;
+
+use std::cell::Cell;
+use std::io::Read;
+use std::rc::Rc;
+use std::sync::mpsc::Sender;
+use std::time::Duration;
+
+use anyhow::Result;
+use slint::{ComponentHandle, ModelRc, Timer, TimerMode, VecModel};
+
+use crate::dock::Dock;
+use crate::island::Island;
+use crate::live_data::LiveDataWriter;
+use crate::menu::Menu;
+use crate::settings::WeatherSettings;
+use crate::system_monitor::SystemMonitor;
+use crate::tools::Tools;
+use crate::ui::{LiveData, MenuWindow, ThemeData, VisionTray};
+use crate::updater::{UpdateCommand, UpdateStatus};
+use crate::windows_api::{clock, screen, shell, single_instance, startup, taskbar};
+
+/// How often we check where the mouse is. 16 ms is about 60 times per second,
+/// which makes the dock magnification feel smooth.
+const MOUSE_CHECK_INTERVAL: Duration = Duration::from_millis(16);
+/// How often the timer moves forward, new copies are recorded, and full screen apps are checked.
+const TOOLS_UPDATE_INTERVAL: Duration = Duration::from_millis(250);
+/// How often the clock, open apps, system numbers and Claude Code status are updated.
+const STATUS_UPDATE_INTERVAL: Duration = Duration::from_secs(1);
+
+fn main() -> Result<()> {
+    // `vision.exe claude-hook` is run by Claude Code on each event (see README): record it and exit.
+    if std::env::args().nth(1).as_deref() == Some("claude-hook") {
+        let mut event_json = String::new();
+        std::io::stdin().read_to_string(&mut event_json)?;
+        return claude::record_hook_event(&event_json);
+    }
+    // `vision.exe claude-statusline` is Claude Code's status line (see README): save the usage and print the line.
+    if std::env::args().nth(1).as_deref() == Some("claude-statusline") {
+        let mut status_json = String::new();
+        std::io::stdin().read_to_string(&mut status_json)?;
+        println!("{}", claude::record_status_line(&status_json)?);
+        return Ok(());
+    }
+
+    // `vision.exe screenshots <folder>` draws the windows with sample data for the README.
+    if std::env::args().nth(1).as_deref() == Some("screenshots") {
+        let folder = std::env::args().nth(2).unwrap_or_else(|| "screenshots".to_string());
+        return screenshots::save_screenshots(std::path::Path::new(&folder));
+    }
+
+    // A second copy would draw a second island and dock on top of the first. After an update,
+    // the new version waits for the old one to finish closing.
+    let started_by_update = std::env::args().any(|argument| argument == updater::AFTER_UPDATE_FLAG);
+    let Some(_single_instance) = claim_single_instance(started_by_update) else {
+        eprintln!("Vision is already running.");
+        return Ok(());
+    };
+    updater::remove_previous_version();
+
+    // Whatever happens, never leave the user without their taskbar.
+    let default_panic_handler = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |panic_info| {
+        taskbar::show_taskbar();
+        default_panic_handler(panic_info);
+    }));
+
+    let result = run_app();
+    taskbar::show_taskbar();
+    result
+}
+
+fn claim_single_instance(wait_for_previous_copy: bool) -> Option<single_instance::SingleInstance> {
+    const WAIT_FOR_PREVIOUS_COPY: Duration = Duration::from_secs(15);
+    let started = std::time::Instant::now();
+    loop {
+        if let Some(instance) = single_instance::claim() {
+            return Some(instance);
+        }
+        if !wait_for_previous_copy || started.elapsed() > WAIT_FOR_PREVIOUS_COPY {
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+}
+
+fn run_app() -> Result<()> {
+    configure_windows_before_creation()?;
+
+    let island = Island::new()?;
+    let island_for_dock_errors = Rc::clone(&island);
+    let dock = Dock::new(move |message| island_for_dock_errors.set_status(message))?;
+    let menu = Menu::new()?;
+    let live_data = LiveDataWriter::new(island.window(), dock.window(), menu.window());
+
+    // Background work: media and weather report back through `live_data`.
+    let live_data_for_media = live_data.clone();
+    let media_commands = media::start_watching(move |update| live_data_for_media.show_media(update));
+    let live_data_for_weather = live_data.clone();
+    let weather_settings = weather::start_watching(move |report| live_data_for_weather.show_weather(report));
+
+    let menu_for_updates = menu.window().as_weak();
+    let install_automatically = settings::load_settings().map_or(true, |user_settings| user_settings.auto_update);
+    let update_commands = updater::start_watching(install_automatically, move |status| {
+        let menu = menu_for_updates.clone();
+        // Ignoring the error is fine: it only fails when the app is closing.
+        let _ = slint::invoke_from_event_loop(move || {
+            if let Some(menu) = menu.upgrade() {
+                show_update_status(&menu, &status);
+            }
+        });
+    });
+
+    let tools = Tools::new(live_data.clone());
+    for window_live_data in [
+        island.window().global::<LiveData>(),
+        dock.window().global::<LiveData>(),
+        menu.window().global::<LiveData>(),
+    ] {
+        live_data::connect_actions(&window_live_data, media_commands.clone());
+        tools.connect(&window_live_data);
+    }
+
+    let app = Rc::new(App {
+        island,
+        dock,
+        menu,
+        weather_settings,
+        update_commands,
+        hidden_for_full_screen: Cell::new(false),
+    });
+
+    // Start with the built-in look, then apply the user's settings on top of it.
+    // If the user's settings have a mistake, the built-in look stays and the island shows the error.
+    app.apply_theme(&theme::default_theme().to_ui_theme());
+    app.dock.set_items(&settings::example_settings().dock.items);
+    app.apply_user_settings();
+
+    app.island.show()?;
+    app.dock.show()?;
+
+    let tray = VisionTray::new()?;
+    connect_tray(&tray, &app);
+    connect_menu(&app);
+    let app_for_island_menu = Rc::clone(&app);
+    app.island
+        .window()
+        .on_open_menu(move || app_for_island_menu.toggle_menu());
+
+    let app_for_mouse = Rc::clone(&app);
+    let mouse_timer = Timer::default();
+    mouse_timer.start(TimerMode::Repeated, MOUSE_CHECK_INTERVAL, move || {
+        app_for_mouse.island.refresh();
+        app_for_mouse.dock.refresh();
+        taskbar::keep_hidden();
+    });
+
+    let app_for_tools = Rc::clone(&app);
+    let tools_timer = Timer::default();
+    tools_timer.start(TimerMode::Repeated, TOOLS_UPDATE_INTERVAL, move || {
+        tools.refresh();
+        app_for_tools.hide_during_full_screen();
+    });
+
+    let app_for_status = Rc::clone(&app);
+    let mut system_monitor = SystemMonitor::default();
+    let update_status = move || {
+        live_data.show_date(clock::today());
+        live_data.show_claude(claude::read_sessions(), claude::read_usage_limits());
+        live_data.show_system(system_monitor.read());
+        app_for_status.dock.update_running_apps();
+    };
+    let status_timer = Timer::default();
+    status_timer.start(TimerMode::Repeated, STATUS_UPDATE_INTERVAL, update_status);
+
+    // Keep running when no window has focus; only "Quit Vision" stops the app.
+    slint::run_event_loop_until_quit()?;
+    Ok(())
+}
+
+/// Options for the native windows that Slint cannot set by itself.
+fn configure_windows_before_creation() -> Result<()> {
+    use slint::winit_030::winit::platform::windows::WindowAttributesExtWindows;
+
+    slint::BackendSelector::new()
+        .backend_name("winit".into())
+        .with_winit_window_attributes_hook(|attributes| {
+            attributes
+                // The island and the dock are not apps: keep them out of the taskbar and Alt+Tab.
+                .with_skip_taskbar(true)
+                // Do not take the keyboard focus away from the app the user is working in.
+                .with_active(false)
+        })
+        .select()?;
+    Ok(())
+}
+
+/// Vision's windows and the settings that affect all of them.
+struct App {
+    island: Rc<Island>,
+    dock: Rc<Dock>,
+    menu: Rc<Menu>,
+    weather_settings: Sender<WeatherSettings>,
+    update_commands: Sender<UpdateCommand>,
+    /// True while the island and the dock are hidden because an app is in full screen.
+    hidden_for_full_screen: Cell<bool>,
+}
+
+impl App {
+    fn apply_theme(&self, theme: &ThemeData) {
+        self.island.apply_theme(theme);
+        self.dock.apply_theme(theme);
+        self.menu.apply_theme(theme);
+    }
+
+    /// Reads the user's settings and theme and applies them. Errors are shown in the island.
+    fn apply_user_settings(&self) {
+        let result = settings::load_settings().and_then(|user_settings| {
+            let user_theme = theme::load_theme(&user_settings.theme, &settings::settings_folder()?)?;
+            Ok((user_settings, user_theme))
+        });
+
+        match result {
+            Ok((user_settings, user_theme)) => {
+                self.apply_theme(&user_theme.to_ui_theme());
+                self.dock.set_items(&user_settings.dock.items);
+                // Ignoring the error is fine: it only fails if the weather thread stopped.
+                let _ = self.weather_settings.send(user_settings.weather.clone());
+                if user_settings.hide_windows_taskbar {
+                    taskbar::hide_taskbar();
+                } else {
+                    taskbar::show_taskbar();
+                }
+                self.island.set_status("");
+            }
+            Err(error) => self.show_error("Settings not applied", &error),
+        }
+    }
+
+    fn show_error(&self, what_failed: &str, error: &anyhow::Error) {
+        let message = format!("{what_failed}: {error:#}");
+        eprintln!("{message}");
+        self.island.set_status(&message);
+    }
+
+    fn toggle_menu(&self) {
+        self.menu.toggle(|window| self.fill_menu(window));
+    }
+
+    /// Shows the current choices in the menu.
+    fn fill_menu(&self, window: &MenuWindow) {
+        // If the settings file has a mistake, show the defaults; the island already shows the error.
+        let current_settings = settings::load_settings().unwrap_or_else(|_| settings::example_settings());
+        let theme_names: Vec<slint::SharedString> = settings::settings_folder()
+            .map(|folder| theme::available_theme_names(&folder))
+            .unwrap_or_default()
+            .iter()
+            .map(|name| name.as_str().into())
+            .collect();
+
+        window.set_themes(ModelRc::new(VecModel::from(theme_names)));
+        window.set_current_theme(current_settings.theme.as_str().into());
+        window.set_hide_taskbar(current_settings.hide_windows_taskbar);
+        window.set_start_with_windows(startup::is_enabled());
+        window.set_island_pinned(self.island.is_pinned());
+    }
+
+    /// Changes one setting in config.toml, applies it, and shows it in the menu.
+    fn change_setting(&self, key: &str, value: impl Into<toml_edit::Value>) {
+        match settings::save_setting(key, value) {
+            Ok(()) => self.apply_user_settings(),
+            Err(error) => self.show_error("Could not save the setting", &error),
+        }
+        self.fill_menu(self.menu.window());
+    }
+
+    /// Hides the island and the dock while a game, video or presentation fills the screen.
+    fn hide_during_full_screen(&self) {
+        let should_hide = screen::an_app_is_in_full_screen();
+        if self.hidden_for_full_screen.replace(should_hide) == should_hide {
+            return;
+        }
+        let result = if should_hide {
+            self.island.hide().and_then(|()| self.dock.hide())
+        } else {
+            self.island.show().and_then(|()| self.dock.show())
+        };
+        if let Err(error) = result {
+            eprintln!("Could not show or hide Vision for a full screen app: {error:#}");
+        }
+    }
+}
+
+/// The tray icon: left click opens the Vision menu, right click shows a simple Windows menu.
+fn connect_tray(tray: &VisionTray, app: &Rc<App>) {
+    let app_for_click = Rc::clone(app);
+    tray.on_open_menu_requested(move || app_for_click.toggle_menu());
+
+    let app_for_reload = Rc::clone(app);
+    tray.on_reload_requested(move || app_for_reload.apply_user_settings());
+
+    let app_for_folder = Rc::clone(app);
+    tray.on_open_settings_folder_requested(move || open_settings_folder(&app_for_folder));
+
+    tray.on_quit_requested(quit);
+}
+
+fn connect_menu(app: &Rc<App>) {
+    let window = app.menu.window();
+
+    let app_for_theme = Rc::clone(app);
+    window.on_theme_chosen(move |name| app_for_theme.change_setting("theme", name.as_str()));
+
+    let app_for_taskbar = Rc::clone(app);
+    window.on_hide_taskbar_toggled(move || {
+        let hidden_now = app_for_taskbar.menu.window().get_hide_taskbar();
+        app_for_taskbar.change_setting("hide_windows_taskbar", !hidden_now);
+    });
+
+    let app_for_startup = Rc::clone(app);
+    window.on_start_with_windows_toggled(move || {
+        if let Err(error) = startup::set_enabled(!startup::is_enabled()) {
+            app_for_startup.show_error("Start with Windows not changed", &error);
+        }
+        app_for_startup.fill_menu(app_for_startup.menu.window());
+    });
+
+    let app_for_pin = Rc::clone(app);
+    window.on_island_pin_toggled(move || {
+        app_for_pin.island.set_pinned(!app_for_pin.island.is_pinned());
+        app_for_pin.fill_menu(app_for_pin.menu.window());
+    });
+
+    let app_for_edit = Rc::clone(app);
+    window.on_edit_settings(move || {
+        app_for_edit.menu.close();
+        let result = settings::settings_file_path().and_then(|path| shell::edit_text_file(&path));
+        if let Err(error) = result {
+            app_for_edit.show_error("Could not open the settings", &error);
+        }
+    });
+
+    let app_for_folder = Rc::clone(app);
+    window.on_open_settings_folder(move || {
+        app_for_folder.menu.close();
+        open_settings_folder(&app_for_folder);
+    });
+
+    let app_for_reload = Rc::clone(app);
+    window.on_reload_settings(move || {
+        app_for_reload.apply_user_settings();
+        app_for_reload.fill_menu(app_for_reload.menu.window());
+    });
+
+    window.on_quit(quit);
+
+    let app_for_update = Rc::clone(app);
+    window.on_update_clicked(move || {
+        let window = app_for_update.menu.window();
+        if window.get_update_ready() {
+            match updater::restart() {
+                Ok(()) => quit(),
+                Err(error) => app_for_update.show_error("Could not restart Vision", &error),
+            }
+        } else {
+            // Ignoring the error is fine: it only fails if the update thread stopped.
+            let _ = app_for_update.update_commands.send(UpdateCommand::InstallNow);
+            app_for_update.menu.close();
+        }
+    });
+}
+
+fn show_update_status(menu: &MenuWindow, status: &UpdateStatus) {
+    let (version, ready) = match status {
+        UpdateStatus::Available { version } => (version, false),
+        UpdateStatus::ReadyToRestart { version } => (version, true),
+    };
+    menu.set_update_version(version.as_str().into());
+    menu.set_update_ready(ready);
+}
+
+fn open_settings_folder(app: &App) {
+    let result = settings::settings_folder().and_then(|folder| shell::open(&folder.to_string_lossy()));
+    if let Err(error) = result {
+        app.show_error("Could not open the settings folder", &error);
+    }
+}
+
+fn quit() {
+    // Bring the taskbar back before anything else, in case closing goes wrong.
+    taskbar::show_taskbar();
+    // Ignoring the error is fine: it only fails if the event loop already stopped.
+    let _ = slint::quit_event_loop();
+}

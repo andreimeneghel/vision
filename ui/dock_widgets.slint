@@ -1,0 +1,370 @@
+// Widgets that live inside the dock, next to the app icons.
+//
+// Every widget is as tall as an app icon; its width comes from Rust (`src/dock.rs`,
+// `resting_width`) so the dock can lay everything out. Data comes from `LiveData`.
+
+import { Theme } from "theme.slint";
+import { LiveData, NetworkConnection } from "live_data.slint";
+import { Artwork, ClaudeStar, FluentIcon, IconButton, ProgressRing, WeatherIcon } from "components.slint";
+
+// The rounded background shared by all widgets.
+component WidgetTile inherits Rectangle {
+    callback clicked();
+
+    border-radius: Theme.data.dock-corner-radius * 0.6;
+    background: Theme.data.dock-widget-background;
+    clip: true;
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    @children
+}
+
+export component StartButtonWidget {
+    callback clicked();
+
+    // The Windows logo: four squares with a small gap.
+    for square in [0, 1, 2, 3]: Rectangle {
+        width: parent.width * 0.32;
+        height: self.width;
+        x: parent.width * (mod(square, 2) == 0 ? 0.16 : 0.52);
+        y: parent.height * (square < 2 ? 0.16 : 0.52);
+        border-radius: 1px;
+        background: #4CC2FF;
+    }
+
+    TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+export component SeparatorWidget {
+    Rectangle {
+        width: 1px;
+        height: parent.height * 0.6;
+        background: Theme.data.dock-border;
+    }
+}
+
+// A day-of-the-month tile, like a paper calendar.
+export component CalendarWidget inherits WidgetTile {
+    background: white;
+    clicked => { LiveData.open-calendar(); }
+
+    VerticalLayout {
+        Rectangle {
+            height: parent.height * 0.3;
+            background: #FF3B30;
+
+            Text {
+                text: LiveData.date.weekday;
+                color: white;
+                font-size: parent.height * 0.7;
+                font-weight: 700;
+            }
+        }
+        Text {
+            text: LiveData.date.day;
+            color: #1D1D1F;
+            font-size: root.height * 0.46;
+            font-weight: 500;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component ClockWidget inherits WidgetTile {
+    Text {
+        text: LiveData.date.time;
+        color: Theme.data.dock-widget-text;
+        font-size: root.height * 0.36;
+        font-weight: 600;
+    }
+}
+
+// Now playing: album art, title and the three buttons.
+export component MusicWidget inherits WidgetTile {
+    HorizontalLayout {
+        padding: root.height * 0.12;
+        spacing: root.height * 0.15;
+
+        Artwork {
+            width: self.height;
+            media: LiveData.media;
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            Text {
+                text: LiveData.media.available ? LiveData.media.title : "Nothing playing";
+                color: Theme.data.dock-widget-text;
+                font-size: 12px;
+                font-weight: 600;
+                overflow: elide;
+            }
+            Text {
+                text: LiveData.media.artist;
+                color: Theme.data.dock-widget-text-secondary;
+                font-size: 11px;
+                overflow: elide;
+            }
+        }
+
+        if LiveData.media.available: HorizontalLayout {
+            alignment: center;
+
+            IconButton {
+                width: 24px;
+                glyph: "\u{E892}";
+                glyph-size: 12px;
+                color: Theme.data.dock-widget-text;
+                clicked => { LiveData.media-previous(); }
+            }
+            IconButton {
+                width: 24px;
+                glyph: LiveData.media.playing ? "\u{E769}" : "\u{E768}";
+                glyph-size: 14px;
+                color: Theme.data.dock-widget-text;
+                clicked => { LiveData.media-play-pause(); }
+            }
+            IconButton {
+                width: 24px;
+                glyph: "\u{E893}";
+                glyph-size: 12px;
+                color: Theme.data.dock-widget-text;
+                clicked => { LiveData.media-next(); }
+            }
+        }
+    }
+}
+
+export component WeatherWidget inherits WidgetTile {
+    background: @linear-gradient(160deg, #1E3A8A 0%, #0F172A 100%);
+
+    HorizontalLayout {
+        padding-left: root.height * 0.18;
+        padding-right: root.height * 0.18;
+        spacing: root.height * 0.15;
+        alignment: center;
+
+        WeatherIcon {
+            width: root.height * 0.55;
+            height: self.width;
+            y: (parent.height - self.height) / 2;
+            condition: LiveData.weather.condition;
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            Text {
+                text: LiveData.weather.available ? LiveData.weather.temperature : "--°";
+                color: white;
+                font-size: root.height * 0.34;
+                font-weight: 600;
+            }
+            Text {
+                text: LiveData.weather.available ? LiveData.weather.city : "Set a city";
+                color: #FFFFFFB3;
+                font-size: 10px;
+                overflow: elide;
+            }
+        }
+    }
+}
+
+// Processor and memory usage as two rings.
+export component SystemWidget inherits WidgetTile {
+    clicked => { LiveData.open-task-manager(); }
+
+    HorizontalLayout {
+        alignment: space-around;
+        padding-left: root.height * 0.1;
+        padding-right: root.height * 0.1;
+
+        for usage[index] in [
+            { label: "CPU", value: LiveData.system.processor-usage, ring-color: #FF9F0A },
+            { label: "RAM", value: LiveData.system.memory-usage, ring-color: #BF5AF2 },
+        ]: Rectangle {
+            width: root.height * 0.72;
+
+            ProgressRing {
+                width: parent.width;
+                height: parent.width;
+                progress: usage.value;
+                color: usage.ring-color;
+                thickness: 3px;
+            }
+            VerticalLayout {
+                alignment: center;
+
+                Text {
+                    text: round(usage.value * 100) + "%";
+                    color: Theme.data.dock-widget-text;
+                    font-size: 10px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: usage.label;
+                    color: Theme.data.dock-widget-text-secondary;
+                    font-size: 7px;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+    }
+}
+
+// Download and upload speed.
+export component NetworkWidget inherits WidgetTile {
+    clicked => { LiveData.open-quick-settings(); }
+
+    VerticalLayout {
+        alignment: center;
+        padding-left: 8px;
+        spacing: 2px;
+
+        for line in [
+            { arrow: "\u{E74B}", speed: LiveData.system.download-speed, arrow-color: #30D158 },
+            { arrow: "\u{E74A}", speed: LiveData.system.upload-speed, arrow-color: #0A84FF },
+        ]: HorizontalLayout {
+            spacing: 4px;
+
+            FluentIcon {
+                text: line.arrow;
+                color: line.arrow-color;
+                font-size: 10px;
+            }
+            Text {
+                text: line.speed;
+                color: Theme.data.dock-widget-text;
+                font-size: 11px;
+                font-weight: 600;
+            }
+        }
+    }
+}
+
+// Claude subscription limits: how much of the 5-hour and weekly windows is used.
+// Claude Code reports them through its status line (see README); until then, a star.
+export component ClaudeWidget inherits WidgetTile {
+    HorizontalLayout {
+        alignment: space-around;
+        padding-left: root.height * 0.1;
+        padding-right: root.height * 0.1;
+
+        for limit in [
+            { label: "5H", data: LiveData.claude-usage.five-hour },
+            { label: "WEEK", data: LiveData.claude-usage.week },
+        ]: Rectangle {
+            width: root.height * 0.72;
+
+            ProgressRing {
+                width: parent.width;
+                height: parent.width;
+                progress: limit.data.used;
+                color: limit.data.used >= 0.9 ? #FF453A : limit.data.used >= 0.7 ? #FFD60A : Theme.data.claude-logo;
+                thickness: 3px;
+            }
+            if limit.data.available: VerticalLayout {
+                alignment: center;
+
+                Text {
+                    text: round(limit.data.used * 100) + "%";
+                    color: Theme.data.dock-widget-text;
+                    font-size: 10px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: limit.label;
+                    color: Theme.data.dock-widget-text-secondary;
+                    font-size: 7px;
+                    horizontal-alignment: center;
+                }
+            }
+            if !limit.data.available: ClaudeStar {
+                width: parent.width * 0.4;
+                height: self.width;
+                color: Theme.data.claude-logo;
+            }
+        }
+    }
+}
+
+// The notification area: battery, network and volume, plus the button that opens hidden icons.
+export component TrayWidget {
+    private property <color> icon-color: Theme.data.dock-widget-text;
+
+    GridLayout {
+        spacing: 2px;
+        padding: 2px;
+
+        Row {
+            if LiveData.system.has-battery: battery := HorizontalLayout {
+                spacing: 2px;
+                alignment: center;
+
+                // A drawn battery: outline, fill for the charge, and a small cap.
+                Rectangle {
+                    width: 18px;
+                    height: 10px;
+                    y: (parent.height - self.height) / 2;
+                    border-color: icon-color;
+                    border-width: 1px;
+                    border-radius: 2px;
+
+                    Rectangle {
+                        x: 2px;
+                        width: (parent.width - 4px) * LiveData.system.battery-percent / 100;
+                        height: parent.height - 4px;
+                        border-radius: 1px;
+                        background: LiveData.system.battery-charging ? #30D158
+                            : LiveData.system.battery-percent <= 20 ? #FF453A : icon-color;
+                    }
+                }
+                Rectangle {
+                    width: 2px;
+                    height: 4px;
+                    y: (parent.height - self.height) / 2;
+                    background: icon-color;
+                }
+            }
+
+            IconButton {
+                width: 26px;
+                height: 22px;
+                glyph: LiveData.system.connection == NetworkConnection.ethernet ? "\u{E839}" : "\u{E701}";
+                glyph-size: 13px;
+                color: LiveData.system.connection == NetworkConnection.offline ? Theme.data.dock-widget-text-secondary : icon-color;
+                clicked => { LiveData.open-quick-settings(); }
+            }
+        }
+
+        Row {
+            IconButton {
+                width: 26px;
+                height: 22px;
+                // "Mute", or "Volume"
+                glyph: LiveData.system.muted || !LiveData.system.has-speakers ? "\u{E74F}" : "\u{E767}";
+                glyph-size: 13px;
+                color: icon-color;
+                clicked => { LiveData.open-quick-settings(); }
+            }
+            IconButton {
+                width: 26px;
+                height: 22px;
+                // "ChevronUp": shows the hidden tray icons.
+                glyph: "\u{E70E}";
+                glyph-size: 11px;
+                color: icon-color;
+                clicked => { LiveData.open-hidden-tray-icons(); }
+            }
+        }
+    }
+}

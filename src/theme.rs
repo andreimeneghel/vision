@@ -1,0 +1,236 @@
+//! Themes: TOML files that describe every color and size of the island and the dock.
+//!
+//! Vision ships with the themes in the `themes/` folder of the repository. Users can add
+//! their own by putting a `.toml` file in `%APPDATA%\vision\themes`; a user theme with the
+//! same name as a built-in theme replaces it.
+
+use std::fs;
+use std::path::Path;
+
+use anyhow::{Context, Result, bail};
+use serde::Deserialize;
+
+use crate::ui::ThemeData;
+
+/// Themes compiled into the program, as (name, file contents).
+const BUILT_IN_THEMES: [(&str, &str); 2] = [
+    ("dark", include_str!("../themes/dark.toml")),
+    ("light", include_str!("../themes/light.toml")),
+];
+
+/// The contents of a theme file. Field names match the keys in the file.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ThemeFile {
+    pub font_family: String,
+    pub island: IslandTheme,
+    pub claude: ClaudeTheme,
+    pub dock: DockTheme,
+    pub animation: AnimationTheme,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IslandTheme {
+    pub background: HexColor,
+    pub text: HexColor,
+    pub text_secondary: HexColor,
+    pub accent: HexColor,
+    pub collapsed_width: f32,
+    pub collapsed_height: f32,
+    pub activity_width: f32,
+    pub expanded_width: f32,
+    pub expanded_height: f32,
+    pub corner_radius: f32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClaudeTheme {
+    pub logo: HexColor,
+    pub working: HexColor,
+    pub waiting_for_you: HexColor,
+    pub finished: HexColor,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DockTheme {
+    pub background: HexColor,
+    pub border: HexColor,
+    pub icon_background: HexColor,
+    pub icon_text: HexColor,
+    pub running_indicator: HexColor,
+    pub widget_background: HexColor,
+    pub widget_text: HexColor,
+    pub widget_text_secondary: HexColor,
+    pub corner_radius: f32,
+    pub icon_size: f32,
+    pub icon_magnified_size: f32,
+    pub icon_spacing: f32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AnimationTheme {
+    pub duration_ms: u32,
+}
+
+/// A color written as "#RRGGBB" or "#RRGGBBAA" in a theme file.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(try_from = "String")]
+pub struct HexColor(pub slint::Color);
+
+impl TryFrom<String> for HexColor {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        parse_hex_color(&text)
+            .map(HexColor)
+            .ok_or_else(|| format!("\"{text}\" is not a color, use \"#RRGGBB\" or \"#RRGGBBAA\""))
+    }
+}
+
+/// Turns "#RRGGBB" or "#RRGGBBAA" into a color. Returns `None` for anything else.
+fn parse_hex_color(text: &str) -> Option<slint::Color> {
+    let digits = text.strip_prefix('#')?;
+    let has_alpha = match digits.len() {
+        6 => false,
+        8 => true,
+        _ => return None,
+    };
+
+    let byte_at = |index: usize| u8::from_str_radix(digits.get(index..index + 2)?, 16).ok();
+    let red = byte_at(0)?;
+    let green = byte_at(2)?;
+    let blue = byte_at(4)?;
+    let alpha = if has_alpha { byte_at(6)? } else { 255 };
+
+    Some(slint::Color::from_argb_u8(alpha, red, green, blue))
+}
+
+/// Loads the theme called `name`, looking first in the user's themes folder,
+/// then in the themes built into Vision.
+pub fn load_theme(name: &str, settings_folder: &Path) -> Result<ThemeFile> {
+    let user_theme_path = settings_folder.join("themes").join(format!("{name}.toml"));
+
+    let theme_text = if user_theme_path.exists() {
+        fs::read_to_string(&user_theme_path).with_context(|| format!("could not read {}", user_theme_path.display()))?
+    } else if let Some((_, built_in_text)) = BUILT_IN_THEMES.iter().find(|(built_in_name, _)| *built_in_name == name) {
+        built_in_text.to_string()
+    } else {
+        let built_in_names: Vec<&str> = BUILT_IN_THEMES
+            .iter()
+            .map(|(built_in_name, _)| *built_in_name)
+            .collect();
+        bail!(
+            "there is no theme called \"{name}\". Built-in themes: {}. Your own themes go in {}",
+            built_in_names.join(", "),
+            settings_folder.join("themes").display()
+        );
+    };
+
+    toml::from_str(&theme_text).with_context(|| format!("the theme \"{name}\" has a mistake"))
+}
+
+/// The names of every theme the user can pick: the built-in ones and their own, sorted, without repeats.
+pub fn available_theme_names(settings_folder: &Path) -> Vec<String> {
+    let mut names: Vec<String> = BUILT_IN_THEMES.iter().map(|(name, _)| name.to_string()).collect();
+    if let Ok(entries) = fs::read_dir(settings_folder.join("themes")) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let is_theme_file = path.extension().is_some_and(|extension| extension == "toml");
+            if let (true, Some(name)) = (is_theme_file, path.file_stem().and_then(|stem| stem.to_str())) {
+                names.push(name.to_string());
+            }
+        }
+    }
+    names.sort();
+    names.dedup();
+    names
+}
+
+/// The built-in dark theme, used until the user's settings are loaded.
+pub fn default_theme() -> ThemeFile {
+    let (_, dark_theme_text) = BUILT_IN_THEMES[0];
+    toml::from_str(dark_theme_text).expect("themes/dark.toml must always be valid")
+}
+
+impl ThemeFile {
+    /// Converts the theme into the structure the user interface understands (`ui/theme.slint`).
+    pub fn to_ui_theme(&self) -> ThemeData {
+        ThemeData {
+            font_family: self.font_family.as_str().into(),
+
+            island_background: self.island.background.0,
+            island_text: self.island.text.0,
+            island_text_secondary: self.island.text_secondary.0,
+            island_accent: self.island.accent.0,
+            island_collapsed_width: self.island.collapsed_width,
+            island_collapsed_height: self.island.collapsed_height,
+            island_activity_width: self.island.activity_width,
+            island_expanded_width: self.island.expanded_width,
+            island_expanded_height: self.island.expanded_height,
+            island_corner_radius: self.island.corner_radius,
+
+            claude_logo: self.claude.logo.0,
+            claude_working: self.claude.working.0,
+            claude_waiting_for_you: self.claude.waiting_for_you.0,
+            claude_finished: self.claude.finished.0,
+
+            dock_background: self.dock.background.0,
+            dock_border: self.dock.border.0,
+            dock_icon_background: self.dock.icon_background.0,
+            dock_icon_text: self.dock.icon_text.0,
+            dock_running_indicator: self.dock.running_indicator.0,
+            dock_widget_background: self.dock.widget_background.0,
+            dock_widget_text: self.dock.widget_text.0,
+            dock_widget_text_secondary: self.dock.widget_text_secondary.0,
+            dock_corner_radius: self.dock.corner_radius,
+            dock_icon_size: self.dock.icon_size,
+            dock_icon_magnified_size: self.dock.icon_magnified_size,
+            dock_icon_spacing: self.dock.icon_spacing,
+
+            animation_duration: i64::from(self.animation.duration_ms),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_built_in_theme_is_valid() {
+        for (name, text) in BUILT_IN_THEMES {
+            let parsed: Result<ThemeFile, _> = toml::from_str(text);
+            assert!(parsed.is_ok(), "theme {name} is invalid: {:?}", parsed.err());
+        }
+    }
+
+    #[test]
+    fn built_in_themes_are_listed_without_a_themes_folder() {
+        let missing_folder = Path::new("this folder does not exist");
+        assert_eq!(available_theme_names(missing_folder), ["dark", "light"]);
+    }
+
+    #[test]
+    fn parses_colors_with_and_without_transparency() {
+        assert_eq!(
+            parse_hex_color("#FF8000"),
+            Some(slint::Color::from_argb_u8(255, 255, 128, 0))
+        );
+        assert_eq!(
+            parse_hex_color("#FF800080"),
+            Some(slint::Color::from_argb_u8(128, 255, 128, 0))
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_colors() {
+        assert_eq!(parse_hex_color("FF8000"), None);
+        assert_eq!(parse_hex_color("#FF80"), None);
+        assert_eq!(parse_hex_color("#GG8000"), None);
+        assert_eq!(parse_hex_color("#ÿÿÿ"), None);
+    }
+}

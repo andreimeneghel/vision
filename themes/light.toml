@@ -1,0 +1,44 @@
+# Vision theme: Light
+#
+# See dark.toml for how themes work. The island stays black in this theme on purpose:
+# it should look like part of the screen, not like a window.
+
+font_family = "Segoe UI Variable Display"
+
+[island]
+background = "#000000"
+text = "#FFFFFF"
+text_secondary = "#A1A1A6"
+accent = "#007AFF"
+collapsed_width = 190
+collapsed_height = 34
+# Width of the small island while it shows something (music, Claude).
+activity_width = 300
+expanded_width = 580
+# Size of the panel with tabs, shown while the mouse is over the island.
+expanded_height = 330
+corner_radius = 22
+
+# Colors of the Claude Code status.
+[claude]
+logo = "#D97757"
+working = "#D97757"
+waiting_for_you = "#FFD60A"
+finished = "#30D158"
+
+[dock]
+background = "#F5F5F7D9"
+border = "#0000001A"
+icon_background = "#FFFFFF"
+icon_text = "#1D1D1F"
+running_indicator = "#1D1D1F99"
+widget_background = "#FFFFFF"
+widget_text = "#1D1D1F"
+widget_text_secondary = "#6E6E73"
+corner_radius = 22
+icon_size = 48
+icon_magnified_size = 76
+icon_spacing = 8
+
+[animation]
+duration_ms = 320

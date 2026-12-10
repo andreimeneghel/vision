@@ -1,0 +1,306 @@
+// The dock: a bar at the bottom of the screen with apps and widgets, in the order chosen
+// in the settings. App icons grow when the mouse gets close to them, like on macOS.
+//
+// The mouse position comes from Rust (`pointer-x`), because the window ignores the
+// mouse whenever the cursor is outside the dock (see `src/overlay.rs`).
+//
+// Apps can be dragged to a new place, like on the taskbar. Files and programs dragged from
+// File Explorer are pinned where they are dropped. Right-click an app for more choices.
+
+import { Theme } from "theme.slint";
+import { LiveData } from "live_data.slint";
+import {
+    CalendarWidget, ClaudeWidget, ClockWidget, MusicWidget, NetworkWidget, SeparatorWidget, StartButtonWidget,
+    SystemWidget, TrayWidget, WeatherWidget,
+} from "dock_widgets.slint";
+
+export enum DockItemKind {
+    app,
+    start-button,
+    separator,
+    music,
+    calendar,
+    clock,
+    weather,
+    system,
+    network,
+    tray,
+    claude,
+}
+
+export struct DockItem {
+    kind: DockItemKind,
+    // Name shown in the bubble above an app icon.
+    label: string,
+    // The icon Windows shows for the app, when `has-icon` is true.
+    has-icon: bool,
+    icon: image,
+    // Letter drawn on a tile when Windows has no icon for the app.
+    letter: string,
+    // True when the app has a window open (a dot is shown under it).
+    running: bool,
+    // Width of the item when nothing is magnified, and the x of its center measured from the
+    // left edge of the first item. Both are computed by Rust so widgets of any width line up.
+    resting-width: length,
+    resting-center-x: length,
+}
+
+component AppIcon {
+    in property <DockItem> item;
+    // The size this icon has right now (bigger when the mouse is close).
+    in property <length> size;
+    // True while this icon is being dragged: it fades, and a copy follows the mouse.
+    in property <bool> being-dragged;
+    callback clicked();
+    callback right-clicked();
+    callback drag-started();
+    callback drag-ended();
+
+    // A press becomes a drag once the mouse moves this far; a shorter move is still a click.
+    private property <length> drag-threshold: 8px;
+    private property <length> press-x;
+    private property <bool> dragging;
+
+    width: size;
+    height: size;
+    opacity: being-dragged ? 0.35 : 1;
+
+    if item.has-icon: Image {
+        width: parent.width;
+        height: parent.height;
+        source: item.icon;
+        image-fit: contain;
+    }
+
+    if !item.has-icon: tile := Rectangle {
+        background: Theme.data.dock-icon-background;
+        border-radius: self.width * 0.24;
+
+        Text {
+            text: item.letter;
+            color: Theme.data.dock-icon-text;
+            font-size: tile.width * 0.42;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    // Dot under the icon of an app that has a window open.
+    if item.running: Rectangle {
+        width: 4px;
+        height: 4px;
+        x: (parent.width - self.width) / 2;
+        y: parent.height + 3px;
+        border-radius: 2px;
+        background: Theme.data.dock-running-indicator;
+    }
+
+    touch := TouchArea {
+        pointer-event(event) => {
+            if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
+                root.press-x = self.mouse-x;
+                root.dragging = false;
+            }
+            if event.button == PointerEventButton.left && event.kind == PointerEventKind.up && root.dragging {
+                root.drag-ended();
+            }
+            if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
+                root.right-clicked();
+            }
+        }
+        moved => {
+            if self.pressed && !root.dragging && abs(self.mouse-x - root.press-x) > root.drag-threshold {
+                root.dragging = true;
+                root.drag-started();
+            }
+        }
+        // After a drag, letting go is not a click.
+        clicked => {
+            if !root.dragging {
+                root.clicked();
+            }
+        }
+    }
+
+    // Name bubble shown above the icon under the mouse.
+    if touch.has-hover && !root.dragging && item.label != "": Rectangle {
+        y: -32px;
+        x: (root.width - self.width) / 2;
+        width: label-text.preferred-width + 20px;
+        height: 24px;
+        border-radius: 8px;
+        background: Theme.data.dock-background;
+        border-color: Theme.data.dock-border;
+        border-width: 1px;
+
+        label-text := Text {
+            text: item.label;
+            color: Theme.data.dock-widget-text;
+            font-size: 12px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component DockWindow inherits Window {
+    // Space between the inside border of the dock and the items.
+    private property <length> dock-padding: 8px;
+    // Space between the dock and the bottom of the screen.
+    private property <length> bottom-gap: 8px;
+    // Space above the icons for the name bubble.
+    private property <length> label-space: 40px;
+
+    in property <[DockItem]> items;
+    // Width of all items plus the spacing between them, when nothing is magnified. Computed by Rust.
+    in property <length> items-width;
+    // Horizontal mouse position in this window. Rust sets a far away value when the mouse is elsewhere.
+    in property <length> pointer-x: -10000px;
+    // The app row being dragged, or -1.
+    in-out property <int> dragged-row: -1;
+    // Where a dragged app or file would land, measured like `resting-center-x`; negative when nothing is dragged. Set by Rust.
+    in property <length> drop-indicator-x: -1px;
+    callback item-clicked(int);
+    callback item-right-clicked(int);
+    // An app was dragged and let go; Rust moves it to where the mouse is.
+    callback item-drag-ended(int);
+
+    private property <bool> pointer-inside: pointer-x > -1000px;
+    private property <length> resting-dock-width: items-width + 2 * dock-padding;
+    // Where the first item starts when nothing is magnified.
+    private property <length> resting-items-left: (root.width - resting-dock-width) / 2 + dock-padding;
+    // For Rust: where the first item starts, to turn the mouse position into a place in the dock.
+    out property <length> items-left: resting-items-left;
+    private property <length> resting-dock-height: Theme.data.dock-icon-size + 2 * dock-padding;
+    private property <length> magnification-height: Theme.data.dock-icon-magnified-size - Theme.data.dock-icon-size;
+    // How far from the mouse an icon still grows, measured from the icon's center.
+    private property <length> influence-range: Theme.data.dock-icon-size * 2.5;
+
+    // The rectangle (in logical pixels, relative to this window) that should receive clicks.
+    // While the mouse is inside, it also covers the magnified icons that stick out of the dock.
+    out property <length> interactive-x: background.x;
+    out property <length> interactive-y: background.y - (pointer-inside ? magnification-height : 0px);
+    out property <length> interactive-width: background.width;
+    out property <length> interactive-height: root.height - self.interactive-y;
+
+    title: "Vision Dock";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    default-font-family: Theme.data.font-family;
+    // Wide and tall enough for every icon at its magnified size, plus the name bubble.
+    width: resting-dock-width + 4 * magnification-height + 160px;
+    height: Theme.data.dock-icon-magnified-size + 2 * dock-padding + bottom-gap + label-space;
+
+    // The size an app icon should have, given how close the mouse is to its resting center.
+    pure function magnified-size(resting-center-x: length) -> length {
+        // 1 when the mouse is exactly over the icon, 0 when it is out of range.
+        let closeness = max(0, 1 - abs(pointer-x - (resting-items-left + resting-center-x)) / influence-range);
+        // "Smoothstep" curve: grows slowly at the edges of the range and fast near the mouse.
+        let smooth-closeness = closeness * closeness * (3 - 2 * closeness);
+        return Theme.data.dock-icon-size + magnification-height * smooth-closeness;
+    }
+
+    background := Rectangle {
+        width: item-row.width;
+        height: resting-dock-height;
+        x: (root.width - self.width) / 2;
+        y: root.height - self.height - bottom-gap;
+        background: Theme.data.dock-background;
+        border-color: Theme.data.dock-border;
+        border-width: 1px;
+        border-radius: Theme.data.dock-corner-radius;
+        drop-shadow-color: #00000055;
+        drop-shadow-blur: 18px;
+        drop-shadow-offset-y: 4px;
+    }
+
+    item-row := HorizontalLayout {
+        width: self.preferred-width;
+        x: (root.width - self.width) / 2;
+        // Items sit on the bottom of the dock; app icons grow upwards.
+        y: background.y + background.height - dock-padding - self.height;
+        height: Theme.data.dock-icon-magnified-size;
+        padding-left: dock-padding;
+        padding-right: dock-padding;
+        spacing: Theme.data.dock-icon-spacing;
+        alignment: center;
+
+        for item[index] in items: VerticalLayout {
+            alignment: end;
+
+            if item.kind == DockItemKind.app: AppIcon {
+                item: item;
+                size: magnified-size(item.resting-center-x);
+                being-dragged: root.dragged-row == index;
+                animate size { duration: 90ms; easing: ease-out; }
+                clicked => { root.item-clicked(index); }
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
+            }
+            if item.kind == DockItemKind.start-button: StartButtonWidget {
+                width: magnified-size(item.resting-center-x);
+                height: self.width;
+                clicked => { LiveData.open-start-menu(); }
+            }
+            if item.kind == DockItemKind.separator: SeparatorWidget {
+                width: item.resting-width;
+                height: Theme.data.dock-icon-size;
+            }
+            if item.kind == DockItemKind.music: MusicWidget {
+                width: item.resting-width;
+                height: Theme.data.dock-icon-size;
+            }
+            if item.kind == DockItemKind.calendar: CalendarWidget {
+                width: item.resting-width;
+                height: Theme.data.dock-icon-size;
+            }
+            if item.kind == DockItemKind.clock: ClockWidget {
+                width: item.resting-width;
+                height: Theme.data.dock-icon-size;
+            }
+            if item.kind == DockItemKind.weather: WeatherWidget {
+                width: item.resting-width;
+                height: Theme.data.dock-icon-size;
+            }
+            if item.kind == DockItemKind.system: SystemWidget {
+                width: item.resting-width;
+                height: Theme.data.dock-icon-size;
+            }
+            if item.kind == DockItemKind.network: NetworkWidget {
+                width: item.resting-width;
+                height: Theme.data.dock-icon-size;
+            }
+            if item.kind == DockItemKind.tray: TrayWidget {
+                width: item.resting-width;
+                height: Theme.data.dock-icon-size;
+            }
+            if item.kind == DockItemKind.claude: ClaudeWidget {
+                width: item.resting-width;
+                height: Theme.data.dock-icon-size;
+            }
+        }
+    }
+
+    // A thin line where the dragged app or file would land.
+    if drop-indicator-x >= 0px: Rectangle {
+        x: resting-items-left + drop-indicator-x - self.width / 2;
+        y: background.y + dock-padding;
+        width: 3px;
+        height: background.height - 2 * dock-padding;
+        border-radius: 1.5px;
+        background: Theme.data.island-accent;
+    }
+
+    // The dragged app follows the mouse.
+    if dragged-row >= 0 && pointer-inside: Image {
+        x: pointer-x - self.width / 2;
+        y: background.y - Theme.data.dock-icon-size * 0.4;
+        width: Theme.data.dock-icon-size;
+        height: Theme.data.dock-icon-size;
+        source: items[dragged-row].icon;
+        image-fit: contain;
+    }
+}

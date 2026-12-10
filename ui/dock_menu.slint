@@ -1,0 +1,82 @@
+// The small menu that opens above a dock icon on right-click ("Pin to dock", "Close"...).
+// Rust decides which choices it has (see `src/dock_menu.rs`).
+
+import { Theme } from "theme.slint";
+
+export component DockMenuWindow inherits Window {
+    private property <length> shadow-space: 12px;
+
+    // The name of the app, shown at the top.
+    title: "Vision";
+    in property <string> app-name;
+    in property <[string]> choices;
+    callback chosen(int);
+    callback escape-pressed();
+
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    default-font-family: Theme.data.font-family;
+    width: 220px;
+    height: panel.height + 2 * shadow-space;
+
+    FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.escape-pressed();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    panel := Rectangle {
+        x: shadow-space;
+        y: shadow-space;
+        width: root.width - 2 * shadow-space;
+        height: content.preferred-height;
+        border-radius: 12px;
+        background: Theme.data.dock-background.with-alpha(0.97);
+        border-width: 1px;
+        border-color: Theme.data.dock-border;
+        drop-shadow-color: #00000059;
+        drop-shadow-blur: 12px;
+        drop-shadow-offset-y: 3px;
+
+        content := VerticalLayout {
+            padding: 6px;
+
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                height: 24px;
+
+                Text {
+                    text: app-name;
+                    color: Theme.data.dock-widget-text-secondary;
+                    font-size: 11px;
+                    font-weight: 600;
+                    overflow: elide;
+                    vertical-alignment: center;
+                }
+            }
+
+            for choice[index] in choices: Rectangle {
+                height: 30px;
+                border-radius: 8px;
+                background: touch.has-hover ? Theme.data.dock-widget-background : transparent;
+
+                Text {
+                    x: 10px;
+                    text: choice;
+                    color: Theme.data.dock-widget-text;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                }
+                touch := TouchArea {
+                    clicked => { root.chosen(index); }
+                }
+            }
+        }
+    }
+}

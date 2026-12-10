@@ -1,0 +1,716 @@
+//! The dock at the bottom of the screen. Its look is in `ui/dock.slint` and
+//! `ui/dock_widgets.slint`.
+//!
+//! This file decides what is in the dock: the items from the settings, plus the apps that
+//! are open, and what happens when an icon is clicked, dragged or right-clicked. Changes the
+//! user makes with the mouse (moving, pinning, unpinning) are saved to `config.toml`.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::path::Path;
+use std::rc::Rc;
+
+use anyhow::Result;
+use slint::winit_030::winit::event::WindowEvent;
+use slint::winit_030::{EventResult, WinitWindowAccessor};
+use slint::{ComponentHandle, Model, PhysicalPosition, VecModel};
+
+use crate::dock_menu::{DockMenu, DockMenuChoice};
+use crate::overlay::{InteractiveArea, Overlay, ScreenEdge};
+use crate::settings::{self, DockItemSettings};
+use crate::ui::{self, DockItem, DockItemKind, DockWindow, Theme, ThemeData};
+use crate::windows_api::running_apps::{self, RunningApp};
+use crate::windows_api::{cursor, icons, shell};
+
+/// Value of `pointer-x` meaning "the mouse is not over the dock" (see `ui/dock.slint`).
+const POINTER_OUTSIDE: f32 = -10000.0;
+/// Value of `drop-indicator-x` meaning "nothing is being dragged".
+const NO_DROP_INDICATOR: f32 = -1.0;
+/// Size of the icons we ask Windows for, in pixels. Bigger than the magnified icon so it stays
+/// sharp on high-DPI screens.
+const ICON_PIXEL_SIZE: u32 = 128;
+/// Program of the window that hosts Windows Store apps (Settings, Calculator...).
+/// All those apps share it, so we name them by their window title instead.
+const STORE_APP_HOST: &str = "applicationframehost.exe";
+/// Distance between the mouse and the bottom of the right-click menu, in logical pixels.
+const MENU_SPACE_ABOVE_MOUSE: f32 = 44.0;
+
+/// What clicking an item does.
+#[derive(Clone, Debug)]
+enum ClickAction {
+    /// A pinned item: bring its window to the front if it is open, otherwise open it.
+    OpenOrActivate {
+        target: String,
+        running: Option<RunningApp>,
+    },
+    /// An open app that is not pinned.
+    Activate(RunningApp),
+    /// Widgets handle their own clicks.
+    Nothing,
+}
+
+/// What the dock knows about one row, besides what it shows.
+#[derive(Clone, Debug)]
+struct RowInfo {
+    action: ClickAction,
+    /// The settings item the row comes from. Open apps that are not pinned all come from the
+    /// `running-apps` item.
+    settings_index: usize,
+    /// True for apps from the settings, false for open apps that are not pinned and for widgets.
+    pinned: bool,
+}
+
+pub struct Dock {
+    window: DockWindow,
+    overlay: Overlay,
+    menu: Rc<DockMenu>,
+    state: RefCell<DockState>,
+    /// The rows shown by the user interface. Updated in place so unchanged items keep their animations.
+    rows: Rc<VecModel<DockItem>>,
+    /// True while files are dragged over the dock from File Explorer.
+    files_dragged_over: std::cell::Cell<bool>,
+    report_error: Box<dyn Fn(&str)>,
+}
+
+/// Everything the dock remembers between updates.
+#[derive(Default)]
+struct DockState {
+    configured_items: Vec<DockItemSettings>,
+    running_apps: Vec<RunningApp>,
+    /// One entry per row, in the same order as the rows.
+    row_infos: Vec<RowInfo>,
+    icon_size: f32,
+    icon_spacing: f32,
+    /// Icons already read from Windows, by target or program path. `None` means "Windows has none".
+    icon_cache: HashMap<String, Option<slint::Image>>,
+}
+
+impl Dock {
+    /// `report_error` is called with a readable message when something the user asked for fails.
+    pub fn new(report_error: impl Fn(&str) + 'static) -> Result<Rc<Self>> {
+        let window = DockWindow::new()?;
+        let rows: Rc<VecModel<DockItem>> = Rc::default();
+        window.set_items(rows.clone().into());
+
+        let dock = Rc::new(Self {
+            window,
+            overlay: Overlay::new(ScreenEdge::Bottom),
+            menu: DockMenu::new()?,
+            state: RefCell::default(),
+            rows,
+            files_dragged_over: std::cell::Cell::new(false),
+            report_error: Box::new(report_error),
+        });
+        dock.connect_mouse_actions();
+        Ok(dock)
+    }
+
+    fn connect_mouse_actions(self: &Rc<Self>) {
+        let dock = Rc::downgrade(self);
+        self.window.on_item_clicked(move |row| {
+            if let (Some(dock), Ok(row)) = (dock.upgrade(), usize::try_from(row)) {
+                dock.click(row);
+            }
+        });
+
+        let dock = Rc::downgrade(self);
+        self.window.on_item_right_clicked(move |row| {
+            if let (Some(dock), Ok(row)) = (dock.upgrade(), usize::try_from(row)) {
+                dock.open_menu(row);
+            }
+        });
+
+        let dock = Rc::downgrade(self);
+        self.window.on_item_drag_ended(move |row| {
+            if let (Some(dock), Ok(row)) = (dock.upgrade(), usize::try_from(row)) {
+                dock.window.set_dragged_row(-1);
+                dock.drop_row_at_pointer(row);
+            }
+        });
+
+        // Files and programs dragged from File Explorer are pinned where they are dropped.
+        let dock = Rc::downgrade(self);
+        self.window.window().on_winit_window_event(move |_, event| {
+            if let Some(dock) = dock.upgrade() {
+                match event {
+                    WindowEvent::HoveredFile(_) => dock.files_dragged_over.set(true),
+                    WindowEvent::HoveredFileCancelled => dock.files_dragged_over.set(false),
+                    WindowEvent::DroppedFile(path) => {
+                        dock.files_dragged_over.set(false);
+                        dock.pin_file_at_pointer(path);
+                    }
+                    _ => {}
+                }
+            }
+            EventResult::Propagate
+        });
+    }
+
+    pub fn window(&self) -> &DockWindow {
+        &self.window
+    }
+
+    pub fn show(&self) -> Result<()> {
+        self.window.show()?;
+        Ok(())
+    }
+
+    pub fn hide(&self) -> Result<()> {
+        self.window.hide()?;
+        Ok(())
+    }
+
+    pub fn apply_theme(&self, theme: &ThemeData) {
+        self.window.global::<Theme>().set_data(theme.clone());
+        self.menu.apply_theme(theme);
+        {
+            let mut state = self.state.borrow_mut();
+            state.icon_size = theme.dock_icon_size;
+            state.icon_spacing = theme.dock_icon_spacing;
+        }
+        self.rebuild();
+    }
+
+    pub fn set_items(&self, items: &[DockItemSettings]) {
+        self.state.borrow_mut().configured_items = items.to_vec();
+        self.rebuild();
+    }
+
+    /// Called about once per second: updates the open apps and their dots.
+    pub fn update_running_apps(&self) {
+        let running_apps = running_apps::running_apps();
+        if self.state.borrow().running_apps == running_apps {
+            return;
+        }
+        self.state.borrow_mut().running_apps = running_apps;
+        self.rebuild();
+    }
+
+    /// Called many times per second: tells the dock where the mouse is, for the magnification
+    /// effect and for the line that shows where a dragged item would land.
+    pub fn refresh(&self) {
+        let interactive_area = InteractiveArea {
+            x: self.window.get_interactive_x(),
+            y: self.window.get_interactive_y(),
+            width: self.window.get_interactive_width(),
+            height: self.window.get_interactive_height(),
+        };
+        let pointer_x = match self.overlay.refresh(self.window.window(), interactive_area) {
+            Some(cursor_in_window) => cursor_in_window.x,
+            None => POINTER_OUTSIDE,
+        };
+        if self.window.get_pointer_x() != pointer_x {
+            self.window.set_pointer_x(pointer_x);
+        }
+
+        let something_is_dragged = self.window.get_dragged_row() >= 0 || self.files_dragged_over.get();
+        let indicator_x = if something_is_dragged && pointer_x != POINTER_OUTSIDE {
+            let rows: Vec<DockItem> = self.rows.iter().collect();
+            let gap = insertion_row(&rows, self.pointer_from_items_left());
+            drop_indicator_x(&rows, gap, self.state.borrow().icon_spacing)
+        } else {
+            NO_DROP_INDICATOR
+        };
+        if self.window.get_drop_indicator_x() != indicator_x {
+            self.window.set_drop_indicator_x(indicator_x);
+        }
+    }
+
+    /// The mouse position measured from the left edge of the first item.
+    fn pointer_from_items_left(&self) -> f32 {
+        self.window.get_pointer_x() - self.window.get_items_left()
+    }
+
+    fn click(&self, row: usize) {
+        let action = self.state.borrow().row_infos.get(row).map(|info| info.action.clone());
+        match action {
+            Some(ClickAction::OpenOrActivate { running: Some(app), .. }) | Some(ClickAction::Activate(app)) => {
+                running_apps::activate_or_minimize(&app);
+            }
+            Some(ClickAction::OpenOrActivate { target, running: None }) => {
+                if let Err(error) = shell::open(&target) {
+                    (self.report_error)(&format!("{target}: {error:#}"));
+                }
+            }
+            Some(ClickAction::Nothing) | None => {}
+        }
+    }
+
+    /// An app was dragged and let go: move it (or pin it, if it was only open) where the mouse is.
+    fn drop_row_at_pointer(&self, row: usize) {
+        let Some(info) = self.state.borrow().row_infos.get(row).cloned() else {
+            return;
+        };
+        let target_index = self.settings_index_at_pointer();
+        match (&info.action, info.pinned) {
+            (_, true) => self.change_items(|items| move_item(items, info.settings_index, target_index)),
+            (ClickAction::Activate(app), false) if can_be_pinned(app) => {
+                let pinned_app = pinned_app_for(app);
+                self.change_items(|items| pin_item(items, pinned_app, target_index));
+            }
+            _ => {}
+        }
+    }
+
+    fn pin_file_at_pointer(&self, path: &Path) {
+        let label = path
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().into_owned())
+            .unwrap_or_else(|| path.to_string_lossy().into_owned());
+        let item = DockItemSettings::App {
+            label,
+            target: path.to_string_lossy().into_owned(),
+        };
+        let target_index = self.settings_index_at_pointer();
+        self.change_items(|items| pin_item(items, item, target_index));
+    }
+
+    /// Where in the settings list an item dropped at the mouse position should go.
+    fn settings_index_at_pointer(&self) -> usize {
+        let rows: Vec<DockItem> = self.rows.iter().collect();
+        let gap = insertion_row(&rows, self.pointer_from_items_left());
+        let state = self.state.borrow();
+        state
+            .row_infos
+            .get(gap)
+            .map(|info| info.settings_index)
+            .unwrap_or(state.configured_items.len())
+    }
+
+    /// Opens the right-click menu of a row, above the mouse.
+    fn open_menu(self: &Rc<Self>, row: usize) {
+        let Some(info) = self.state.borrow().row_infos.get(row).cloned() else {
+            return;
+        };
+        let app_name = self
+            .rows
+            .row_data(row)
+            .map(|item| item.label.to_string())
+            .unwrap_or_default();
+        let mut choices: Vec<DockMenuChoice> = Vec::new();
+
+        let running_app = match &info.action {
+            ClickAction::OpenOrActivate { running, .. } => running.clone(),
+            ClickAction::Activate(app) => Some(app.clone()),
+            ClickAction::Nothing => None,
+        };
+
+        if info.pinned {
+            let dock = Rc::downgrade(self);
+            choices.push(DockMenuChoice {
+                label: "Unpin from dock".to_string(),
+                action: Box::new(move || {
+                    if let Some(dock) = dock.upgrade() {
+                        dock.change_items(|items| unpin_item(items, info.settings_index));
+                    }
+                }),
+            });
+        } else if let Some(app) = running_app.clone().filter(can_be_pinned) {
+            let dock = Rc::downgrade(self);
+            let pinned_app = pinned_app_for(&app);
+            // Pinned apps go just before the open ones, like on the taskbar.
+            let position = info.settings_index;
+            choices.push(DockMenuChoice {
+                label: "Pin to dock".to_string(),
+                action: Box::new(move || {
+                    if let Some(dock) = dock.upgrade() {
+                        dock.change_items(|items| pin_item(items, pinned_app.clone(), position));
+                    }
+                }),
+            });
+        }
+
+        if let Some(app) = running_app {
+            let label = if app.windows.len() > 1 {
+                format!("Close {} windows", app.windows.len())
+            } else {
+                "Close window".to_string()
+            };
+            choices.push(DockMenuChoice {
+                label,
+                action: Box::new(move || running_apps::close(&app)),
+            });
+        }
+
+        let Some(cursor_position) = cursor::cursor_position() else {
+            return;
+        };
+        let space_above_mouse = (MENU_SPACE_ABOVE_MOUSE * self.window.window().scale_factor()) as i32;
+        let anchor = PhysicalPosition::new(cursor_position.x, cursor_position.y - space_above_mouse);
+        self.menu.open(&app_name, choices, anchor);
+    }
+
+    /// Changes the dock items, saves them to the settings file and shows the result.
+    fn change_items(&self, change: impl FnOnce(&mut Vec<DockItemSettings>)) {
+        let mut items = self.state.borrow().configured_items.clone();
+        change(&mut items);
+        match settings::save_dock_items(&items) {
+            Ok(()) => self.set_items(&items),
+            Err(error) => (self.report_error)(&format!("Could not save the dock: {error:#}")),
+        }
+    }
+
+    /// Recomputes every row from the settings and the open apps, then updates the user interface.
+    fn rebuild(&self) {
+        let (items, row_infos, items_width) = self.state.borrow_mut().build_rows();
+        self.state.borrow_mut().row_infos = row_infos;
+        update_rows_in_place(&self.rows, items);
+        self.window.set_items_width(items_width);
+    }
+}
+
+impl DockState {
+    /// Returns the rows, what the dock knows about each, and the total width of all items with spacing.
+    fn build_rows(&mut self) -> (Vec<DockItem>, Vec<RowInfo>, f32) {
+        let mut items = Vec::new();
+        let mut row_infos = Vec::new();
+
+        // Program paths of pinned apps, so open apps that are pinned are not shown twice.
+        let pinned_programs: Vec<String> = self
+            .configured_items
+            .iter()
+            .filter_map(|item| match item {
+                DockItemSettings::App { target, .. } => icons::file_path_for(target).map(|path| comparable_path(&path)),
+                _ => None,
+            })
+            .collect();
+
+        for (settings_index, configured_item) in self.configured_items.clone().into_iter().enumerate() {
+            match configured_item {
+                DockItemSettings::App { label, target } => {
+                    let running = icons::file_path_for(&target).and_then(|path| {
+                        let program = comparable_path(&path);
+                        self.running_apps
+                            .iter()
+                            .find(|app| comparable_path(&app.program_path.to_string_lossy()) == program)
+                            .cloned()
+                    });
+                    let icon = self.cached_icon(&target);
+                    items.push(app_row(&label, icon, running.is_some()));
+                    row_infos.push(RowInfo {
+                        action: ClickAction::OpenOrActivate { target, running },
+                        settings_index,
+                        pinned: true,
+                    });
+                }
+                DockItemSettings::RunningApps => {
+                    for app in self.running_apps.clone() {
+                        let program = app.program_path.to_string_lossy().into_owned();
+                        if pinned_programs.contains(&comparable_path(&program)) {
+                            continue;
+                        }
+                        let icon = self.cached_icon(&program);
+                        items.push(app_row(&running_app_label(&app), icon, true));
+                        row_infos.push(RowInfo {
+                            action: ClickAction::Activate(app),
+                            settings_index,
+                            pinned: false,
+                        });
+                    }
+                }
+                widget => {
+                    items.push(widget_row(widget_kind(&widget)));
+                    row_infos.push(RowInfo {
+                        action: ClickAction::Nothing,
+                        settings_index,
+                        pinned: false,
+                    });
+                }
+            }
+        }
+
+        // Lay the items out side by side, as the user interface will when nothing is magnified.
+        let mut next_left = 0.0;
+        for item in &mut items {
+            item.resting_width = resting_width(item.kind, self.icon_size);
+            item.resting_center_x = next_left + item.resting_width / 2.0;
+            next_left += item.resting_width + self.icon_spacing;
+        }
+        let items_width = (next_left - self.icon_spacing).max(0.0);
+
+        (items, row_infos, items_width)
+    }
+
+    fn cached_icon(&mut self, target_or_program: &str) -> Option<slint::Image> {
+        self.icon_cache
+            .entry(target_or_program.to_string())
+            .or_insert_with(|| {
+                icons::icon_for(target_or_program, ICON_PIXEL_SIZE).map(|pixels| ui::image_from_pixels(&pixels))
+            })
+            .clone()
+    }
+}
+
+fn app_row(label: &str, icon: Option<slint::Image>, running: bool) -> DockItem {
+    DockItem {
+        kind: DockItemKind::App,
+        label: label.into(),
+        has_icon: icon.is_some(),
+        icon: icon.unwrap_or_default(),
+        letter: first_letter_uppercase(label).into(),
+        running,
+        ..Default::default()
+    }
+}
+
+fn widget_row(kind: DockItemKind) -> DockItem {
+    DockItem {
+        kind,
+        ..Default::default()
+    }
+}
+
+fn widget_kind(item: &DockItemSettings) -> DockItemKind {
+    match item {
+        DockItemSettings::App { .. } | DockItemSettings::RunningApps => DockItemKind::App,
+        DockItemSettings::StartButton => DockItemKind::StartButton,
+        DockItemSettings::Separator => DockItemKind::Separator,
+        DockItemSettings::Music => DockItemKind::Music,
+        DockItemSettings::Calendar => DockItemKind::Calendar,
+        DockItemSettings::Clock => DockItemKind::Clock,
+        DockItemSettings::Weather => DockItemKind::Weather,
+        DockItemSettings::System => DockItemKind::System,
+        DockItemSettings::Network => DockItemKind::Network,
+        DockItemSettings::Tray => DockItemKind::Tray,
+        DockItemSettings::Claude => DockItemKind::Claude,
+    }
+}
+
+/// How wide each kind of item is, as a multiple of the icon size.
+fn resting_width(kind: DockItemKind, icon_size: f32) -> f32 {
+    let icons_wide = match kind {
+        DockItemKind::App | DockItemKind::StartButton | DockItemKind::Calendar => 1.0,
+        DockItemKind::Separator => 0.25,
+        DockItemKind::Music => 4.2,
+        DockItemKind::Clock => 1.6,
+        DockItemKind::Weather => 2.6,
+        DockItemKind::System | DockItemKind::Claude => 2.0,
+        DockItemKind::Network => 1.9,
+        DockItemKind::Tray => 1.3,
+    };
+    icon_size * icons_wide
+}
+
+/// The rows for `items` with no open apps, and their total width. Used by `vision.exe screenshots`.
+pub fn rows_for(items: &[DockItemSettings], icon_size: f32, icon_spacing: f32) -> (Vec<DockItem>, f32) {
+    let mut state = DockState {
+        configured_items: items.to_vec(),
+        icon_size,
+        icon_spacing,
+        ..Default::default()
+    };
+    let (rows, _, items_width) = state.build_rows();
+    (rows, items_width)
+}
+
+/// The row a dragged item would be placed before, given the mouse position measured from the
+/// left edge of the first item. `rows.len()` means "at the end".
+fn insertion_row(rows: &[DockItem], pointer_x: f32) -> usize {
+    rows.iter()
+        .position(|row| row.resting_center_x > pointer_x)
+        .unwrap_or(rows.len())
+}
+
+/// Where to draw the line for a drop before `row`: in the middle of the gap between two items.
+fn drop_indicator_x(rows: &[DockItem], row: usize, spacing: f32) -> f32 {
+    match (rows.get(row), rows.last()) {
+        (Some(next), _) => (next.resting_center_x - next.resting_width / 2.0 - spacing / 2.0).max(0.0),
+        (None, Some(last)) => last.resting_center_x + last.resting_width / 2.0 + spacing / 2.0,
+        (None, None) => 0.0,
+    }
+}
+
+/// Moves the item at `from` so it ends up just before the item that was at `before`.
+fn move_item(items: &mut Vec<DockItemSettings>, from: usize, before: usize) {
+    if from >= items.len() || before == from || before == from + 1 {
+        return;
+    }
+    let item = items.remove(from);
+    let destination = if before > from { before - 1 } else { before };
+    items.insert(destination.min(items.len()), item);
+}
+
+/// Pins `item` just before the item at `before`. If the same target is already pinned, it is moved instead.
+fn pin_item(items: &mut Vec<DockItemSettings>, item: DockItemSettings, before: usize) {
+    if let Some(existing) = items
+        .iter()
+        .position(|existing| *existing == item || same_target(existing, &item))
+    {
+        move_item(items, existing, before);
+        return;
+    }
+    items.insert(before.min(items.len()), item);
+}
+
+fn unpin_item(items: &mut Vec<DockItemSettings>, index: usize) {
+    if matches!(items.get(index), Some(DockItemSettings::App { .. })) {
+        items.remove(index);
+    }
+}
+
+fn same_target(first: &DockItemSettings, second: &DockItemSettings) -> bool {
+    match (first, second) {
+        (DockItemSettings::App { target: first, .. }, DockItemSettings::App { target: second, .. }) => {
+            comparable_path(first) == comparable_path(second)
+        }
+        _ => false,
+    }
+}
+
+/// Store apps all run inside the same host program, so pinning that program would not open the app.
+fn can_be_pinned(app: &RunningApp) -> bool {
+    let file_name = app
+        .program_path
+        .file_name()
+        .map(|name| name.to_string_lossy().to_lowercase());
+    file_name.as_deref() != Some(STORE_APP_HOST)
+}
+
+fn pinned_app_for(app: &RunningApp) -> DockItemSettings {
+    DockItemSettings::App {
+        label: running_app_label(app),
+        target: app.program_path.to_string_lossy().into_owned(),
+    }
+}
+
+/// "C:\Program Files\App\App.EXE" and "c:\program files\app\app.exe" are the same file on Windows.
+fn comparable_path(path: &str) -> String {
+    path.to_lowercase()
+}
+
+/// "C:\...\Code.exe" -> "Code". Windows Store apps are named after their window instead.
+fn running_app_label(app: &RunningApp) -> String {
+    let file_name = app
+        .program_path
+        .file_name()
+        .map(|name| name.to_string_lossy().to_lowercase());
+    if file_name.as_deref() == Some(STORE_APP_HOST) {
+        return app.title.clone();
+    }
+    app.program_path
+        .file_stem()
+        .map(|stem| stem.to_string_lossy().into_owned())
+        .unwrap_or_else(|| app.title.clone())
+}
+
+/// Replaces the rows that changed, adds new ones and removes extra ones. Rows that did not
+/// change are left alone, so they do not restart their animations.
+fn update_rows_in_place(rows: &VecModel<DockItem>, new_rows: Vec<DockItem>) {
+    for (index, new_row) in new_rows.iter().enumerate() {
+        match rows.row_data(index) {
+            Some(current_row) if current_row == *new_row => {}
+            Some(_) => rows.set_row_data(index, new_row.clone()),
+            None => rows.push(new_row.clone()),
+        }
+    }
+    while rows.row_count() > new_rows.len() {
+        rows.remove(rows.row_count() - 1);
+    }
+}
+
+/// "notepad" -> "N". Shown on a tile when Windows has no icon for an item.
+fn first_letter_uppercase(text: &str) -> String {
+    text.chars()
+        .next()
+        .map(|letter| letter.to_uppercase().collect())
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn first_letter_is_uppercase() {
+        assert_eq!(first_letter_uppercase("notepad"), "N");
+        assert_eq!(first_letter_uppercase("ético"), "É");
+        assert_eq!(first_letter_uppercase(""), "");
+    }
+
+    #[test]
+    fn open_apps_are_named_after_their_program() {
+        let app = RunningApp {
+            program_path: PathBuf::from("C:\\Apps\\Code.exe"),
+            title: "main.rs - vision".to_string(),
+            windows: Vec::new(),
+        };
+        assert_eq!(running_app_label(&app), "Code");
+    }
+
+    #[test]
+    fn store_apps_are_named_after_their_window() {
+        let app = RunningApp {
+            program_path: PathBuf::from("C:\\Windows\\System32\\ApplicationFrameHost.exe"),
+            title: "Calculator".to_string(),
+            windows: Vec::new(),
+        };
+        assert_eq!(running_app_label(&app), "Calculator");
+    }
+
+    #[test]
+    fn items_are_laid_out_side_by_side() {
+        let mut state = DockState {
+            configured_items: vec![DockItemSettings::StartButton, DockItemSettings::Separator],
+            icon_size: 48.0,
+            icon_spacing: 8.0,
+            ..Default::default()
+        };
+        let (items, actions, items_width) = state.build_rows();
+        assert_eq!(items.len(), 2);
+        assert_eq!(actions.len(), 2);
+        assert_eq!(items[0].resting_center_x, 24.0);
+        // 48 (start button) + 8 (spacing) + 12 (separator)
+        assert_eq!(items_width, 68.0);
+        assert_eq!(items[1].resting_center_x, 48.0 + 8.0 + 6.0);
+    }
+
+    fn app(name: &str) -> DockItemSettings {
+        DockItemSettings::App {
+            label: name.to_string(),
+            target: format!("{name}.exe"),
+        }
+    }
+
+    #[test]
+    fn moving_an_item_places_it_before_the_target() {
+        let mut items = vec![app("a"), app("b"), app("c")];
+        move_item(&mut items, 0, 3);
+        assert_eq!(items, [app("b"), app("c"), app("a")]);
+        move_item(&mut items, 2, 0);
+        assert_eq!(items, [app("a"), app("b"), app("c")]);
+        // Dropping an item right where it is changes nothing.
+        move_item(&mut items, 1, 2);
+        assert_eq!(items, [app("a"), app("b"), app("c")]);
+    }
+
+    #[test]
+    fn pinning_inserts_once_and_unpinning_only_removes_apps() {
+        let mut items = vec![app("a"), DockItemSettings::RunningApps];
+        pin_item(&mut items, app("b"), 1);
+        assert_eq!(items, [app("a"), app("b"), DockItemSettings::RunningApps]);
+        // Pinning the same program again moves it instead of adding a copy.
+        pin_item(&mut items, app("b"), 0);
+        assert_eq!(items, [app("b"), app("a"), DockItemSettings::RunningApps]);
+
+        unpin_item(&mut items, 2);
+        assert_eq!(items.len(), 3);
+        unpin_item(&mut items, 0);
+        assert_eq!(items, [app("a"), DockItemSettings::RunningApps]);
+    }
+
+    #[test]
+    fn drop_position_follows_the_mouse() {
+        let row = |center: f32| DockItem {
+            resting_center_x: center,
+            resting_width: 48.0,
+            ..Default::default()
+        };
+        let rows = [row(24.0), row(80.0), row(136.0)];
+        assert_eq!(insertion_row(&rows, 10.0), 0);
+        assert_eq!(insertion_row(&rows, 60.0), 1);
+        assert_eq!(insertion_row(&rows, 500.0), 3);
+        assert_eq!(drop_indicator_x(&rows, 1, 8.0), 52.0);
+        assert_eq!(drop_indicator_x(&rows, 3, 8.0), 164.0);
+    }
+}

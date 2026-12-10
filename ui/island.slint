@@ -1,0 +1,1152 @@
+// The Dynamic Island: a black pill attached to the top of the screen.
+//
+// It has three sizes:
+// - idle:     a small pill;
+// - activity: a wider pill with live information (Claude working, a timer, music playing);
+// - expanded: a panel with tabs (Home, Music, Timer, Claude, Files, Clipboard), shown while the mouse is
+//             over it, or all the time when the user pins it.
+//
+// The window itself is bigger than the pill and fully transparent. Rust code
+// (`src/island.rs`) reads the `interactive-*` properties to know which part of the
+// window should receive mouse clicks; everywhere else, clicks go to the apps below.
+
+import { Theme } from "theme.slint";
+import { LiveData, ClaudeActivity, TimerState } from "live_data.slint";
+import {
+    Artwork, Chip, ClaudeStar, FluentIcon, IconButton, ProgressRing, Slider, SoundBars, UsageBar, WeatherIcon,
+} from "components.slint";
+
+export enum IslandTab {
+    home,
+    music,
+    timer,
+    claude,
+    files,
+    clipboard,
+}
+
+// A file kept in the Files tab.
+export struct ShelfFile {
+    name: string,
+    has-icon: bool,
+    icon: image,
+}
+
+// Words and colors for a Claude Code activity, shared by every place that shows one.
+global ClaudeText {
+    pure public function label(activity: ClaudeActivity) -> string {
+        if activity == ClaudeActivity.working {
+            return "Working";
+        }
+        if activity == ClaudeActivity.waiting-for-you {
+            return "Needs you";
+        }
+        return "Done";
+    }
+
+    pure public function color(activity: ClaudeActivity) -> color {
+        if activity == ClaudeActivity.working {
+            return Theme.data.claude-working;
+        }
+        if activity == ClaudeActivity.waiting-for-you {
+            return Theme.data.claude-waiting-for-you;
+        }
+        return Theme.data.claude-finished;
+    }
+}
+
+// Words for the timer's state.
+global TimerText {
+    pure public function label(state: TimerState) -> string {
+        if state == TimerState.running {
+            return "Focus";
+        }
+        if state == TimerState.paused {
+            return "Paused";
+        }
+        if state == TimerState.finished {
+            return "Time's up";
+        }
+        return "Ready";
+    }
+
+    pure public function is-active(state: TimerState) -> bool {
+        return state != TimerState.ready;
+    }
+}
+
+// One icon in the tab bar at the top of the panel.
+component TabButton {
+    in property <string> glyph;
+    // Draws the Claude star instead of a glyph.
+    in property <bool> shows-claude-star;
+    in property <bool> selected;
+    callback clicked();
+
+    width: 38px;
+    height: 30px;
+
+    Rectangle {
+        border-radius: self.height / 2;
+        background: selected ? #FFFFFF26 : touch.has-hover ? #FFFFFF14 : transparent;
+        animate background { duration: 120ms; }
+    }
+
+    if !shows-claude-star: FluentIcon {
+        text: glyph;
+        font-size: 14px;
+        color: selected ? Theme.data.island-text : Theme.data.island-text-secondary;
+    }
+    if shows-claude-star: ClaudeStar {
+        width: 14px;
+        height: 14px;
+        color: selected ? Theme.data.claude-logo : Theme.data.island-text-secondary;
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+// The rounded boxes of the Home tab.
+component HomeCard inherits Rectangle {
+    in property <string> title;
+    callback clicked();
+
+    border-radius: 16px;
+    background: touch.has-hover ? #FFFFFF1A : #FFFFFF12;
+    animate background { duration: 120ms; }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    VerticalLayout {
+        padding: 12px;
+        spacing: 6px;
+
+        Text {
+            text: title;
+            color: Theme.data.island-text-secondary;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        @children
+    }
+}
+
+// A small round play/pause button for the timer.
+component TimerButton {
+    in property <length> size: 30px;
+    width: size;
+    height: size;
+
+    Rectangle {
+        border-radius: self.width / 2;
+        background: touch.has-hover ? Theme.data.island-accent.brighter(0.2) : Theme.data.island-accent;
+    }
+
+    FluentIcon {
+        // "Pause" and "Play"
+        text: LiveData.timer.state == TimerState.running ? "\u{E769}" : "\u{E768}";
+        font-size: root.size * 0.42;
+        color: white;
+    }
+
+    touch := TouchArea {
+        clicked => { LiveData.timer-start-or-pause(); }
+    }
+}
+
+component HomeTab {
+    callback show-tab(IslandTab);
+
+    VerticalLayout {
+        spacing: 10px;
+
+        HorizontalLayout {
+            spacing: 10px;
+            height: 120px;
+
+            HomeCard {
+                title: "Weather";
+
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+
+                    WeatherIcon {
+                        width: 30px;
+                        height: 30px;
+                        condition: LiveData.weather.condition;
+                    }
+                    Text {
+                        text: LiveData.weather.available ? LiveData.weather.temperature : "--°";
+                        color: Theme.data.island-text;
+                        font-size: 26px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                }
+                Text {
+                    text: LiveData.weather.available ? LiveData.weather.city : "Set a city in the settings";
+                    color: Theme.data.island-text;
+                    font-size: 12px;
+                    overflow: elide;
+                }
+                if LiveData.weather.available: Text {
+                    text: "H " + LiveData.weather.high + "  L " + LiveData.weather.low;
+                    color: Theme.data.island-text-secondary;
+                    font-size: 11px;
+                }
+            }
+
+            HomeCard {
+                title: LiveData.date.weekday + " " + LiveData.date.day;
+
+                Text {
+                    text: LiveData.date.time;
+                    color: Theme.data.island-text;
+                    font-size: 30px;
+                    font-weight: 600;
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+
+                    FluentIcon {
+                        // "Volume" or "Mute"
+                        text: LiveData.system.muted ? "\u{E74F}" : "\u{E767}";
+                        font-size: 12px;
+                        color: Theme.data.island-text-secondary;
+                    }
+                    Text {
+                        text: LiveData.system.has-speakers ? LiveData.system.volume-percent + "%" : "No sound";
+                        color: Theme.data.island-text-secondary;
+                        font-size: 11px;
+                    }
+                }
+            }
+
+            HomeCard {
+                title: "Timer";
+                clicked => { root.show-tab(IslandTab.timer); }
+
+                HorizontalLayout {
+                    spacing: 8px;
+
+                    Rectangle {
+                        width: 54px;
+                        height: 54px;
+
+                        ProgressRing {
+                            width: parent.width;
+                            height: parent.height;
+                            progress: LiveData.timer.progress;
+                            color: #FF9F0A;
+                        }
+                        Text {
+                            text: LiveData.timer.remaining;
+                            color: Theme.data.island-text;
+                            font-size: 11px;
+                            font-weight: 600;
+                        }
+                    }
+                    TimerButton {
+                        y: (parent.height - self.height) / 2;
+                    }
+                }
+                Text {
+                    text: TimerText.label(LiveData.timer.state);
+                    color: Theme.data.island-text-secondary;
+                    font-size: 11px;
+                }
+            }
+
+            HomeCard {
+                title: "System";
+
+                HorizontalLayout {
+                    spacing: 8px;
+
+                    for usage in [
+                        { label: "CPU", value: LiveData.system.processor-usage, ring-color: #FF9F0A },
+                        { label: "RAM", value: LiveData.system.memory-usage, ring-color: #BF5AF2 },
+                    ]: Rectangle {
+                        width: 40px;
+                        height: 40px;
+
+                        ProgressRing {
+                            width: parent.width;
+                            height: parent.height;
+                            progress: usage.value;
+                            color: usage.ring-color;
+                            thickness: 3.5px;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+
+                            Text {
+                                text: round(usage.value * 100) + "%";
+                                color: Theme.data.island-text;
+                                font-size: 10px;
+                                font-weight: 600;
+                                horizontal-alignment: center;
+                            }
+                            Text {
+                                text: usage.label;
+                                color: Theme.data.island-text-secondary;
+                                font-size: 7px;
+                                horizontal-alignment: center;
+                            }
+                        }
+                    }
+                }
+                for line in [
+                    { arrow: "\u{E74B}", speed: LiveData.system.download-speed, arrow-color: #30D158 },
+                    { arrow: "\u{E74A}", speed: LiveData.system.upload-speed, arrow-color: #0A84FF },
+                ]: HorizontalLayout {
+                    spacing: 4px;
+
+                    FluentIcon {
+                        text: line.arrow;
+                        color: line.arrow-color;
+                        font-size: 10px;
+                    }
+                    Text {
+                        text: line.speed;
+                        color: Theme.data.island-text;
+                        font-size: 11px;
+                        font-weight: 600;
+                        horizontal-stretch: 1;
+                    }
+                }
+            }
+        }
+
+        // Now playing, in one line. Clicking it opens the Music tab.
+        if LiveData.media.available: Rectangle {
+            height: 44px;
+            border-radius: 14px;
+            background: #FFFFFF12;
+
+            TouchArea {
+                clicked => { root.show-tab(IslandTab.music); }
+            }
+
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 4px;
+                spacing: 10px;
+
+                Artwork {
+                    width: 30px;
+                    height: 30px;
+                    y: (parent.height - self.height) / 2;
+                    media: LiveData.media;
+                }
+                Text {
+                    text: LiveData.media.title + (LiveData.media.artist != "" ? "  ·  " + LiveData.media.artist : "");
+                    color: Theme.data.island-text;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+                IconButton {
+                    glyph: LiveData.media.playing ? "\u{E769}" : "\u{E768}";
+                    width: 36px;
+                    height: 36px;
+                    y: (parent.height - self.height) / 2;
+                    clicked => { LiveData.media-play-pause(); }
+                }
+            }
+        }
+
+        // Claude: how much of the subscription limits is used. Clicking it opens the Claude tab.
+        if LiveData.claude-usage.five-hour.available || LiveData.claude-sessions.length > 0: Rectangle {
+            height: 36px;
+            border-radius: 12px;
+            background: #FFFFFF12;
+
+            TouchArea {
+                clicked => { root.show-tab(IslandTab.claude); }
+            }
+
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 14px;
+
+                ClaudeStar {
+                    width: 14px;
+                    height: 14px;
+                    y: (parent.height - self.height) / 2;
+                    color: LiveData.has-claude-headline ? ClaudeText.color(LiveData.claude-headline) : Theme.data.claude-logo;
+                }
+                if LiveData.claude-usage.five-hour.available: UsageBar {
+                    label: "5h";
+                    used: LiveData.claude-usage.five-hour.used;
+                    horizontal-stretch: 1;
+                }
+                if LiveData.claude-usage.week.available: UsageBar {
+                    label: "Week";
+                    used: LiveData.claude-usage.week.used;
+                    horizontal-stretch: 1;
+                }
+                if !LiveData.claude-usage.five-hour.available: Text {
+                    text: LiveData.claude-sessions.length + (LiveData.claude-sessions.length == 1 ? " session" : " sessions")
+                        + (LiveData.has-claude-headline ? "  ·  " + ClaudeText.label(LiveData.claude-headline) : "");
+                    color: Theme.data.island-text;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+            }
+        }
+    }
+}
+
+// The Claude tab: subscription limits as rings, and every session with how full its conversation is.
+component ClaudeTab {
+    HorizontalLayout {
+        spacing: 20px;
+
+        for limit in [
+            { name: "5 hours", data: LiveData.claude-usage.five-hour },
+            { name: "Week", data: LiveData.claude-usage.week },
+        ]: VerticalLayout {
+            spacing: 6px;
+            alignment: center;
+            width: 104px;
+
+            Rectangle {
+                width: 96px;
+                height: 96px;
+
+                ProgressRing {
+                    width: parent.width;
+                    height: parent.height;
+                    progress: limit.data.used;
+                    color: limit.data.used >= 0.9 ? #FF453A : limit.data.used >= 0.7 ? #FFD60A : Theme.data.claude-logo;
+                    thickness: 6px;
+                }
+                Text {
+                    text: limit.data.available ? round(limit.data.used * 100) + "%" : "--";
+                    color: Theme.data.island-text;
+                    font-size: 20px;
+                    font-weight: 600;
+                }
+            }
+            Text {
+                text: limit.name;
+                color: Theme.data.island-text;
+                font-size: 12px;
+                font-weight: 600;
+                horizontal-alignment: center;
+            }
+            Text {
+                text: limit.data.available ? "resets in " + limit.data.resets-in : "not reported";
+                color: Theme.data.island-text-secondary;
+                font-size: 11px;
+                horizontal-alignment: center;
+            }
+        }
+
+        VerticalLayout {
+            spacing: 8px;
+            horizontal-stretch: 1;
+            alignment: start;
+
+            Text {
+                text: "Sessions";
+                color: Theme.data.island-text-secondary;
+                font-size: 11px;
+                font-weight: 600;
+            }
+
+            if LiveData.claude-sessions.length == 0: Text {
+                text: "No Claude Code session right now.";
+                color: Theme.data.island-text-secondary;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+
+            for session in LiveData.claude-sessions: VerticalLayout {
+                spacing: 4px;
+
+                HorizontalLayout {
+                    spacing: 6px;
+
+                    ClaudeStar {
+                        width: 12px;
+                        height: 12px;
+                        y: (parent.height - self.height) / 2;
+                        color: ClaudeText.color(session.activity);
+                    }
+                    Text {
+                        text: session.project;
+                        color: Theme.data.island-text;
+                        font-size: 12px;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                    Text {
+                        text: ClaudeText.label(session.activity);
+                        color: ClaudeText.color(session.activity);
+                        font-size: 12px;
+                        font-weight: 600;
+                    }
+                }
+                if session.context-percent >= 0: UsageBar {
+                    label: "Context";
+                    used: session.context-percent / 100;
+                }
+            }
+        }
+    }
+}
+
+// A tiny round button on a file tile.
+component TileButton {
+    in property <string> glyph;
+    callback clicked();
+
+    width: 22px;
+    height: 22px;
+
+    Rectangle {
+        border-radius: self.width / 2;
+        background: touch.has-hover ? #FFFFFF33 : #00000066;
+    }
+    FluentIcon {
+        text: glyph;
+        font-size: 10px;
+        color: white;
+    }
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+// The Files tab: files dropped on the island, kept at hand. Click one to open it.
+component FilesTab {
+    in property <[ShelfFile]> files;
+    // True while files are being dragged over the island.
+    in property <bool> drag-over;
+    callback open-file(int);
+    callback copy-file(int);
+    callback show-file-in-folder(int);
+    callback remove-file(int);
+    callback clear-files();
+
+    private property <length> tile-width: 82px;
+    private property <length> tile-height: 84px;
+    private property <length> gap: 8px;
+    private property <int> columns: max(1, floor((root.width + gap) / (tile-width + gap)));
+
+    VerticalLayout {
+        spacing: 6px;
+
+        HorizontalLayout {
+            Text {
+                text: "Files at hand";
+                color: Theme.data.island-text-secondary;
+                font-size: 11px;
+                font-weight: 600;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            if files.length > 0: Chip {
+                text: "Clear";
+                clicked => { root.clear-files(); }
+            }
+        }
+
+        if files.length == 0: Rectangle {
+            vertical-stretch: 1;
+            border-radius: 16px;
+            border-width: 1.5px;
+            border-color: #FFFFFF33;
+
+            VerticalLayout {
+                alignment: center;
+                spacing: 6px;
+
+                FluentIcon {
+                    // "Download" arrow, pointing into the box
+                    text: "\u{E896}";
+                    font-size: 22px;
+                    color: Theme.data.island-text-secondary;
+                }
+                Text {
+                    text: "Drop files here to keep them at hand.\nClick to open, or copy and paste them anywhere.";
+                    color: Theme.data.island-text-secondary;
+                    font-size: 12px;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+
+        if files.length > 0: Flickable {
+            vertical-stretch: 1;
+            content-height: ceil(files.length / root.columns) * (root.tile-height + root.gap);
+
+            for file[index] in files: Rectangle {
+                x: mod(index, root.columns) * (root.tile-width + root.gap);
+                y: floor(index / root.columns) * (root.tile-height + root.gap);
+                width: root.tile-width;
+                height: root.tile-height;
+                border-radius: 12px;
+                background: tile-touch.has-hover ? #FFFFFF1A : #FFFFFF0D;
+
+                tile-touch := TouchArea {
+                    clicked => { root.open-file(index); }
+                }
+
+                VerticalLayout {
+                    padding: 6px;
+                    spacing: 4px;
+                    alignment: center;
+
+                    if file.has-icon: Image {
+                        source: file.icon;
+                        width: 40px;
+                        height: 40px;
+                        x: (parent.width - self.width) / 2;
+                    }
+                    if !file.has-icon: FluentIcon {
+                        // "Document"
+                        text: "\u{E8A5}";
+                        font-size: 28px;
+                        height: 40px;
+                        color: Theme.data.island-text-secondary;
+                    }
+                    Text {
+                        text: file.name;
+                        color: Theme.data.island-text;
+                        font-size: 11px;
+                        horizontal-alignment: center;
+                        overflow: elide;
+                    }
+                }
+
+                // Small buttons, shown under the mouse: copy, show in folder, remove.
+                HorizontalLayout {
+                    y: 2px;
+                    height: 22px;
+                    padding-right: 2px;
+                    alignment: end;
+                    visible: tile-touch.has-hover;
+
+                    TileButton {
+                        // "Copy": paste the file anywhere, like after Ctrl+C in File Explorer
+                        glyph: "\u{E8C8}";
+                        clicked => { root.copy-file(index); }
+                    }
+                    TileButton {
+                        // "Folder": show it in File Explorer
+                        glyph: "\u{E838}";
+                        clicked => { root.show-file-in-folder(index); }
+                    }
+                    TileButton {
+                        // "Close": take it off the list (the file itself is not touched)
+                        glyph: "\u{E711}";
+                        clicked => { root.remove-file(index); }
+                    }
+                }
+            }
+        }
+    }
+
+    // While dragging files over the island: a highlighted box that says where they go.
+    if drag-over: Rectangle {
+        border-radius: 16px;
+        background: Theme.data.island-accent.with-alpha(0.18);
+        border-width: 2px;
+        border-color: Theme.data.island-accent;
+
+        Text {
+            text: "Drop to keep";
+            color: Theme.data.island-text;
+            font-size: 15px;
+            font-weight: 600;
+        }
+    }
+}
+
+component MusicTab {
+    HorizontalLayout {
+        spacing: 18px;
+
+        Artwork {
+            width: 132px;
+            height: 132px;
+            media: LiveData.media;
+        }
+
+        VerticalLayout {
+            spacing: 4px;
+            alignment: center;
+
+            Text {
+                text: LiveData.media.available ? LiveData.media.title : "Nothing playing";
+                color: Theme.data.island-text;
+                font-size: 17px;
+                font-weight: 600;
+                overflow: elide;
+            }
+            Text {
+                text: LiveData.media.available ? LiveData.media.artist : "Play something in any app";
+                color: Theme.data.island-text-secondary;
+                font-size: 13px;
+                overflow: elide;
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                spacing: 18px;
+                padding-top: 6px;
+                padding-bottom: 6px;
+
+                IconButton {
+                    // "Previous"
+                    glyph: "\u{E892}";
+                    clicked => { LiveData.media-previous(); }
+                }
+                IconButton {
+                    // "Pause" and "Play"
+                    glyph: LiveData.media.playing ? "\u{E769}" : "\u{E768}";
+                    glyph-size: 24px;
+                    clicked => { LiveData.media-play-pause(); }
+                }
+                IconButton {
+                    // "Next"
+                    glyph: "\u{E893}";
+                    clicked => { LiveData.media-next(); }
+                }
+            }
+
+            if LiveData.system.has-speakers: HorizontalLayout {
+                spacing: 8px;
+
+                Slider {
+                    // "Volume" or "Mute"
+                    glyph: LiveData.system.muted ? "\u{E74F}" : "\u{E767}";
+                    value: LiveData.system.muted ? 0 : LiveData.system.volume-percent / 100;
+                    horizontal-stretch: 1;
+                    y: (parent.height - self.height) / 2;
+                    changed(value) => { LiveData.set-volume(round(value * 100)); }
+                }
+                Text {
+                    text: LiveData.system.volume-percent + "%";
+                    color: Theme.data.island-text-secondary;
+                    font-size: 12px;
+                    width: 36px;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}
+
+component TimerTab {
+    HorizontalLayout {
+        spacing: 24px;
+        alignment: center;
+
+        Rectangle {
+            width: 150px;
+            height: 150px;
+
+            ProgressRing {
+                width: parent.width;
+                height: parent.height;
+                progress: LiveData.timer.progress;
+                color: LiveData.timer.state == TimerState.finished ? #30D158 : #FF9F0A;
+                thickness: 7px;
+            }
+            VerticalLayout {
+                alignment: center;
+
+                Text {
+                    text: LiveData.timer.remaining;
+                    color: Theme.data.island-text;
+                    font-size: 32px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: TimerText.label(LiveData.timer.state);
+                    color: Theme.data.island-text-secondary;
+                    font-size: 12px;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            spacing: 10px;
+
+            Text {
+                text: "Minutes";
+                color: Theme.data.island-text-secondary;
+                font-size: 11px;
+                font-weight: 600;
+            }
+            for row in [[1, 5, 10, 15], [25, 30, 45, 60]]: HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+
+                for minutes in row: Chip {
+                    text: minutes;
+                    width: 48px;
+                    selected: LiveData.timer.minutes == minutes;
+                    clicked => { LiveData.timer-set-minutes(minutes); }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                padding-top: 6px;
+
+                TimerButton {
+                    size: 40px;
+                }
+                IconButton {
+                    // "Refresh", used as "start over"
+                    glyph: "\u{E72C}";
+                    clicked => { LiveData.timer-reset(); }
+                }
+            }
+        }
+    }
+}
+
+component ClipboardTab {
+    // Which row was just copied, to show a check mark for a moment.
+    private property <int> copied-index: -1;
+
+    VerticalLayout {
+        spacing: 6px;
+
+        HorizontalLayout {
+            Text {
+                text: "Recently copied";
+                color: Theme.data.island-text-secondary;
+                font-size: 11px;
+                font-weight: 600;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            if LiveData.clipboard-items.length > 0: Chip {
+                text: "Clear";
+                clicked => { LiveData.clipboard-clear(); }
+            }
+        }
+
+        if LiveData.clipboard-items.length == 0: Text {
+            text: "Copy some text and it shows up here.\nNothing is saved to disk.";
+            color: Theme.data.island-text-secondary;
+            font-size: 13px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            vertical-stretch: 1;
+        }
+
+        if LiveData.clipboard-items.length > 0: Flickable {
+            vertical-stretch: 1;
+
+            VerticalLayout {
+                alignment: start;
+
+                for item[index] in LiveData.clipboard-items: Rectangle {
+                    height: 32px;
+                    border-radius: 10px;
+                    background: row-touch.has-hover ? #FFFFFF14 : transparent;
+
+                    row-touch := TouchArea {
+                        clicked => {
+                            LiveData.clipboard-copy(index);
+                            root.copied-index = index;
+                            forget-copied.running = true;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        spacing: 10px;
+
+                        Text {
+                            text: item;
+                            color: Theme.data.island-text;
+                            font-size: 13px;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                        FluentIcon {
+                            // "Accept" (check mark) after copying, "Copy" on hover.
+                            text: root.copied-index == index ? "\u{E73E}" : "\u{E8C8}";
+                            font-size: 12px;
+                            color: root.copied-index == index ? #30D158 : Theme.data.island-text-secondary;
+                            opacity: root.copied-index == index || row-touch.has-hover ? 1 : 0;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    forget-copied := Timer {
+        interval: 1.5s;
+        running: false;
+        triggered => {
+            root.copied-index = -1;
+            self.running = false;
+        }
+    }
+}
+
+export component IslandWindow inherits Window {
+    // Extra transparent space around the pill so its shadow is not cut off.
+    private property <length> shadow-space: 24px;
+
+    title: "Vision Island";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    default-font-family: Theme.data.font-family;
+    width: Theme.data.island-expanded-width + 2 * shadow-space;
+    height: Theme.data.island-expanded-height + shadow-space;
+
+    // Set by Rust when the mouse is over the pill, or when the island is pinned open.
+    in property <bool> expanded: false;
+    // Keeps the panel open even when the mouse leaves. Changed by the pin button or the tray menu.
+    in-out property <bool> pinned: false;
+    // A short message, shown in the expanded panel (for example a settings error).
+    in property <string> status-text;
+    // The gear button: Rust opens the tray menu.
+    callback open-menu();
+
+    // The Files tab. Rust keeps the list (see `src/file_shelf.rs`).
+    in property <[ShelfFile]> shelf-files;
+    // True while files are being dragged over the island: the Files tab opens to receive them.
+    in property <bool> file-drag-over;
+    callback open-shelf-file(int);
+    callback copy-shelf-file(int);
+    callback show-shelf-file-in-folder(int);
+    callback remove-shelf-file(int);
+    callback clear-shelf();
+
+    changed file-drag-over => {
+        if self.file-drag-over {
+            self.tab = IslandTab.files;
+        }
+    }
+
+    // The tab shown in the panel. Changed by the tab bar (and by `vision.exe screenshots`).
+    in-out property <IslandTab> tab: IslandTab.home;
+
+    // What the small pill shows, by priority: Claude may need your answer, then the timer, then music.
+    private property <bool> shows-claude-activity: LiveData.has-claude-headline;
+    private property <bool> shows-timer-activity: !shows-claude-activity && TimerText.is-active(LiveData.timer.state);
+    private property <bool> shows-media-activity: !shows-claude-activity && !shows-timer-activity && LiveData.media.available;
+    private property <bool> shows-activity: shows-claude-activity || shows-timer-activity || shows-media-activity;
+
+    // The size the pill is moving towards. We use the final size, not the size in the
+    // middle of an animation, so the clickable area does not flicker while animating.
+    private property <length> target-width: expanded ? Theme.data.island-expanded-width
+        : shows-activity ? Theme.data.island-activity-width
+        : Theme.data.island-collapsed-width;
+    private property <length> target-height: expanded ? Theme.data.island-expanded-height : Theme.data.island-collapsed-height;
+
+    // The rectangle (in logical pixels, relative to this window) that should receive clicks.
+    out property <length> interactive-x: (root.width - target-width) / 2;
+    out property <length> interactive-y: 0px;
+    out property <length> interactive-width: target-width;
+    out property <length> interactive-height: target-height;
+
+    pill := Rectangle {
+        x: (root.width - self.width) / 2;
+        y: 0px;
+        width: target-width;
+        height: target-height;
+        background: Theme.data.island-background;
+        // Square top corners make the pill look attached to the top of the screen, like a notch.
+        border-bottom-left-radius: min(Theme.data.island-corner-radius, self.height / 2);
+        border-bottom-right-radius: min(Theme.data.island-corner-radius, self.height / 2);
+        drop-shadow-color: #00000066;
+        drop-shadow-blur: expanded ? 20px : 0px;
+        drop-shadow-offset-y: 4px;
+        clip: true;
+
+        animate width, height, drop-shadow-blur {
+            duration: Theme.data.animation-duration;
+            easing: ease-out-back;
+        }
+
+        // ---- Small pill with live information ----
+        HorizontalLayout {
+            height: Theme.data.island-collapsed-height;
+            y: 0px;
+            padding-left: 14px;
+            padding-right: 14px;
+            alignment: space-between;
+            opacity: !expanded && shows-activity ? 1 : 0;
+            animate opacity { duration: Theme.data.animation-duration / 2; }
+
+            if shows-claude-activity: ClaudeStar {
+                width: 16px;
+                height: 16px;
+                y: (parent.height - self.height) / 2;
+                color: Theme.data.claude-logo;
+            }
+            if shows-claude-activity: Text {
+                text: ClaudeText.label(LiveData.claude-headline);
+                color: ClaudeText.color(LiveData.claude-headline);
+                font-size: 13px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+
+            if shows-timer-activity: FluentIcon {
+                // "Stopwatch"
+                text: "\u{E916}";
+                font-size: 15px;
+                color: LiveData.timer.state == TimerState.finished ? #30D158 : #FF9F0A;
+            }
+            if shows-timer-activity: Text {
+                text: LiveData.timer.state == TimerState.finished ? "Time's up" : LiveData.timer.remaining;
+                color: LiveData.timer.state == TimerState.finished ? #30D158 : #FF9F0A;
+                font-size: 13px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+
+            if shows-media-activity: Artwork {
+                width: 22px;
+                height: 22px;
+                y: (parent.height - self.height) / 2;
+                media: LiveData.media;
+            }
+            if shows-media-activity: SoundBars {
+                y: (parent.height - self.height) / 2;
+                playing: LiveData.media.playing;
+                color: Theme.data.island-accent;
+            }
+        }
+
+        // ---- Expanded panel ----
+        VerticalLayout {
+            y: 0px;
+            width: Theme.data.island-expanded-width;
+            height: Theme.data.island-expanded-height;
+            padding-left: 18px;
+            padding-right: 18px;
+            padding-top: 10px;
+            padding-bottom: 16px;
+            spacing: 12px;
+            opacity: expanded ? 1 : 0;
+            animate opacity {
+                duration: Theme.data.animation-duration;
+                delay: expanded ? Theme.data.animation-duration / 3 : 0ms;
+            }
+
+            // Tab bar on the left, quick buttons on the right.
+            HorizontalLayout {
+                height: 30px;
+                spacing: 4px;
+
+                for item in [
+                    { tab: IslandTab.home, glyph: "\u{E80F}" },
+                    { tab: IslandTab.music, glyph: "\u{EC4F}" },
+                    { tab: IslandTab.timer, glyph: "\u{E916}" },
+                    { tab: IslandTab.claude, glyph: "" },
+                    { tab: IslandTab.files, glyph: "\u{E8B7}" },
+                    { tab: IslandTab.clipboard, glyph: "\u{E77F}" },
+                ]: TabButton {
+                    glyph: item.glyph;
+                    shows-claude-star: item.tab == IslandTab.claude;
+                    selected: root.tab == item.tab;
+                    clicked => { root.tab = item.tab; }
+                }
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+
+                if LiveData.system.has-microphone: TabButton {
+                    // "Microphone" or "Mute microphone"
+                    glyph: LiveData.system.microphone-muted ? "\u{F781}" : "\u{E720}";
+                    selected: LiveData.system.microphone-muted;
+                    clicked => { LiveData.toggle-microphone(); }
+                }
+                TabButton {
+                    // "Pin": keeps the panel open
+                    glyph: "\u{E718}";
+                    selected: root.pinned;
+                    clicked => { root.pinned = !root.pinned; }
+                }
+                TabButton {
+                    // "Lock"
+                    glyph: "\u{E72E}";
+                    clicked => { LiveData.lock-computer(); }
+                }
+                TabButton {
+                    // "Settings": opens the Vision menu
+                    glyph: "\u{E713}";
+                    clicked => { root.open-menu(); }
+                }
+            }
+
+            Rectangle {
+                vertical-stretch: 1;
+
+                if root.tab == IslandTab.home: HomeTab {
+                    width: parent.width;
+                    height: parent.height;
+                    show-tab(tab) => { root.tab = tab; }
+                }
+                if root.tab == IslandTab.music: MusicTab {
+                    width: parent.width;
+                    height: parent.height;
+                }
+                if root.tab == IslandTab.timer: TimerTab {
+                    width: parent.width;
+                    height: parent.height;
+                }
+                if root.tab == IslandTab.claude: ClaudeTab {
+                    width: parent.width;
+                    height: parent.height;
+                }
+                if root.tab == IslandTab.files: FilesTab {
+                    width: parent.width;
+                    height: parent.height;
+                    files: root.shelf-files;
+                    drag-over: root.file-drag-over;
+                    open-file(index) => { root.open-shelf-file(index); }
+                    copy-file(index) => { root.copy-shelf-file(index); }
+                    show-file-in-folder(index) => { root.show-shelf-file-in-folder(index); }
+                    remove-file(index) => { root.remove-shelf-file(index); }
+                    clear-files => { root.clear-shelf(); }
+                }
+                if root.tab == IslandTab.clipboard: ClipboardTab {
+                    width: parent.width;
+                    height: parent.height;
+                }
+            }
+
+            if status-text != "": Text {
+                text: status-text;
+                color: #FF6961;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+        }
+    }
+}

@@ -1,0 +1,2 @@
+# Shared formatting rules: run `cargo fmt` before committing.
+max_width = 120

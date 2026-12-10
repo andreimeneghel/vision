@@ -1,0 +1,436 @@
+// Small visual pieces used by both the island and the dock.
+
+import { Theme } from "theme.slint";
+import { MediaInfo, WeatherCondition } from "live_data.slint";
+
+// Text drawn with the Windows icon font (Segoe Fluent Icons, included in Windows 11).
+// Glyph codes: https://learn.microsoft.com/windows/apps/design/style/segoe-fluent-icons-font
+export component FluentIcon inherits Text {
+    font-family: "Segoe Fluent Icons";
+    horizontal-alignment: center;
+    vertical-alignment: center;
+}
+
+// A round button with an icon, highlighted under the mouse.
+export component IconButton {
+    in property <string> glyph;
+    in property <length> glyph-size: 18px;
+    in property <color> color: Theme.data.island-text;
+    callback clicked();
+
+    width: 40px;
+    height: 40px;
+
+    Rectangle {
+        border-radius: min(self.width, self.height) / 2;
+        background: touch.has-hover ? #FFFFFF1F : transparent;
+        animate background { duration: 120ms; }
+    }
+
+    FluentIcon {
+        text: glyph;
+        font-size: glyph-size;
+        color: root.color;
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+// Album art with rounded corners, or a music note when the app gives no picture.
+export component Artwork inherits Rectangle {
+    in property <MediaInfo> media;
+
+    border-radius: self.width * 0.22;
+    clip: true;
+    background: #2C2C2E;
+
+    if media.has-artwork: Image {
+        width: parent.width;
+        height: parent.height;
+        source: media.artwork;
+        image-fit: cover;
+    }
+
+    if !media.has-artwork: FluentIcon {
+        // "MusicNote"
+        text: "\u{EC4F}";
+        font-size: parent.width * 0.45;
+        color: Theme.data.island-text-secondary;
+    }
+}
+
+// Little bars that dance while music plays, and rest when it is paused.
+export component SoundBars {
+    in property <bool> playing;
+    in property <color> color;
+
+    width: 20px;
+    height: 16px;
+
+    for bar-number in [0, 1, 2, 3]: Rectangle {
+        width: 3px;
+        // Each bar follows the same wave, shifted a little, so they move at different times.
+        height: playing ? 4px + 12px * abs(sin((animation-tick() / 1ms) * 0.4deg + bar-number * 65deg)) : 4px;
+        x: bar-number * 5.5px;
+        y: (parent.height - self.height) / 2;
+        border-radius: 1.5px;
+        background: color;
+    }
+}
+
+// An eight-pointed star used as the Claude Code symbol.
+export component ClaudeStar inherits Path {
+    in property <color> color;
+
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: color;
+    stroke-width: self.width / 8;
+    stroke-line-cap: round;
+    commands: "M 12 2 L 12 22 M 2 12 L 22 12 M 4.9 4.9 L 19.1 19.1 M 19.1 4.9 L 4.9 19.1";
+}
+
+// A circle that fills clockwise from the top, like a progress indicator.
+export component ProgressRing {
+    // 0 to 1.
+    in property <float> progress;
+    in property <color> color;
+    in property <color> track-color: #FFFFFF26;
+    in property <length> thickness: 4px;
+
+    // Path coordinates use a 100 x 100 box; the ring's center line has this radius.
+    private property <float> radius: 50 - (thickness / root.width) * 50;
+    // A full circle cannot be drawn as one arc, so stop just short of it.
+    private property <float> clamped: max(0.001, min(progress, 0.999));
+    private property <angle> end-angle: clamped * 360deg;
+
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 100;
+        viewbox-height: 100;
+        stroke: track-color;
+        stroke-width: thickness;
+        commands: "M 50 \{50 - radius} A \{radius} \{radius} 0 1 1 49.99 \{50 - radius}";
+    }
+
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 100;
+        viewbox-height: 100;
+        stroke: color;
+        stroke-width: thickness;
+        stroke-line-cap: round;
+        MoveTo {
+            x: 50;
+            y: 50 - radius;
+        }
+        ArcTo {
+            x: 50 + radius * sin(end-angle);
+            y: 50 - radius * cos(end-angle);
+            radius-x: radius;
+            radius-y: radius;
+            large-arc: clamped > 0.5;
+            sweep: true;
+        }
+    }
+}
+
+// A simple drawing of the weather: sun, clouds, rain, snow or lightning.
+export component WeatherIcon {
+    in property <WeatherCondition> condition;
+
+    private property <bool> has-sun: condition == WeatherCondition.clear || condition == WeatherCondition.partly-cloudy;
+    private property <bool> has-cloud: condition != WeatherCondition.clear;
+    private property <bool> has-rain: condition == WeatherCondition.drizzle || condition == WeatherCondition.rain || condition == WeatherCondition.storm;
+
+    width: 32px;
+    height: 32px;
+
+    if has-sun: Rectangle {
+        // Alone, the sun sits in the middle; with a cloud it peeks out from the top right.
+        width: has-cloud ? parent.width * 0.5 : parent.width * 0.62;
+        height: self.width;
+        x: has-cloud ? parent.width * 0.45 : (parent.width - self.width) / 2;
+        y: has-cloud ? parent.height * 0.05 : (parent.height - self.height) / 2;
+        border-radius: self.width / 2;
+        background: #FFD60A;
+    }
+
+    if has-cloud: Rectangle {
+        // A cloud made of a wide rounded base and two bumps.
+        x: 0px;
+        y: parent.height * 0.3;
+        width: parent.width * 0.9;
+        height: parent.height * 0.45;
+        private property <color> cloud-color: condition == WeatherCondition.storm ? #8E8E93 : #E5E5EA;
+
+        Rectangle {
+            y: parent.height * 0.35;
+            height: parent.height * 0.65;
+            border-radius: self.height / 2;
+            background: cloud-color;
+        }
+        Rectangle {
+            x: parent.width * 0.15;
+            y: 0px;
+            width: parent.width * 0.42;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: cloud-color;
+        }
+        Rectangle {
+            x: parent.width * 0.42;
+            y: -parent.height * 0.25;
+            width: parent.width * 0.48;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: cloud-color;
+        }
+    }
+
+    if has-rain: Path {
+        y: parent.height * 0.75;
+        width: parent.width;
+        height: parent.height * 0.25;
+        viewbox-width: 32;
+        viewbox-height: 8;
+        stroke: #64D2FF;
+        stroke-width: 2px;
+        stroke-line-cap: round;
+        commands: "M 8 1 L 6 7 M 15 1 L 13 7 M 22 1 L 20 7";
+    }
+
+    if condition == WeatherCondition.snow: Path {
+        y: parent.height * 0.78;
+        width: parent.width;
+        height: parent.height * 0.2;
+        viewbox-width: 32;
+        viewbox-height: 6;
+        fill: white;
+        commands: "M 8 3 m -2 0 a 2 2 0 1 0 4 0 a 2 2 0 1 0 -4 0 M 16 3 m -2 0 a 2 2 0 1 0 4 0 a 2 2 0 1 0 -4 0 M 24 3 m -2 0 a 2 2 0 1 0 4 0 a 2 2 0 1 0 -4 0";
+    }
+
+    if condition == WeatherCondition.storm: Path {
+        x: parent.width * 0.35;
+        y: parent.height * 0.62;
+        width: parent.width * 0.3;
+        height: parent.height * 0.38;
+        viewbox-width: 10;
+        viewbox-height: 12;
+        fill: #FFD60A;
+        commands: "M 6 0 L 1 7 L 4.5 7 L 3 12 L 9 4.5 L 5.5 4.5 Z";
+    }
+
+    if condition == WeatherCondition.fog: Path {
+        y: parent.height * 0.78;
+        width: parent.width;
+        height: parent.height * 0.2;
+        viewbox-width: 32;
+        viewbox-height: 6;
+        stroke: #C7C7CC;
+        stroke-width: 2px;
+        stroke-line-cap: round;
+        commands: "M 4 1 L 26 1 M 8 5 L 28 5";
+    }
+}
+
+// A horizontal bar to drag, like the volume slider in Control Center. An icon sits at its left end.
+export component Slider {
+    // 0 to 1.
+    in property <float> value;
+    in property <string> glyph;
+    in property <color> fill-color: Theme.data.island-accent;
+    in property <color> track-color: #FFFFFF26;
+    in property <color> glyph-color: white;
+    // Called while the user drags, with the new value from 0 to 1.
+    callback changed(float);
+
+    // While dragging we show where the mouse is, not the last value read from Windows.
+    private property <float> drag-value;
+    private property <float> shown-value: touch.pressed ? drag-value : value;
+
+    height: 28px;
+
+    Rectangle {
+        border-radius: self.height / 2;
+        background: track-color;
+        clip: true;
+
+        Rectangle {
+            x: 0px;
+            width: max(parent.height, parent.width * shown-value);
+            border-radius: parent.height / 2;
+            background: fill-color;
+        }
+    }
+
+    FluentIcon {
+        x: 8px;
+        width: 14px;
+        text: glyph;
+        font-size: 13px;
+        color: glyph-color;
+    }
+
+    touch := TouchArea {
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down {
+                root.drag-to(self.mouse-x);
+            }
+        }
+        moved => {
+            if self.pressed {
+                root.drag-to(self.mouse-x);
+            }
+        }
+    }
+
+    function drag-to(mouse-x: length) {
+        drag-value = max(0, min(1, mouse-x / root.width));
+        root.changed(drag-value);
+    }
+}
+
+// A switch shaped like a Control Center tile: a round icon that lights up, and a label.
+export component ToggleTile {
+    in property <string> glyph;
+    in property <string> label;
+    in property <string> detail;
+    in property <bool> on;
+    in property <color> background: #FFFFFF14;
+    in property <color> text-color: Theme.data.island-text;
+    in property <color> secondary-text-color: Theme.data.island-text-secondary;
+    callback clicked();
+
+    min-height: 54px;
+
+    Rectangle {
+        border-radius: 14px;
+        background: touch.has-hover ? root.background.brighter(0.25) : root.background;
+        animate background { duration: 120ms; }
+    }
+
+    HorizontalLayout {
+        padding: 10px;
+        spacing: 10px;
+
+        Rectangle {
+            width: 34px;
+            height: 34px;
+            y: (parent.height - self.height) / 2;
+            border-radius: self.width / 2;
+            background: on ? Theme.data.island-accent : #FFFFFF1F;
+            animate background { duration: 160ms; }
+
+            FluentIcon {
+                text: glyph;
+                font-size: 15px;
+                color: on ? white : root.text-color;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            Text {
+                text: label;
+                color: text-color;
+                font-size: 12px;
+                font-weight: 600;
+                overflow: elide;
+            }
+            if detail != "": Text {
+                text: detail;
+                color: secondary-text-color;
+                font-size: 11px;
+                overflow: elide;
+            }
+        }
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+// A small rounded label that can be selected, used for choices like "25 min" or a theme name.
+export component Chip {
+    in property <string> text;
+    in property <bool> selected;
+    in property <color> text-color: Theme.data.island-text;
+    in property <color> background: #FFFFFF14;
+    callback clicked();
+
+    min-width: label.preferred-width + 24px;
+    height: 28px;
+
+    Rectangle {
+        border-radius: self.height / 2;
+        background: selected ? Theme.data.island-accent : touch.has-hover ? root.background.brighter(0.3) : root.background;
+        animate background { duration: 120ms; }
+    }
+
+    label := Text {
+        text: root.text;
+        color: selected ? white : text-color;
+        font-size: 12px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+// A thin bar showing how much of a Claude limit is used, with its name and percentage.
+export component UsageBar {
+    in property <string> label;
+    // 0 to 1.
+    in property <float> used;
+    in property <color> text-color: Theme.data.island-text;
+    in property <color> secondary-text-color: Theme.data.island-text-secondary;
+    in property <color> track-color: #FFFFFF26;
+    // Turns yellow, then red, as the limit gets close.
+    private property <color> fill-color: used >= 0.9 ? #FF453A : used >= 0.7 ? #FFD60A : Theme.data.claude-logo;
+
+    HorizontalLayout {
+        spacing: 6px;
+
+        Text {
+            text: label;
+            color: secondary-text-color;
+            font-size: 11px;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            height: 6px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 3px;
+            background: track-color;
+            clip: true;
+
+            Rectangle {
+                x: 0px;
+                width: parent.width * max(0, min(1, used));
+                border-radius: 3px;
+                background: fill-color;
+            }
+        }
+        Text {
+            text: round(used * 100) + "%";
+            color: text-color;
+            font-size: 11px;
+            font-weight: 600;
+            vertical-alignment: center;
+            min-width: 30px;
+            horizontal-alignment: right;
+        }
+    }
+}

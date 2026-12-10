@@ -1,0 +1,155 @@
+// Live information shared by the island and the dock: music, Claude Code, system, weather...
+//
+// Rust code fills `LiveData` (see `src/live_data.rs`) and every widget reads from it, so a
+// widget never needs its own data plumbing: to add one, read what you need from here.
+
+export enum ClaudeActivity {
+    working,
+    waiting-for-you,
+    finished,
+}
+
+export struct ClaudeSession {
+    // Name of the folder Claude Code is working in.
+    project: string,
+    activity: ClaudeActivity,
+    // How full the conversation is, 0 to 100, or -1 when Claude Code has not said yet.
+    context-percent: int,
+}
+
+// One subscription limit window (5 hours or one week).
+export struct ClaudeLimit {
+    // False when Claude Code has not reported it (it does only for Pro / Max subscribers).
+    available: bool,
+    // 0 to 1.
+    used: float,
+    // How long until it starts over, for example "2h 10m".
+    resets-in: string,
+}
+
+export struct ClaudeUsage {
+    five-hour: ClaudeLimit,
+    week: ClaudeLimit,
+}
+
+export struct MediaInfo {
+    // False when nothing is playing or paused.
+    available: bool,
+    title: string,
+    artist: string,
+    playing: bool,
+    has-artwork: bool,
+    artwork: image,
+}
+
+export enum WeatherCondition {
+    clear,
+    partly-cloudy,
+    cloudy,
+    fog,
+    drizzle,
+    rain,
+    snow,
+    storm,
+}
+
+export struct WeatherInfo {
+    // False until the first forecast arrives (or when no city is set).
+    available: bool,
+    city: string,
+    // Already formatted, for example "29°".
+    temperature: string,
+    feels-like: string,
+    high: string,
+    low: string,
+    condition: WeatherCondition,
+}
+
+export enum NetworkConnection {
+    offline,
+    ethernet,
+    wifi,
+}
+
+export struct SystemInfo {
+    // 0 to 1.
+    processor-usage: float,
+    memory-usage: float,
+    // Already formatted, for example "1.2 MB/s".
+    download-speed: string,
+    upload-speed: string,
+    connection: NetworkConnection,
+    has-battery: bool,
+    battery-percent: int,
+    battery-charging: bool,
+    has-speakers: bool,
+    volume-percent: int,
+    muted: bool,
+    has-microphone: bool,
+    microphone-muted: bool,
+}
+
+export enum TimerState {
+    ready,
+    running,
+    paused,
+    finished,
+}
+
+export struct TimerInfo {
+    state: TimerState,
+    // Already formatted, for example "24:59".
+    remaining: string,
+    // 0 at the start, 1 at the end.
+    progress: float,
+    // The chosen duration.
+    minutes: int,
+}
+
+export struct DateInfo {
+    // For example "14:05".
+    time: string,
+    // Short weekday name in the user's language, for example "THU" or "QUI".
+    weekday: string,
+    day: int,
+}
+
+export global LiveData {
+    in property <DateInfo> date;
+    in property <MediaInfo> media;
+    in property <WeatherInfo> weather;
+    in property <SystemInfo> system;
+    // Every recent Claude Code session, most recent first.
+    in property <[ClaudeSession]> claude-sessions;
+    // The single Claude activity worth showing in the small island, if `has-claude-headline` is true.
+    in property <bool> has-claude-headline;
+    in property <ClaudeActivity> claude-headline;
+    in property <ClaudeUsage> claude-usage;
+    in property <TimerInfo> timer;
+    // The last texts the user copied, most recent first, shortened to one line each.
+    in property <[string]> clipboard-items;
+
+    // Buttons that any widget can press. Rust connects them to the right action.
+    callback media-play-pause();
+    callback media-next();
+    callback media-previous();
+    callback open-quick-settings();
+    callback open-calendar();
+    callback open-hidden-tray-icons();
+    callback open-start-menu();
+    callback open-task-manager();
+    callback lock-computer();
+
+    // 0 to 100.
+    callback set-volume(int);
+    callback toggle-mute();
+    callback toggle-microphone();
+
+    callback timer-start-or-pause();
+    callback timer-reset();
+    callback timer-set-minutes(int);
+
+    // Puts the text at this position of `clipboard-items` back on the clipboard.
+    callback clipboard-copy(int);
+    callback clipboard-clear();
+}

@@ -1,0 +1,43 @@
+// Every visual value that a theme can change.
+//
+// The values are not defined here: they come from a theme file in the `themes/` folder
+// (see `src/theme.rs`), so people can create new themes without touching any code.
+
+export struct ThemeData {
+    font-family: string,
+
+    island-background: color,
+    island-text: color,
+    island-text-secondary: color,
+    island-accent: color,
+    island-collapsed-width: length,
+    island-collapsed-height: length,
+    island-activity-width: length,
+    island-expanded-width: length,
+    island-expanded-height: length,
+    island-corner-radius: length,
+
+    claude-logo: color,
+    claude-working: color,
+    claude-waiting-for-you: color,
+    claude-finished: color,
+
+    dock-background: color,
+    dock-border: color,
+    dock-icon-background: color,
+    dock-icon-text: color,
+    dock-running-indicator: color,
+    dock-widget-background: color,
+    dock-widget-text: color,
+    dock-widget-text-secondary: color,
+    dock-corner-radius: length,
+    dock-icon-size: length,
+    dock-icon-magnified-size: length,
+    dock-icon-spacing: length,
+
+    animation-duration: duration,
+}
+
+export global Theme {
+    in property <ThemeData> data;
+}

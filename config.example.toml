@@ -1,0 +1,100 @@
+# Vision settings.
+#
+# On the first run, Vision copies this file to %APPDATA%\vision\config.toml.
+# Edit that copy, then use the tray icon > "Reload settings and theme" to apply it.
+
+# Theme name: "dark", "light", or the name of a .toml file you put in %APPDATA%\vision\themes.
+theme = "dark"
+
+# Hide the Windows taskbar while Vision is open, even when the mouse touches the bottom of
+# the screen. It comes back when Vision closes.
+# If it ever stays hidden, start Vision and quit it from the tray icon, or restart Windows.
+hide_windows_taskbar = false
+
+# Install new versions of Vision by itself when they are published on GitHub. Vision asks
+# GitHub for the latest version number every few hours; nothing about you is sent. The new
+# version starts the next time Vision restarts (the menu has a button for it).
+auto_update = true
+
+[weather]
+# City for the weather widget. Only the city name is sent to open-meteo.com (free, no account).
+# Remove this line to turn weather requests off.
+city = "London"
+# "celsius" or "fahrenheit".
+temperature_unit = "celsius"
+
+# Everything in the dock, from left to right. Each item has a `type`:
+#
+#   "start-button"   the Windows Start menu
+#   "app"            a pinned program, folder, file or website (needs `label` and `target`)
+#   "running-apps"   open apps that are not pinned appear here
+#   "separator"      a thin line
+#   "music"          what is playing, with buttons
+#   "calendar"       today's date
+#   "clock"          the time
+#   "weather"        temperature and sky (needs a city above)
+#   "system"         processor and memory usage
+#   "claude"         how much of the Claude 5-hour and weekly limits is used (see README)
+#   "network"        download and upload speed
+#   "tray"           battery, network, volume and the hidden tray icons
+#
+# `target` can be a program ("notepad.exe"), a folder, a file, a website address,
+# or a Windows place such as "shell:RecycleBinFolder".
+
+[[dock.items]]
+type = "start-button"
+
+[[dock.items]]
+type = "app"
+label = "File Explorer"
+target = "explorer.exe"
+
+[[dock.items]]
+type = "app"
+label = "Terminal"
+target = "wt.exe"
+
+[[dock.items]]
+type = "app"
+label = "Notepad"
+target = "notepad.exe"
+
+[[dock.items]]
+type = "running-apps"
+
+[[dock.items]]
+type = "separator"
+
+[[dock.items]]
+type = "music"
+
+[[dock.items]]
+type = "calendar"
+
+[[dock.items]]
+type = "weather"
+
+[[dock.items]]
+type = "system"
+
+[[dock.items]]
+type = "claude"
+
+[[dock.items]]
+type = "separator"
+
+[[dock.items]]
+type = "app"
+label = "Downloads"
+target = "%USERPROFILE%\\Downloads"
+
+[[dock.items]]
+type = "app"
+label = "Recycle Bin"
+target = "shell:RecycleBinFolder"
+
+[[dock.items]]
+type = "separator"
+
+[[dock.items]]
+type = "tray"

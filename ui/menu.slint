@@ -1,0 +1,338 @@
+// The Vision menu: a small panel that opens above the tray icon when it is clicked,
+// in the style of Control Center. Right-clicking the tray icon still shows the simple
+// Windows menu (see `tray.slint`), in case this panel cannot open.
+//
+// It uses the dock's colors from the theme, so it always matches the dock.
+
+import { Theme } from "theme.slint";
+import { LiveData } from "live_data.slint";
+import { Chip, FluentIcon, Slider, ToggleTile } from "components.slint";
+
+// One line of the list at the bottom: an icon and a label.
+component MenuRow {
+    in property <string> glyph;
+    in property <string> label;
+    in property <color> color: Theme.data.dock-widget-text;
+    callback clicked();
+
+    height: 34px;
+
+    Rectangle {
+        border-radius: 9px;
+        background: touch.has-hover ? Theme.data.dock-widget-background : transparent;
+        animate background { duration: 100ms; }
+    }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 12px;
+
+        FluentIcon {
+            width: 16px;
+            text: glyph;
+            font-size: 14px;
+            color: root.color;
+        }
+        Text {
+            text: label;
+            color: root.color;
+            font-size: 13px;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+export component MenuWindow inherits Window {
+    // Transparent space around the panel so its shadow is not cut off.
+    private property <length> shadow-space: 16px;
+    private property <color> tile-background: Theme.data.dock-widget-background;
+    private property <color> text-color: Theme.data.dock-widget-text;
+    private property <color> secondary-text-color: Theme.data.dock-widget-text-secondary;
+
+    // Filled by Rust each time the menu opens.
+    in property <[string]> themes;
+    in property <string> current-theme;
+    in property <bool> hide-taskbar;
+    in property <bool> start-with-windows;
+    in property <bool> island-pinned;
+    // A newer Vision: its version, or empty when there is none. When `update-ready` is true it is
+    // already installed and only needs a restart; otherwise the button installs it.
+    in property <string> update-version;
+    in property <bool> update-ready;
+    callback update-clicked();
+
+    callback theme-chosen(string);
+    callback hide-taskbar-toggled();
+    callback start-with-windows-toggled();
+    callback island-pin-toggled();
+    callback edit-settings();
+    callback open-settings-folder();
+    callback reload-settings();
+    callback quit();
+    // Escape was pressed: Rust hides the menu.
+    callback escape-pressed();
+
+    title: "Vision";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    default-font-family: Theme.data.font-family;
+    width: 340px;
+    height: panel.height + 2 * shadow-space;
+
+    FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.escape-pressed();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    panel := Rectangle {
+        x: shadow-space;
+        y: shadow-space;
+        width: root.width - 2 * shadow-space;
+        height: content.preferred-height;
+        border-radius: 18px;
+        // Nearly solid: without a blur behind it, a see-through panel is hard to read.
+        background: Theme.data.dock-background.with-alpha(0.97);
+        border-width: 1px;
+        border-color: Theme.data.dock-border;
+        drop-shadow-color: #00000059;
+        drop-shadow-blur: 16px;
+        drop-shadow-offset-y: 4px;
+
+        content := VerticalLayout {
+            padding: 14px;
+            spacing: 12px;
+
+            // ---- Header ----
+            HorizontalLayout {
+                spacing: 10px;
+
+                // A tiny island as the logo.
+                Rectangle {
+                    width: 30px;
+                    height: 30px;
+                    border-radius: 9px;
+                    background: #000000;
+
+                    Rectangle {
+                        y: 8px;
+                        width: 18px;
+                        height: 6px;
+                        border-radius: 3px;
+                        background: #FFFFFF;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+
+                    Text {
+                        text: "Vision";
+                        color: text-color;
+                        font-size: 15px;
+                        font-weight: 700;
+                    }
+                    Text {
+                        text: LiveData.date.weekday + " " + LiveData.date.day + "  ·  " + LiveData.date.time;
+                        color: secondary-text-color;
+                        font-size: 11px;
+                    }
+                }
+            }
+
+            // ---- Update ----
+            if update-version != "": Rectangle {
+                height: 44px;
+                border-radius: 12px;
+                background: update-touch.has-hover ? Theme.data.island-accent.brighter(0.15) : Theme.data.island-accent;
+
+                update-touch := TouchArea {
+                    clicked => { root.update-clicked(); }
+                }
+
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 10px;
+
+                    FluentIcon {
+                        // "Download" or "Refresh"
+                        text: update-ready ? "\u{E72C}" : "\u{E896}";
+                        font-size: 15px;
+                        color: white;
+                    }
+                    Text {
+                        text: update-ready ? "Vision " + update-version + " is installed" : "Vision " + update-version + " is available";
+                        color: white;
+                        font-size: 12px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: update-ready ? "Restart" : "Install";
+                        color: white;
+                        font-size: 12px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            // ---- Switches ----
+            GridLayout {
+                spacing: 8px;
+
+                Row {
+                    ToggleTile {
+                        // "Full screen"
+                        glyph: "\u{E740}";
+                        label: "Taskbar";
+                        detail: hide-taskbar ? "Hidden" : "Shown";
+                        on: hide-taskbar;
+                        background: tile-background;
+                        text-color: text-color;
+                        secondary-text-color: secondary-text-color;
+                        clicked => { root.hide-taskbar-toggled(); }
+                    }
+                    ToggleTile {
+                        // "Power button"
+                        glyph: "\u{E7E8}";
+                        label: "Autostart";
+                        detail: start-with-windows ? "On" : "Off";
+                        on: start-with-windows;
+                        background: tile-background;
+                        text-color: text-color;
+                        secondary-text-color: secondary-text-color;
+                        clicked => { root.start-with-windows-toggled(); }
+                    }
+                }
+                Row {
+                    ToggleTile {
+                        // "Pin"
+                        glyph: "\u{E718}";
+                        label: "Island";
+                        detail: island-pinned ? "Pinned" : "On hover";
+                        on: island-pinned;
+                        background: tile-background;
+                        text-color: text-color;
+                        secondary-text-color: secondary-text-color;
+                        clicked => { root.island-pin-toggled(); }
+                    }
+                    ToggleTile {
+                        // "Microphone"
+                        glyph: "\u{E720}";
+                        label: "Microphone";
+                        detail: !LiveData.system.has-microphone ? "None" : LiveData.system.microphone-muted ? "Muted" : "On";
+                        on: LiveData.system.has-microphone && !LiveData.system.microphone-muted;
+                        background: tile-background;
+                        text-color: text-color;
+                        secondary-text-color: secondary-text-color;
+                        clicked => { LiveData.toggle-microphone(); }
+                    }
+                }
+            }
+
+            // ---- Volume ----
+            if LiveData.system.has-speakers: Rectangle {
+                height: 52px;
+                border-radius: 14px;
+                background: tile-background;
+
+                VerticalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    padding-top: 6px;
+                    padding-bottom: 8px;
+                    spacing: 4px;
+
+                    Text {
+                        text: "Sound  ·  " + (LiveData.system.muted ? "Muted" : LiveData.system.volume-percent + "%");
+                        color: text-color;
+                        font-size: 11px;
+                        font-weight: 600;
+                    }
+                    Slider {
+                        // "Volume" or "Mute"
+                        glyph: LiveData.system.muted ? "\u{E74F}" : "\u{E767}";
+                        value: LiveData.system.muted ? 0 : LiveData.system.volume-percent / 100;
+                        height: 22px;
+                        track-color: Theme.data.dock-border;
+                        changed(value) => { LiveData.set-volume(round(value * 100)); }
+                    }
+                }
+            }
+
+            // ---- Theme ----
+            VerticalLayout {
+                spacing: 6px;
+
+                Text {
+                    text: "Theme";
+                    color: secondary-text-color;
+                    font-size: 11px;
+                    font-weight: 600;
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+
+                    for theme-name in themes: Chip {
+                        text: theme-name;
+                        selected: theme-name == current-theme;
+                        text-color: text-color;
+                        background: tile-background;
+                        clicked => { root.theme-chosen(theme-name); }
+                    }
+                }
+            }
+
+            Rectangle {
+                height: 1px;
+                background: Theme.data.dock-border;
+            }
+
+            // ---- Actions ----
+            VerticalLayout {
+                spacing: 0px;
+
+                MenuRow {
+                    // "Edit"
+                    glyph: "\u{E70F}";
+                    label: "Edit settings";
+                    clicked => { root.edit-settings(); }
+                }
+                MenuRow {
+                    // "Folder"
+                    glyph: "\u{E8B7}";
+                    label: "Open settings folder";
+                    clicked => { root.open-settings-folder(); }
+                }
+                MenuRow {
+                    // "Refresh"
+                    glyph: "\u{E72C}";
+                    label: "Reload settings and theme";
+                    clicked => { root.reload-settings(); }
+                }
+                MenuRow {
+                    // "Power button"
+                    glyph: "\u{E7E8}";
+                    label: "Quit Vision";
+                    color: #FF6961;
+                    clicked => { root.quit(); }
+                }
+            }
+        }
+    }
+}

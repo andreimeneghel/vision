@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- A white island (pill) floating over a dock (bar): the two parts of Vision. -->
+  <rect x="14" y="10" width="36" height="14" rx="7" fill="#FFFFFF"/>
+  <rect x="6" y="38" width="52" height="16" rx="6" fill="#FFFFFF" fill-opacity="0.7"/>
+</svg>

@@ -1,0 +1,60 @@
+[package]
+name = "vision"
+version = "0.1.0"
+edition = "2024"
+description = "A Dynamic Island and a macOS-style dock for Windows, written in Rust."
+license = "MIT"
+readme = "README.md"
+keywords = ["dock", "dynamic-island", "windows", "desktop", "slint"]
+categories = ["gui"]
+
+[dependencies]
+anyhow = "1.0.105"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1"
+# "unstable-winit-030" gives access to the underlying winit window, which we need for
+# click-through windows and for hiding them from the taskbar.
+# "software-renderer-systemfonts" lets `vision.exe screenshots` draw text with the Windows fonts.
+slint = { version = "1.19.1", features = ["unstable-winit-030", "software-renderer-systemfonts"] }
+# Saves the pictures made by `vision.exe screenshots` (already used by Slint, so it adds little).
+image = { version = "0.25", default-features = false, features = ["png"] }
+toml = "1.2.3"
+# Changes config.toml from the tray menu while keeping the user's comments and layout.
+toml_edit = "0.25"
+ureq = { version = "3", features = ["json"] }
+windows = { version = "0.101.0", features = [
+    "Foundation",
+    "Graphics_Imaging",
+    "Media_Control",
+    "Storage_Streams",
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Storage_FileSystem",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_DataExchange",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Environment",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Power",
+    "Win32_System_Registry",
+    "Win32_System_Shutdown",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+slint-build = "1.19.1"

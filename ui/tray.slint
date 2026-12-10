@@ -1,0 +1,32 @@
+// The icon in the Windows notification area (system tray).
+// Left click opens the Vision menu (`menu.slint`); right click shows this simple Windows menu.
+
+export component VisionTray inherits SystemTrayIcon {
+    icon: @image-url("../assets/tray-icon.svg");
+    tooltip: "Vision";
+    clicked => { root.open-menu-requested(); }
+
+    callback open-menu-requested();
+    callback reload-requested();
+    callback open-settings-folder-requested();
+    callback quit-requested();
+
+    Menu {
+        MenuItem {
+            title: "Reload settings and theme";
+            activated => { root.reload-requested(); }
+        }
+
+        MenuItem {
+            title: "Open settings folder";
+            activated => { root.open-settings-folder-requested(); }
+        }
+
+        MenuSeparator { }
+
+        MenuItem {
+            title: "Quit Vision";
+            activated => { root.quit-requested(); }
+        }
+    }
+}
