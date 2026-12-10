@@ -203,9 +203,9 @@ atualizá-las depois de qualquer mudança no visual.
 Veja o [CONTRIBUTING.md](CONTRIBUTING.md) (em inglês). O código foi escrito para ser lido: se
 alguma parte for difícil de entender, isso é um bug, então abra uma issue.
 
-Para publicar uma versão, mude o `version` no `Cargo.toml` e envie uma tag com o mesmo número
-(`git tag v0.2.0 && git push origin v0.2.0`). O GitHub compila o `vision.exe` e anexa à
-versão; as cópias do Vision em uso instalam ela em poucas horas.
+Para publicar uma versão, mude o `version` no `Cargo.toml` e envie para a `main`. O GitHub vê
+a versão nova, compila o `Vision-Setup.exe` e o `vision.exe` e publica a versão com a tag; as
+cópias do Vision em uso instalam ela em poucas horas.
 
 ## Licença
 

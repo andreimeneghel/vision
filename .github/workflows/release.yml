@@ -1,16 +1,18 @@
-# Publishes a release when a version tag is pushed, for example:
+# Publishes a release by itself when `version` in Cargo.toml changes.
 #
-#   git tag v0.2.0
-#   git push origin v0.2.0
+# To release: change `version` in Cargo.toml (for example to 0.3.0) and push to main. This
+# workflow sees there is no `v0.3.0` release yet, tests, builds, and publishes it with the tag.
+# Pushes that keep the same version do nothing here (CI still checks them).
 #
-# The tag must match `version` in Cargo.toml. Running copies of Vision find the new release
-# within a few hours and install its `vision.exe` (see src/updater.rs).
+# Running copies of Vision find the new release within a few hours and install its
+# `vision.exe` (see src/updater.rs). People installing for the first time download
+# `Vision-Setup.exe` (see src/installer.rs).
 name: Release
 
 on:
   push:
-    tags: ["v*"]
-  # Also a "Run workflow" button on the Actions page, for when a push did not start it.
+    branches: [main]
+  # Also a "Run workflow" button on the Actions page.
   workflow_dispatch:
 
 permissions:
@@ -22,32 +24,47 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@stable
-
-      - name: Check that the tag matches Cargo.toml
-        shell: bash
-        run: |
-          cargo_version=$(grep -m1 '^version' Cargo.toml | cut -d '"' -f2)
-          if [ "v$cargo_version" != "$GITHUB_REF_NAME" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match Cargo.toml version $cargo_version"
-            exit 1
-          fi
-
-      - name: Test
-        run: cargo test
-
-      - name: Build
-        run: cargo build --release
-
-      - name: Publish
+      - name: Is this version already released?
+        id: version
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(grep -m1 '^version' Cargo.toml | cut -d '"' -f2)
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "v$version is already released: nothing to do."
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.version.outputs.new == 'true'
+
+      - uses: Swatinem/rust-cache@v2
+        if: steps.version.outputs.new == 'true'
+
+      - name: Test
+        if: steps.version.outputs.new == 'true'
+        run: cargo test
+
+      - name: Build
+        if: steps.version.outputs.new == 'true'
+        run: cargo build --release
+
+      - name: Publish
+        if: steps.version.outputs.new == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
           # The same program twice: Vision-Setup.exe shows the installer (see src/installer.rs),
           # vision.exe is what running copies download to update themselves (src/updater.rs).
           cp target/release/vision.exe vision.exe
           cp target/release/vision.exe Vision-Setup.exe
-          gh release create "$GITHUB_REF_NAME" Vision-Setup.exe vision.exe \
-            --title "Vision ${GITHUB_REF_NAME#v}" \
+          gh release create "$TAG" Vision-Setup.exe vision.exe \
+            --target "$GITHUB_SHA" \
+            --title "Vision ${TAG#v}" \
             --generate-notes

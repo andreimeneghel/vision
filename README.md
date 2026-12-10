@@ -203,9 +203,9 @@ any change to the look.
 See [CONTRIBUTING.md](CONTRIBUTING.md). The code is written to be read: if any part is hard
 to understand, that is a bug, so please open an issue.
 
-To publish a release, set `version` in `Cargo.toml`, then push a tag with the same number
-(`git tag v0.2.0 && git push origin v0.2.0`). GitHub builds `vision.exe` and attaches it to
-the release; running copies of Vision install it within a few hours.
+To publish a release, change `version` in `Cargo.toml` and push to `main`. GitHub sees the new
+version, builds `Vision-Setup.exe` and `vision.exe`, and publishes the release with its tag;
+running copies of Vision install it within a few hours.
 
 ## License
 
