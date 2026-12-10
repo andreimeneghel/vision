@@ -951,6 +951,9 @@ export component IslandWindow inherits Window {
     // False while the pill waits above the screen: before the opening card is gone
     // (src/splash.rs), and while auto-hide keeps it away (src/auto_hide.rs). Set by Rust.
     in property <bool> in-view: false;
+    // True for a few seconds after the song changes: the pill grows to show the new song with
+    // its buttons, like a media flyout. Set by Rust (src/island.rs).
+    in property <bool> announcing-track;
     // Keeps the panel open even when the mouse leaves. Changed by the pin button or the tray menu.
     in-out property <bool> pinned: false;
     // A short message, shown in the expanded panel (for example a settings error).
@@ -985,10 +988,16 @@ export component IslandWindow inherits Window {
 
     // The size the pill is moving towards. We use the final size, not the size in the
     // middle of an animation, so the clickable area does not flicker while animating.
+    private property <bool> shows-track: announcing-track && !expanded && LiveData.media.available;
+    private property <length> track-width: 400px;
+    private property <length> track-height: 84px;
     private property <length> target-width: expanded ? Theme.data.island-expanded-width
+        : shows-track ? track-width
         : shows-activity ? Theme.data.island-activity-width
         : Theme.data.island-collapsed-width;
-    private property <length> target-height: expanded ? Theme.data.island-expanded-height : Theme.data.island-collapsed-height;
+    private property <length> target-height: expanded ? Theme.data.island-expanded-height
+        : shows-track ? track-height
+        : Theme.data.island-collapsed-height;
 
     // The rectangle (in logical pixels, relative to this window) that should receive clicks.
     out property <length> interactive-x: (root.width - target-width) / 2;
@@ -1024,7 +1033,7 @@ export component IslandWindow inherits Window {
             padding-left: 14px;
             padding-right: 14px;
             alignment: space-between;
-            opacity: !expanded && shows-activity ? 1 : 0;
+            opacity: !expanded && !shows-track && shows-activity ? 1 : 0;
             animate opacity { duration: Theme.data.animation-duration / 2; }
 
             if shows-claude-activity: ClaudeStar {
@@ -1065,6 +1074,73 @@ export component IslandWindow inherits Window {
                 y: (parent.height - self.height) / 2;
                 playing: LiveData.media.playing;
                 color: Theme.data.island-accent;
+            }
+        }
+
+        // ---- The song just changed ----
+        HorizontalLayout {
+            y: 0px;
+            width: track-width;
+            height: track-height;
+            padding-left: 14px;
+            padding-right: 10px;
+            padding-top: 12px;
+            padding-bottom: 12px;
+            spacing: 12px;
+            opacity: shows-track ? 1 : 0;
+            animate opacity {
+                duration: Theme.data.animation-duration;
+                delay: shows-track ? Theme.data.animation-duration / 3 : 0ms;
+            }
+
+            Artwork {
+                width: 60px;
+                height: 60px;
+                media: LiveData.media;
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                horizontal-stretch: 1;
+
+                Text {
+                    text: LiveData.media.title;
+                    color: Theme.data.island-text;
+                    font-size: 14px;
+                    font-weight: 600;
+                    overflow: elide;
+                }
+                Text {
+                    text: LiveData.media.artist;
+                    color: Theme.data.island-text-secondary;
+                    font-size: 12px;
+                    overflow: elide;
+                }
+            }
+            HorizontalLayout {
+                alignment: center;
+
+                IconButton {
+                    // "Previous"
+                    glyph: "\u{E892}";
+                    glyph-size: 14px;
+                    y: (parent.height - self.height) / 2;
+                    clicked => { LiveData.media-previous(); }
+                }
+                IconButton {
+                    // "Pause" or "Play"
+                    glyph: LiveData.media.playing ? "\u{E769}" : "\u{E768}";
+                    glyph-size: 18px;
+                    y: (parent.height - self.height) / 2;
+                    clicked => { LiveData.media-play-pause(); }
+                }
+                IconButton {
+                    // "Next"
+                    glyph: "\u{E893}";
+                    glyph-size: 14px;
+                    y: (parent.height - self.height) / 2;
+                    clicked => { LiveData.media-next(); }
+                }
             }
         }
 

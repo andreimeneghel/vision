@@ -27,6 +27,8 @@ const FILE_ICON_PIXEL_SIZE: u32 = 64;
 const SCREEN_TOP_EDGE: i32 = 2;
 /// How long the island stays in view after the opening card, before auto-hide may take it away.
 const SHOWN_AFTER_ARRIVING: Duration = Duration::from_secs(3);
+/// How long the new song is shown after the music changes.
+const TRACK_ANNOUNCEMENT_TIME: Duration = Duration::from_secs(4);
 
 pub struct Island {
     window: IslandWindow,
@@ -37,6 +39,10 @@ pub struct Island {
     auto_hide: RefCell<AutoHide>,
     /// False until the opening card is gone (see `splash.rs`); the pill waits above the screen.
     arrived: Cell<bool>,
+    /// The song last seen (title and artist), to notice when it changes.
+    last_track: RefCell<Option<(String, String)>>,
+    /// Until when the new song is shown, after it changed.
+    announce_track_until: Cell<Option<Instant>>,
 }
 
 impl Island {
@@ -48,6 +54,8 @@ impl Island {
             file_icons: RefCell::default(),
             auto_hide: RefCell::new(AutoHide::new(Instant::now())),
             arrived: Cell::new(false),
+            last_track: RefCell::default(),
+            announce_track_until: Cell::new(None),
         });
         island.connect_file_shelf();
         Ok(island)
@@ -202,12 +210,16 @@ impl Island {
         let mouse_is_over_island = self.overlay.refresh(self.window.window(), interactive_area).is_some();
 
         let live_data = self.window.global::<LiveData>();
+        let announcing_track = self.announce_new_track(&live_data, mouse_is_over_island);
         let claude_needs_the_user =
             live_data.get_has_claude_headline() && live_data.get_claude_headline() == ClaudeActivity::WaitingForYou;
         let surroundings = Surroundings {
             pointer_on_window: mouse_is_over_island,
             pointer_at_screen_edge: self.pointer_at_screen_top_above_island(),
-            in_use: self.window.get_pinned() || self.window.get_file_drag_over() || claude_needs_the_user,
+            in_use: self.window.get_pinned()
+                || self.window.get_file_drag_over()
+                || claude_needs_the_user
+                || announcing_track,
         };
         let hidden = self.auto_hide.borrow_mut().update(surroundings, Instant::now());
         let in_view = self.arrived.get() && !hidden;
@@ -215,10 +227,36 @@ impl Island {
             self.window.set_in_view(in_view);
         }
 
-        let should_expand = in_view && (mouse_is_over_island || self.window.get_pinned());
+        // While a new song is shown, the mouse over it uses its buttons instead of opening the panel.
+        let should_expand = in_view && (self.window.get_pinned() || (mouse_is_over_island && !announcing_track));
         if self.window.get_expanded() != should_expand {
             self.window.set_expanded(should_expand);
         }
+    }
+
+    /// Shows the new song for a few seconds when the music changes (also when the island is
+    /// hidden by auto-hide: it comes down for it). Returns whether the song is being shown.
+    fn announce_new_track(&self, live_data: &LiveData, mouse_is_over_island: bool) -> bool {
+        let media = live_data.get_media();
+        let track = media
+            .available
+            .then(|| (media.title.to_string(), media.artist.to_string()));
+        let previous_track = self.last_track.replace(track.clone());
+        // Not when Vision starts (the first song seen is not a change), nor when music stops.
+        let song_changed = track.is_some() && previous_track.is_some() && track != previous_track;
+        let now = Instant::now();
+        if song_changed && self.arrived.get() {
+            self.announce_track_until.set(Some(now + TRACK_ANNOUNCEMENT_TIME));
+        }
+        // Keep it while the mouse is on it, so the buttons can be used.
+        if mouse_is_over_island && self.window.get_announcing_track() {
+            self.announce_track_until.set(Some(now + TRACK_ANNOUNCEMENT_TIME / 2));
+        }
+        let announcing = self.announce_track_until.get().is_some_and(|until| now < until);
+        if self.window.get_announcing_track() != announcing {
+            self.window.set_announcing_track(announcing);
+        }
+        announcing
     }
 
     /// Whether the mouse touches the top edge of the screen, within the width of the pill.

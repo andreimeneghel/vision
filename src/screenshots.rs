@@ -80,6 +80,9 @@ pub fn save_screenshots(folder: &Path) -> Result<()> {
 
     island.set_expanded(false);
     camera.save(&island_window, island_size, &folder.join("island-compact.png"))?;
+    island.set_announcing_track(true);
+    camera.save(&island_window, island_size, &folder.join("island-new-song.png"))?;
+    island.set_announcing_track(false);
     island.set_expanded(true);
     for (tab, file_name) in [
         (IslandTab::Home, "island-home.png"),
