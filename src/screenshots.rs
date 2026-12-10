@@ -71,7 +71,7 @@ pub fn save_screenshots(folder: &Path) -> Result<()> {
     island.global::<Theme>().set_data(dark_theme.clone());
     fill_live_data(&island.global::<LiveData>());
     island.set_shelf_files(ModelRc::new(VecModel::from(sample_shelf_files())));
-    island.set_arrived(true);
+    island.set_in_view(true);
     island.show()?;
     let island_size = (
         dark_theme.island_expanded_width + 48.0,
@@ -128,6 +128,7 @@ pub fn save_screenshots(folder: &Path) -> Result<()> {
     menu.set_hide_taskbar(true);
     menu.set_auto_hide_dock(true);
     menu.set_show_island(true);
+    menu.set_auto_hide_island(false);
     menu.set_start_with_windows(true);
     menu.set_update_version("0.2.0".into());
     menu.set_update_ready(true);

@@ -21,13 +21,13 @@
 // In release builds, do not open a console window next to the app.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod auto_hide;
 mod claude;
 mod claude_account;
 mod claude_setup;
 mod clipboard_history;
 mod countdown;
 mod dock;
-mod dock_auto_hide;
 mod dock_menu;
 mod file_shelf;
 mod installer;
@@ -303,6 +303,7 @@ impl App {
                 self.dock.set_items(&user_settings.dock.items);
                 self.dock.set_auto_hide(user_settings.auto_hide_dock);
                 self.island_enabled.set(user_settings.show_island);
+                self.island.set_auto_hide(user_settings.auto_hide_island);
                 self.show_or_hide_windows();
                 // Ignoring the error is fine: it only fails if the weather thread stopped.
                 let _ = self.weather_settings.send(user_settings.weather.clone());
@@ -343,6 +344,7 @@ impl App {
         window.set_hide_taskbar(current_settings.hide_windows_taskbar);
         window.set_auto_hide_dock(current_settings.auto_hide_dock);
         window.set_show_island(current_settings.show_island);
+        window.set_auto_hide_island(current_settings.auto_hide_island);
         window.set_start_with_windows(startup::is_enabled());
         window.set_island_pinned(self.island.is_pinned());
     }
@@ -417,9 +419,19 @@ fn connect_menu(app: &Rc<App>) {
     });
 
     let app_for_island = Rc::clone(app);
+    // The Island tile goes On -> Auto-hide -> Off -> On.
     window.on_show_island_toggled(move || {
-        let shown_now = app_for_island.menu.window().get_show_island();
-        app_for_island.change_setting("show_island", !shown_now);
+        let menu = app_for_island.menu.window();
+        let (show, auto_hide) = match (menu.get_show_island(), menu.get_auto_hide_island()) {
+            (true, false) => (true, true),
+            (true, true) => (false, false),
+            (false, _) => (true, false),
+        };
+        // Saved first so the island is never applied half-changed.
+        if let Err(error) = settings::save_setting("auto_hide_island", auto_hide) {
+            app_for_island.show_error("Could not save the setting", &error);
+        }
+        app_for_island.change_setting("show_island", show);
     });
 
     let app_for_startup = Rc::clone(app);

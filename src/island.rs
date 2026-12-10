@@ -3,23 +3,30 @@
 //!
 //! The island also receives files dragged onto it, for its Files tab (see `src/file_shelf.rs`).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
+use std::time::{Duration, Instant};
 
 use anyhow::Result;
 use slint::winit_030::winit::event::WindowEvent;
 use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint::{ComponentHandle, Image, ModelRc, VecModel};
 
+use crate::auto_hide::{AutoHide, Surroundings};
 use crate::file_shelf::{self, FileShelf};
 use crate::overlay::{InteractiveArea, Overlay, ScreenEdge};
-use crate::ui::{self, IslandWindow, ShelfFile, Theme, ThemeData};
-use crate::windows_api::{clipboard, icons, shell};
+use crate::ui::{self, ClaudeActivity, IslandWindow, LiveData, ShelfFile, Theme, ThemeData};
+use crate::windows_api::{clipboard, cursor, icons, screen, shell};
 
 /// Size of the file icons in the Files tab, in pixels.
 const FILE_ICON_PIXEL_SIZE: u32 = 64;
+/// How close to the top of the screen the mouse must be to bring a hidden island back, in
+/// physical pixels.
+const SCREEN_TOP_EDGE: i32 = 2;
+/// How long the island stays in view after the opening card, before auto-hide may take it away.
+const SHOWN_AFTER_ARRIVING: Duration = Duration::from_secs(3);
 
 pub struct Island {
     window: IslandWindow,
@@ -27,6 +34,9 @@ pub struct Island {
     shelf: RefCell<FileShelf>,
     /// Icons already loaded, by file. `None` when Windows had no icon.
     file_icons: RefCell<HashMap<PathBuf, Option<Image>>>,
+    auto_hide: RefCell<AutoHide>,
+    /// False until the opening card is gone (see `splash.rs`); the pill waits above the screen.
+    arrived: Cell<bool>,
 }
 
 impl Island {
@@ -36,6 +46,8 @@ impl Island {
             overlay: Overlay::new(ScreenEdge::Top),
             shelf: RefCell::default(),
             file_icons: RefCell::default(),
+            auto_hide: RefCell::new(AutoHide::new(Instant::now())),
+            arrived: Cell::new(false),
         });
         island.connect_file_shelf();
         Ok(island)
@@ -146,7 +158,15 @@ impl Island {
 
     /// Drops the pill in from above the screen, after the opening card.
     pub fn arrive(&self) {
-        self.window.set_arrived(true);
+        self.auto_hide
+            .borrow_mut()
+            .show_for(SHOWN_AFTER_ARRIVING, Instant::now());
+        self.arrived.set(true);
+    }
+
+    /// Turns auto-hide on or off (the `auto_hide_island` setting).
+    pub fn set_auto_hide(&self, enabled: bool) {
+        self.auto_hide.borrow_mut().set_enabled(enabled, Instant::now());
     }
 
     pub fn hide(&self) -> Result<()> {
@@ -181,9 +201,36 @@ impl Island {
         };
         let mouse_is_over_island = self.overlay.refresh(self.window.window(), interactive_area).is_some();
 
-        let should_expand = mouse_is_over_island || self.window.get_pinned();
+        let live_data = self.window.global::<LiveData>();
+        let claude_needs_the_user =
+            live_data.get_has_claude_headline() && live_data.get_claude_headline() == ClaudeActivity::WaitingForYou;
+        let surroundings = Surroundings {
+            pointer_on_window: mouse_is_over_island,
+            pointer_at_screen_edge: self.pointer_at_screen_top_above_island(),
+            in_use: self.window.get_pinned() || self.window.get_file_drag_over() || claude_needs_the_user,
+        };
+        let hidden = self.auto_hide.borrow_mut().update(surroundings, Instant::now());
+        let in_view = self.arrived.get() && !hidden;
+        if self.window.get_in_view() != in_view {
+            self.window.set_in_view(in_view);
+        }
+
+        let should_expand = in_view && (mouse_is_over_island || self.window.get_pinned());
         if self.window.get_expanded() != should_expand {
             self.window.set_expanded(should_expand);
         }
+    }
+
+    /// Whether the mouse touches the top edge of the screen, within the width of the pill.
+    fn pointer_at_screen_top_above_island(&self) -> bool {
+        let (Some(cursor), Some(work_area)) = (cursor::cursor_position(), screen::main_screen_work_area()) else {
+            return false;
+        };
+        let window = self.window.window();
+        let scale_factor = window.scale_factor();
+        let pill_left = window.position().x as f32 + self.window.get_interactive_x() * scale_factor;
+        let pill_right = pill_left + self.window.get_interactive_width() * scale_factor;
+        let cursor_x = cursor.x as f32;
+        cursor.y <= work_area.top + SCREEN_TOP_EDGE && cursor_x >= pill_left && cursor_x < pill_right
     }
 }

@@ -69,6 +69,7 @@ export component MenuWindow inherits Window {
     in property <bool> hide-taskbar;
     in property <bool> auto-hide-dock;
     in property <bool> show-island;
+    in property <bool> auto-hide-island;
     in property <bool> start-with-windows;
     in property <bool> island-pinned;
     // A newer Vision: its version, or empty when there is none. When `update-ready` is true it is
@@ -228,7 +229,7 @@ export component MenuWindow inherits Window {
                         // "TV monitor"
                         glyph: "\u{E7F4}";
                         label: "Island";
-                        detail: show-island ? "On" : "Off";
+                        detail: !show-island ? "Off" : auto-hide-island ? "Auto-hide" : "On";
                         on: show-island;
                         background: tile-background;
                         text-color: text-color;

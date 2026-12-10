@@ -948,8 +948,9 @@ export component IslandWindow inherits Window {
 
     // Set by Rust when the mouse is over the pill, or when the island is pinned open.
     in property <bool> expanded: false;
-    // False until the opening card is gone (src/splash.rs): the pill waits above the screen.
-    in property <bool> arrived: false;
+    // False while the pill waits above the screen: before the opening card is gone
+    // (src/splash.rs), and while auto-hide keeps it away (src/auto_hide.rs). Set by Rust.
+    in property <bool> in-view: false;
     // Keeps the panel open even when the mouse leaves. Changed by the pin button or the tray menu.
     in-out property <bool> pinned: false;
     // A short message, shown in the expanded panel (for example a settings error).
@@ -993,11 +994,12 @@ export component IslandWindow inherits Window {
     out property <length> interactive-x: (root.width - target-width) / 2;
     out property <length> interactive-y: 0px;
     out property <length> interactive-width: target-width;
-    out property <length> interactive-height: target-height;
+    // A hidden island receives no clicks: the windows behind it can be used.
+    out property <length> interactive-height: in-view ? target-height : 0px;
 
     pill := Rectangle {
         x: (root.width - self.width) / 2;
-        y: arrived ? 0px : -self.height - 30px;
+        y: in-view ? 0px : -self.height - 30px;
         animate y { duration: 320ms; easing: ease-out; }
         width: target-width;
         height: target-height;

@@ -16,7 +16,7 @@ use slint::winit_030::winit::event::WindowEvent;
 use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint::{ComponentHandle, Model, PhysicalPosition, VecModel};
 
-use crate::dock_auto_hide::{AutoHide, Surroundings};
+use crate::auto_hide::{AutoHide, Surroundings};
 use crate::dock_menu::{DockMenu, DockMenuChoice};
 use crate::overlay::{InteractiveArea, Overlay, ScreenEdge};
 use crate::settings::{self, DockItemSettings};
@@ -236,9 +236,9 @@ impl Dock {
         }
 
         let surroundings = Surroundings {
-            pointer_on_dock: cursor_in_dock.is_some(),
-            pointer_at_screen_bottom: self.pointer_at_screen_bottom_below_dock(),
-            dock_is_in_use: something_is_dragged || self.menu.is_open(),
+            pointer_on_window: cursor_in_dock.is_some(),
+            pointer_at_screen_edge: self.pointer_at_screen_bottom_below_dock(),
+            in_use: something_is_dragged || self.menu.is_open(),
         };
         let slid_away = !self.arrived.get() || self.auto_hide.borrow_mut().update(surroundings, Instant::now());
         if self.window.get_slid_away() != slid_away {

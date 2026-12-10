@@ -18,6 +18,10 @@ auto_hide_dock = true
 # Show the Dynamic Island at the top of the screen.
 show_island = true
 
+# Slide the island up out of sight when the mouse leaves it. Touch the top of the screen to
+# bring it back. It also comes back by itself when Claude Code needs you.
+auto_hide_island = false
+
 # Install new versions of Vision by itself when they are published on GitHub. Vision asks
 # GitHub for the latest version number every few hours; nothing about you is sent. The new
 # version starts the next time Vision restarts (the menu has a button for it).

@@ -1,36 +1,37 @@
-//! Auto-hide for the dock, like on macOS: the dock slides down out of sight when the mouse
-//! leaves it, and comes back when the mouse touches the bottom of the screen below it.
+//! Auto-hide, like the dock on macOS: a window slides out of sight when the mouse leaves it, and
+//! comes back when the mouse touches the edge of the screen where it lives. Used by the dock
+//! (bottom edge) and the island (top edge).
 //!
-//! This file only decides *whether* the dock should be hidden; `dock.rs` measures the mouse
-//! and `ui/dock.slint` plays the slide animation.
+//! This file only decides *whether* the window should be hidden; `dock.rs` and `island.rs`
+//! measure the mouse, and the `.slint` files play the slide animation.
 
 use std::time::{Duration, Instant};
 
-/// How long the dock stays after the mouse leaves it, so passing over it quickly or
+/// How long the window stays after the mouse leaves it, so passing over it quickly or
 /// overshooting a little does not make it flicker.
 const HIDE_DELAY: Duration = Duration::from_millis(1200);
 
-/// What is happening around the dock at one moment.
+/// What is happening around the window at one moment.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Surroundings {
-    /// The mouse is over the visible dock.
-    pub pointer_on_dock: bool,
-    /// The mouse touches the bottom edge of the screen, below the dock.
-    pub pointer_at_screen_bottom: bool,
-    /// Something needs the dock to stay: its right-click menu is open, or an icon or a file
-    /// is being dragged.
-    pub dock_is_in_use: bool,
+    /// The mouse is over the visible window.
+    pub pointer_on_window: bool,
+    /// The mouse touches the edge of the screen, where the window is.
+    pub pointer_at_screen_edge: bool,
+    /// Something needs the window to stay: for the dock, its right-click menu is open or
+    /// something is being dragged; for the island, it is pinned or Claude needs the user.
+    pub in_use: bool,
 }
 
 pub struct AutoHide {
     enabled: bool,
     hidden: bool,
-    /// When the dock may hide, if nothing needs it until then.
+    /// When the window may hide, if nothing needs it until then.
     hide_at: Instant,
 }
 
 impl AutoHide {
-    /// Starts with auto-hide off and the dock shown.
+    /// Starts with auto-hide off and the window shown.
     pub fn new(now: Instant) -> Self {
         Self {
             enabled: false,
@@ -39,7 +40,7 @@ impl AutoHide {
         }
     }
 
-    /// Turns auto-hide on or off. When it is turned on, the dock stays for a moment first,
+    /// Turns auto-hide on or off. When it is turned on, the window stays for a moment first,
     /// so the user sees where it went.
     pub fn set_enabled(&mut self, enabled: bool, now: Instant) {
         if enabled && !self.enabled {
@@ -51,22 +52,22 @@ impl AutoHide {
         }
     }
 
-    /// Shows the dock and keeps it shown for at least `duration`, for example right after
+    /// Shows the window and keeps it shown for at least `duration`, for example right after
     /// Vision starts.
     pub fn show_for(&mut self, duration: Duration, now: Instant) {
         self.hidden = false;
         self.hide_at = now + duration;
     }
 
-    /// Returns whether the dock should be hidden now.
+    /// Returns whether the window should be hidden now.
     pub fn update(&mut self, surroundings: Surroundings, now: Instant) -> bool {
         if !self.enabled {
             return false;
         }
-        let needed = surroundings.dock_is_in_use
-            || surroundings.pointer_at_screen_bottom
-            // While hidden, the dock's area is empty screen: only the bottom edge brings it back.
-            || (surroundings.pointer_on_dock && !self.hidden);
+        let needed = surroundings.in_use
+            || surroundings.pointer_at_screen_edge
+            // While hidden, the window's area is empty screen: only the screen edge brings it back.
+            || (surroundings.pointer_on_window && !self.hidden);
         if needed {
             self.show_for(HIDE_DELAY, now);
         } else if now >= self.hide_at {
@@ -81,9 +82,9 @@ mod tests {
     use super::*;
 
     const NOBODY_AROUND: Surroundings = Surroundings {
-        pointer_on_dock: false,
-        pointer_at_screen_bottom: false,
-        dock_is_in_use: false,
+        pointer_on_window: false,
+        pointer_at_screen_edge: false,
+        in_use: false,
     };
 
     fn enabled_at(start: Instant) -> AutoHide {
@@ -112,43 +113,43 @@ mod tests {
         let start = Instant::now();
         let mut auto_hide = enabled_at(start);
         let later = start + HIDE_DELAY / 2;
-        let on_dock = Surroundings {
-            pointer_on_dock: true,
+        let on_window = Surroundings {
+            pointer_on_window: true,
             ..NOBODY_AROUND
         };
         let in_use = Surroundings {
-            dock_is_in_use: true,
+            in_use: true,
             ..NOBODY_AROUND
         };
-        assert!(!auto_hide.update(on_dock, later));
+        assert!(!auto_hide.update(on_window, later));
         assert!(!auto_hide.update(in_use, later + HIDE_DELAY / 2));
         assert!(!auto_hide.update(in_use, later + HIDE_DELAY * 5));
     }
 
     #[test]
-    fn comes_back_when_the_mouse_touches_the_bottom_of_the_screen() {
+    fn comes_back_when_the_mouse_touches_the_screen_edge() {
         let start = Instant::now();
         let mut auto_hide = enabled_at(start);
         let hidden_moment = start + HIDE_DELAY;
         assert!(auto_hide.update(NOBODY_AROUND, hidden_moment));
 
         let at_bottom = Surroundings {
-            pointer_at_screen_bottom: true,
+            pointer_at_screen_edge: true,
             ..NOBODY_AROUND
         };
         assert!(!auto_hide.update(at_bottom, hidden_moment + Duration::from_millis(16)));
     }
 
     #[test]
-    fn mouse_over_the_empty_place_of_a_hidden_dock_does_not_bring_it_back() {
+    fn mouse_over_the_empty_place_of_a_hidden_window_does_not_bring_it_back() {
         let start = Instant::now();
         let mut auto_hide = enabled_at(start);
         assert!(auto_hide.update(NOBODY_AROUND, start + HIDE_DELAY));
-        let on_dock = Surroundings {
-            pointer_on_dock: true,
+        let on_window = Surroundings {
+            pointer_on_window: true,
             ..NOBODY_AROUND
         };
-        assert!(auto_hide.update(on_dock, start + HIDE_DELAY * 2));
+        assert!(auto_hide.update(on_window, start + HIDE_DELAY * 2));
     }
 
     #[test]
@@ -161,7 +162,7 @@ mod tests {
     }
 
     #[test]
-    fn turning_it_off_shows_the_dock() {
+    fn turning_it_off_shows_the_window() {
         let start = Instant::now();
         let mut auto_hide = enabled_at(start);
         assert!(auto_hide.update(NOBODY_AROUND, start + HIDE_DELAY));
