@@ -5,7 +5,7 @@
 
 import { Theme } from "theme.slint";
 import { LiveData, NetworkConnection } from "live_data.slint";
-import { Artwork, ClaudeStar, FluentIcon, IconButton, ProgressRing, WeatherIcon } from "components.slint";
+import { Artwork, ClaudeStar, FluentIcon, IconButton, ProgressRing, WeatherIcon, WeatherSky } from "components.slint";
 
 // What every dock item does with the mouse: click, right-click, and drag to move it.
 export component DockItemTouchArea inherits TouchArea {
@@ -191,7 +191,15 @@ export component MusicWidget inherits WidgetTile {
 }
 
 export component WeatherWidget inherits WidgetTile {
-    background: @linear-gradient(160deg, #1E3A8A 0%, #0F172A 100%);
+    background: transparent;
+
+    WeatherSky {
+        width: root.width;
+        height: root.height;
+        border-radius: root.border-radius;
+        condition: LiveData.weather.condition;
+        is-day: LiveData.weather.is-day;
+    }
 
     HorizontalLayout {
         padding-left: root.height * 0.18;

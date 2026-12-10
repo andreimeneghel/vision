@@ -208,6 +208,7 @@ fn to_ui_weather(report: Option<&WeatherReport>) -> ui::WeatherInfo {
         feels_like: format_temperature(report.feels_like).into(),
         high: format_temperature(report.today_high).into(),
         low: format_temperature(report.today_low).into(),
+        is_day: report.is_day,
         condition: match report.condition {
             Condition::Clear => ui::WeatherCondition::Clear,
             Condition::PartlyCloudy => ui::WeatherCondition::PartlyCloudy,

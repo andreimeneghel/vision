@@ -343,6 +343,7 @@ fn fill_live_data(live_data: &LiveData) {
         high: "27°".into(),
         low: "18°".into(),
         condition: WeatherCondition::PartlyCloudy,
+        is_day: true,
     });
     live_data.set_system(SystemInfo {
         processor_usage: 0.32,

@@ -36,6 +36,8 @@ pub struct WeatherReport {
     pub today_high: f64,
     pub today_low: f64,
     pub condition: Condition,
+    /// False between sunset and sunrise in the city: the widget shows a night sky.
+    pub is_day: bool,
 }
 
 /// Starts the weather thread. Send the weather settings through the returned [`Sender`]
@@ -99,6 +101,13 @@ struct CurrentWeather {
     temperature_2m: f64,
     apparent_temperature: f64,
     weather_code: u8,
+    /// 1 during the day, 0 at night.
+    #[serde(default = "one")]
+    is_day: u8,
+}
+
+fn one() -> u8 {
+    1
 }
 
 #[derive(Deserialize)]
@@ -131,7 +140,7 @@ fn fetch_weather(agent: &ureq::Agent, city: &str, unit: TemperatureUnit) -> Resu
         .get("https://api.open-meteo.com/v1/forecast")
         .query("latitude", place.latitude.to_string())
         .query("longitude", place.longitude.to_string())
-        .query("current", "temperature_2m,apparent_temperature,weather_code")
+        .query("current", "temperature_2m,apparent_temperature,weather_code,is_day")
         .query("daily", "temperature_2m_max,temperature_2m_min")
         .query("temperature_unit", unit_name)
         .query("timezone", "auto")
@@ -149,6 +158,7 @@ fn fetch_weather(agent: &ureq::Agent, city: &str, unit: TemperatureUnit) -> Resu
         today_high: forecast.daily.temperature_2m_max.first().copied().unwrap_or_default(),
         today_low: forecast.daily.temperature_2m_min.first().copied().unwrap_or_default(),
         condition: condition_for_code(forecast.current.weather_code),
+        is_day: forecast.current.is_day != 0,
     })
 }
 

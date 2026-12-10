@@ -72,6 +72,8 @@ export struct WeatherInfo {
     high: string,
     low: string,
     condition: WeatherCondition,
+    // False between sunset and sunrise: the dock widget shows a night sky.
+    is-day: bool,
 }
 
 export enum NetworkConnection {
