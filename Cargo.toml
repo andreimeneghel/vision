@@ -1,6 +1,6 @@
 [package]
 name = "vision"
-version = "0.6.0"
+version = "0.6.1"
 edition = "2024"
 description = "A Dynamic Island and a macOS-style dock for Windows, written in Rust."
 license = "MIT"

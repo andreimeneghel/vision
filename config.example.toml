@@ -92,6 +92,9 @@ type = "calendar"
 type = "weather"
 
 [[dock.items]]
+type = "clock"
+
+[[dock.items]]
 type = "system"
 
 [[dock.items]]
