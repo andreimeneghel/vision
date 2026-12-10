@@ -46,6 +46,7 @@ mod tools;
 mod ui;
 mod updater;
 mod weather;
+mod window_previews;
 mod windows_api;
 
 use std::cell::Cell;

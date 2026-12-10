@@ -21,6 +21,7 @@ use crate::dock_menu::{DockMenu, DockMenuChoice};
 use crate::overlay::{InteractiveArea, Overlay, ScreenEdge};
 use crate::settings::{self, DockItemSettings};
 use crate::ui::{self, DockItem, DockItemKind, DockWindow, Theme, ThemeData};
+use crate::window_previews::{Hover, WindowPreviews};
 use crate::windows_api::running_apps::{self, RunningApp};
 use crate::windows_api::{cursor, icons, screen, shell};
 
@@ -78,6 +79,8 @@ pub struct Dock {
     window: DockWindow,
     overlay: Overlay,
     menu: Rc<DockMenu>,
+    /// Live pictures of an app's windows, shown while the mouse rests on its icon.
+    previews: Rc<WindowPreviews>,
     state: RefCell<DockState>,
     /// The rows shown by the user interface. Updated in place so unchanged items keep their animations.
     rows: Rc<VecModel<DockItem>>,
@@ -113,6 +116,7 @@ impl Dock {
             window,
             overlay: Overlay::new(ScreenEdge::Bottom),
             menu: DockMenu::new()?,
+            previews: WindowPreviews::new()?,
             state: RefCell::default(),
             rows,
             files_dragged_over: std::cell::Cell::new(false),
@@ -182,6 +186,7 @@ impl Dock {
     pub fn apply_theme(&self, theme: &ThemeData) {
         self.window.global::<Theme>().set_data(theme.clone());
         self.menu.apply_theme(theme);
+        self.previews.window().global::<Theme>().set_data(theme.clone());
         {
             let mut state = self.state.borrow_mut();
             state.icon_size = theme.dock_icon_size;
@@ -235,10 +240,17 @@ impl Dock {
             self.window.set_drop_indicator_x(indicator_x);
         }
 
+        let hover = if something_is_dragged || self.menu.is_open() {
+            None
+        } else {
+            self.open_app_under_pointer()
+        };
+        self.previews.update(hover);
+
         let surroundings = Surroundings {
             pointer_on_window: cursor_in_dock.is_some(),
             pointer_at_screen_edge: self.pointer_at_screen_bottom_below_dock(),
-            in_use: something_is_dragged || self.menu.is_open(),
+            in_use: something_is_dragged || self.menu.is_open() || self.previews.is_open(),
         };
         let slid_away = !self.arrived.get() || self.auto_hide.borrow_mut().update(surroundings, Instant::now());
         if self.window.get_slid_away() != slid_away {
@@ -272,6 +284,36 @@ impl Dock {
         let dock_right = dock_left + self.window.get_interactive_width() * scale_factor;
         let cursor_x = cursor.x as f32;
         cursor.y >= work_area.bottom - SCREEN_BOTTOM_EDGE && cursor_x >= dock_left && cursor_x < dock_right
+    }
+
+    /// The open app whose icon is under the mouse, when it has two or more windows (with one
+    /// window, clicking the icon already shows it).
+    fn open_app_under_pointer(&self) -> Option<Hover> {
+        if self.window.get_pointer_x() == POINTER_OUTSIDE {
+            return None;
+        }
+        let pointer_x = self.pointer_from_items_left();
+        let rows: Vec<DockItem> = self.rows.iter().collect();
+        let row = rows
+            .iter()
+            .position(|row| (pointer_x - row.resting_center_x).abs() <= row.resting_width / 2.0)?;
+        let app = match self.state.borrow().row_infos.get(row).map(|info| info.action.clone())? {
+            ClickAction::OpenOrActivate { running: Some(app), .. } | ClickAction::Activate(app) => app,
+            _ => return None,
+        };
+        if app.windows.len() < 2 {
+            return None;
+        }
+
+        let window = self.window.window();
+        let scale_factor = window.scale_factor();
+        let icon_center = self.window.get_items_left() + rows[row].resting_center_x;
+        Some(Hover {
+            app,
+            icon_center_x: window.position().x + (icon_center * scale_factor) as i32,
+            dock_top: window.position().y + (self.window.get_interactive_y() * scale_factor) as i32,
+            scale_factor,
+        })
     }
 
     /// The mouse position measured from the left edge of the first item.

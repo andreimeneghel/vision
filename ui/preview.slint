@@ -1,0 +1,89 @@
+// Window previews: shown above an app in the dock when the mouse rests on it. One card per
+// window, with its title, a close button and a live picture of the window.
+//
+// The pictures are not drawn here: Windows draws them on top of this window, inside the
+// rectangle each card leaves free (src/window_previews.rs reads the sizes below to place them).
+
+import { Theme } from "theme.slint";
+import { FluentIcon } from "components.slint";
+
+export struct WindowPreview {
+    title: string,
+}
+
+export component PreviewWindow inherits Window {
+    in property <[WindowPreview]> previews;
+    callback preview-clicked(int);
+    callback close-clicked(int);
+
+    // The layout, read by Rust to place the live pictures.
+    out property <length> outer-padding: 10px;
+    out property <length> card-width: 232px;
+    out property <length> card-spacing: 8px;
+    out property <length> picture-top: 34px;
+    out property <length> picture-inset: 8px;
+    out property <length> picture-height: 128px;
+    private property <length> card-height: picture-top + picture-height + picture-inset;
+
+    title: "Vision Previews";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    default-font-family: Theme.data.font-family;
+    width: 2 * outer-padding + max(1, previews.length) * card-width + max(0, previews.length - 1) * card-spacing;
+    height: 2 * outer-padding + card-height;
+
+    Rectangle {
+        border-radius: 16px;
+        background: Theme.data.dock-background;
+        border-width: 1px;
+        border-color: Theme.data.dock-border;
+    }
+
+    for preview[index] in previews: Rectangle {
+        x: outer-padding + index * (card-width + card-spacing);
+        y: outer-padding;
+        width: card-width;
+        height: card-height;
+        border-radius: 10px;
+        background: card-touch.has-hover ? Theme.data.dock-widget-background : transparent;
+        animate background { duration: 100ms; }
+
+        card-touch := TouchArea {
+            clicked => { root.preview-clicked(index); }
+        }
+
+        Text {
+            x: picture-inset + 2px;
+            y: 0px;
+            width: parent.width - 2 * picture-inset - 30px;
+            height: picture-top;
+            text: preview.title;
+            color: Theme.data.dock-widget-text;
+            font-size: 12px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        // Close button, in the title row (the picture covers everything below it).
+        Rectangle {
+            x: parent.width - self.width - picture-inset + 2px;
+            y: (picture-top - self.height) / 2;
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            background: close-touch.has-hover ? #E81123 : transparent;
+            opacity: card-touch.has-hover || close-touch.has-hover ? 1 : 0;
+
+            FluentIcon {
+                // "Cancel"
+                text: "\u{E711}";
+                font-size: 10px;
+                color: close-touch.has-hover ? white : Theme.data.dock-widget-text;
+            }
+            close-touch := TouchArea {
+                clicked => { root.close-clicked(index); }
+            }
+        }
+    }
+}

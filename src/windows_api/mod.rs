@@ -22,6 +22,7 @@ pub mod sound;
 pub mod startup;
 pub mod system;
 pub mod taskbar;
+pub mod thumbnails;
 
 /// An image in memory: `width * height` pixels, 4 bytes each (red, green, blue, alpha),
 /// with the colors already multiplied by alpha ("premultiplied"), row by row from the top.

@@ -19,6 +19,33 @@ use windows::core::{BOOL, PWSTR};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AppWindow(HWND);
 
+impl AppWindow {
+    pub fn title(self) -> String {
+        window_title(self.0)
+    }
+
+    /// Brings this window to the front, restoring it if it is minimized.
+    pub fn activate(self) {
+        // SAFETY: these calls accept any window handle; a closed window makes them do nothing.
+        unsafe {
+            if IsIconic(self.0).as_bool() {
+                let _ = ShowWindow(self.0, SW_RESTORE);
+            }
+            let _ = SetForegroundWindow(self.0);
+        }
+    }
+
+    /// Asks the window to close, like clicking its X.
+    pub fn close(self) {
+        // SAFETY: posting WM_CLOSE to any window handle is allowed; a closed window ignores it.
+        let _ = unsafe { PostMessageW(Some(self.0), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+    }
+
+    pub(super) fn handle(self) -> HWND {
+        self.0
+    }
+}
+
 /// One open app: the program file and its windows, front-most first.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RunningApp {
@@ -78,9 +105,8 @@ pub fn activate_or_minimize(app: &RunningApp) {
 
 /// Asks every window of the app to close, like clicking its X. The app may still ask to save first.
 pub fn close(app: &RunningApp) {
-    for AppWindow(window) in &app.windows {
-        // SAFETY: posting WM_CLOSE to any window handle is allowed; a closed window ignores it.
-        let _ = unsafe { PostMessageW(Some(*window), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+    for window in &app.windows {
+        window.close();
     }
 }
 

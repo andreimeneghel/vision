@@ -14,6 +14,7 @@ Thanks for helping! This page explains how the code is organized and the few rul
 | `src/dock_menu.rs` | The right-click menu of dock icons (`ui/dock_menu.slint`) |
 | `src/auto_hide.rs` | Decides when the dock slides away and comes back |
 | `src/splash.rs` | The opening card with the logo (`ui/splash.slint`) |
+| `src/window_previews.rs` | Live pictures of an app's windows above the dock (`ui/preview.slint`, `windows_api/thumbnails.rs`) |
 | `src/installer.rs` | `Vision-Setup.exe`: the installer window (`ui/setup.slint`) and `vision.exe uninstall` |
 | `src/claude_setup.rs` | Adds or removes Vision in Claude Code's `settings.json` (hooks and status line) |
 | `src/claude_account.rs` | The Claude tab's sign in / open Claude Code button |
