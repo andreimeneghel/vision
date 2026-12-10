@@ -25,8 +25,8 @@ pub struct Surroundings {
 pub struct AutoHide {
     enabled: bool,
     hidden: bool,
-    /// The last moment the dock was needed (mouse on it, at the screen bottom, or in use).
-    last_needed: Instant,
+    /// When the dock may hide, if nothing needs it until then.
+    hide_at: Instant,
 }
 
 impl AutoHide {
@@ -35,20 +35,27 @@ impl AutoHide {
         Self {
             enabled: false,
             hidden: false,
-            last_needed: now,
+            hide_at: now + HIDE_DELAY,
         }
     }
 
-    /// Turns auto-hide on or off. When it is turned on, the dock stays for `HIDE_DELAY`
-    /// first, so the user sees where it went.
+    /// Turns auto-hide on or off. When it is turned on, the dock stays for a moment first,
+    /// so the user sees where it went.
     pub fn set_enabled(&mut self, enabled: bool, now: Instant) {
         if enabled && !self.enabled {
-            self.last_needed = now;
+            self.show_for(HIDE_DELAY, now);
         }
         self.enabled = enabled;
         if !enabled {
             self.hidden = false;
         }
+    }
+
+    /// Shows the dock and keeps it shown for at least `duration`, for example right after
+    /// Vision starts.
+    pub fn show_for(&mut self, duration: Duration, now: Instant) {
+        self.hidden = false;
+        self.hide_at = now + duration;
     }
 
     /// Returns whether the dock should be hidden now.
@@ -61,9 +68,8 @@ impl AutoHide {
             // While hidden, the dock's area is empty screen: only the bottom edge brings it back.
             || (surroundings.pointer_on_dock && !self.hidden);
         if needed {
-            self.last_needed = now;
-            self.hidden = false;
-        } else if now.duration_since(self.last_needed) >= HIDE_DELAY {
+            self.show_for(HIDE_DELAY, now);
+        } else if now >= self.hide_at {
             self.hidden = true;
         }
         self.hidden
@@ -105,7 +111,7 @@ mod tests {
     fn stays_while_the_mouse_is_on_it_or_it_is_in_use() {
         let start = Instant::now();
         let mut auto_hide = enabled_at(start);
-        let later = start + HIDE_DELAY * 3;
+        let later = start + HIDE_DELAY / 2;
         let on_dock = Surroundings {
             pointer_on_dock: true,
             ..NOBODY_AROUND
@@ -115,7 +121,8 @@ mod tests {
             ..NOBODY_AROUND
         };
         assert!(!auto_hide.update(on_dock, later));
-        assert!(!auto_hide.update(in_use, later + HIDE_DELAY * 3));
+        assert!(!auto_hide.update(in_use, later + HIDE_DELAY / 2));
+        assert!(!auto_hide.update(in_use, later + HIDE_DELAY * 5));
     }
 
     #[test]
@@ -142,6 +149,15 @@ mod tests {
             ..NOBODY_AROUND
         };
         assert!(auto_hide.update(on_dock, start + HIDE_DELAY * 2));
+    }
+
+    #[test]
+    fn show_for_keeps_it_shown_for_that_long() {
+        let start = Instant::now();
+        let mut auto_hide = enabled_at(start);
+        auto_hide.show_for(Duration::from_secs(3), start);
+        assert!(!auto_hide.update(NOBODY_AROUND, start + Duration::from_secs(2)));
+        assert!(auto_hide.update(NOBODY_AROUND, start + Duration::from_secs(3)));
     }
 
     #[test]

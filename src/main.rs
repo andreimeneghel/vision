@@ -36,6 +36,7 @@ mod overlay;
 mod popup;
 mod screenshots;
 mod settings;
+mod splash;
 mod system_monitor;
 mod theme;
 mod tools;
@@ -181,8 +182,14 @@ fn run_app() -> Result<()> {
     app.dock.set_items(&settings::example_settings().dock.items);
     app.apply_user_settings();
 
-    app.dock.show()?;
+    // The island and the dock are shown already in place, but wait out of sight until the
+    // opening card is gone; then they slide in.
     app.show_or_hide_windows();
+    let app_for_opening = Rc::clone(&app);
+    splash::play(move || {
+        app_for_opening.dock.arrive();
+        app_for_opening.island.arrive();
+    })?;
 
     let tray = VisionTray::new()?;
     connect_tray(&tray, &app);

@@ -1,0 +1,97 @@
+// The card shown in the middle of the screen while Vision starts: the logo, the name and a
+// loading bar. Then it drops down and fades away, and the dock and the island slide in.
+// The timing is in src/splash.rs.
+//
+// The colors are fixed (not from the theme): the card shows before the user's theme is read.
+
+export component SplashWindow inherits Window {
+    // Space around the card for its shadow and for the drop at the end.
+    private property <length> margin: 40px;
+    private property <length> card-size: 200px;
+
+    // True once Rust has placed the window in the middle of the screen: the card fades in.
+    in property <bool> appeared;
+    // True when loading is done: the card drops down and fades out.
+    in property <bool> leaving;
+
+    title: "Vision";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    width: card-size + 2 * margin;
+    height: card-size + 2 * margin + 80px;
+
+    card := Rectangle {
+        x: margin;
+        y: margin + (leaving ? 80px : appeared ? 0px : 12px);
+        width: card-size;
+        height: card-size;
+        opacity: appeared && !leaving ? 1 : 0;
+        border-radius: 40px;
+        background: #1C1C1EF2;
+        border-width: 1px;
+        border-color: #FFFFFF1F;
+        drop-shadow-color: #00000080;
+        drop-shadow-blur: 30px;
+        drop-shadow-offset-y: 10px;
+        animate y { duration: leaving ? 380ms : 300ms; easing: leaving ? ease-in : ease-out; }
+        animate opacity { duration: leaving ? 380ms : 300ms; easing: ease-in-out; }
+
+        VerticalLayout {
+            alignment: center;
+            spacing: 14px;
+
+            // The logo: a black rounded square with the island pill inside.
+            HorizontalLayout {
+                alignment: center;
+
+                Rectangle {
+                    width: 76px;
+                    height: 76px;
+                    border-radius: 22px;
+                    background: #000000;
+                    border-width: 1px;
+                    border-color: #FFFFFF26;
+
+                    Rectangle {
+                        width: 44px;
+                        height: 14px;
+                        border-radius: 7px;
+                        background: #FFFFFF;
+                    }
+                }
+            }
+
+            Text {
+                text: "Vision";
+                horizontal-alignment: center;
+                color: #FFFFFF;
+                font-size: 20px;
+                font-weight: 600;
+            }
+
+            // Loading bar: a short highlight that slides back and forth.
+            HorizontalLayout {
+                alignment: center;
+
+                Rectangle {
+                    width: 96px;
+                    height: 4px;
+                    border-radius: 2px;
+                    background: #FFFFFF26;
+                    clip: true;
+
+                    Rectangle {
+                        // 0 to 1 and back, once per 1.2 seconds.
+                        private property <float> swing: (1 - cos(animation-tick() / 1200ms * 360deg)) / 2;
+                        x: (parent.width - self.width) * swing;
+                        width: 36px;
+                        height: parent.height;
+                        border-radius: 2px;
+                        background: #0A84FF;
+                    }
+                }
+            }
+        }
+    }
+}

@@ -76,6 +76,16 @@ impl Overlay {
         cursor_is_inside.then_some(cursor_in_window)
     }
 
+    /// Shows the window already at its screen edge. Without this, Windows first shows it
+    /// wherever it likes (often the middle of the screen) and it jumps on the next refresh.
+    pub fn show(&self, window: &slint::Window) -> Result<(), slint::PlatformError> {
+        self.keep_at_screen_edge(window);
+        window.show()?;
+        // The size is only final once the window is shown.
+        self.keep_at_screen_edge(window);
+        Ok(())
+    }
+
     fn keep_at_screen_edge(&self, window: &slint::Window) {
         let Some(work_area) = screen::main_screen_work_area() else {
             return;

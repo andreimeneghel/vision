@@ -12,6 +12,8 @@ Thanks for helping! This page explains how the code is organized and the few rul
 | `src/dock.rs` | The dock at the bottom of the screen |
 | `src/menu.rs` | The menu that opens when the tray icon is clicked (`ui/menu.slint`) |
 | `src/dock_menu.rs` | The right-click menu of dock icons (`ui/dock_menu.slint`) |
+| `src/dock_auto_hide.rs` | Decides when the dock slides away and comes back |
+| `src/splash.rs` | The opening card with the logo (`ui/splash.slint`) |
 | `src/popup.rs` | What both menus share: open above everything, close when clicking elsewhere |
 | `src/updater.rs` | Checks GitHub releases and installs new versions |
 | `src/screenshots.rs` | `vision.exe screenshots <folder>`: draws the README pictures with sample data |

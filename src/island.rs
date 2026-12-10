@@ -140,8 +140,13 @@ impl Island {
     }
 
     pub fn show(&self) -> Result<()> {
-        self.window.show()?;
+        self.overlay.show(self.window.window())?;
         Ok(())
+    }
+
+    /// Drops the pill in from above the screen, after the opening card.
+    pub fn arrive(&self) {
+        self.window.set_arrived(true);
     }
 
     pub fn hide(&self) -> Result<()> {

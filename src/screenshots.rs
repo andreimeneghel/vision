@@ -21,8 +21,8 @@ use crate::settings::{self, DockItemSettings};
 use crate::theme;
 use crate::ui::{
     self, ClaudeActivity, ClaudeLimit, ClaudeSession, ClaudeUsage, DateInfo, DockWindow, IslandTab, IslandWindow,
-    LiveData, MediaInfo, MenuWindow, NetworkConnection, ShelfFile, SystemInfo, Theme, ThemeData, TimerInfo, TimerState,
-    WeatherCondition, WeatherInfo,
+    LiveData, MediaInfo, MenuWindow, NetworkConnection, ShelfFile, SplashWindow, SystemInfo, Theme, ThemeData,
+    TimerInfo, TimerState, WeatherCondition, WeatherInfo,
 };
 use crate::windows_api::icons;
 
@@ -71,6 +71,7 @@ pub fn save_screenshots(folder: &Path) -> Result<()> {
     island.global::<Theme>().set_data(dark_theme.clone());
     fill_live_data(&island.global::<LiveData>());
     island.set_shelf_files(ModelRc::new(VecModel::from(sample_shelf_files())));
+    island.set_arrived(true);
     island.show()?;
     let island_size = (
         dark_theme.island_expanded_width + 48.0,
@@ -99,6 +100,7 @@ pub fn save_screenshots(folder: &Path) -> Result<()> {
         dock.global::<Theme>().set_data(dock_theme.clone());
         fill_live_data(&dock.global::<LiveData>());
         let items_width = fill_dock(&dock, dock_theme);
+        dock.set_slid_away(false);
         dock.show()?;
         let magnification = dock_theme.dock_icon_magnified_size - dock_theme.dock_icon_size;
         let dock_size = (
@@ -131,6 +133,13 @@ pub fn save_screenshots(folder: &Path) -> Result<()> {
     menu.set_update_ready(true);
     menu.show()?;
     camera.save(&menu_window, (340.0, 720.0), &folder.join("menu.png"))?;
+
+    // ---- Opening card ----
+    let splash = SplashWindow::new()?;
+    let splash_window = camera.window_of_last_component()?;
+    splash.set_appeared(true);
+    splash.show()?;
+    camera.save(&splash_window, (280.0, 360.0), &folder.join("opening.png"))?;
 
     Ok(())
 }

@@ -161,8 +161,9 @@ export component DockWindow inherits Window {
     in-out property <int> dragged-row: -1;
     // Where a dragged app or file would land, measured like `resting-center-x`; negative when nothing is dragged. Set by Rust.
     in property <length> drop-indicator-x: -1px;
-    // Auto-hide: true while the dock is slid down out of sight. Set by Rust (src/dock_auto_hide.rs).
-    in property <bool> slid-away;
+    // True while the dock is slid down out of sight: before the opening is over, and by
+    // auto-hide (src/dock_auto_hide.rs). Set by Rust.
+    in property <bool> slid-away: true;
     callback item-clicked(int);
     callback item-right-clicked(int);
     // An app was dragged and let go; Rust moves it to where the mouse is.

@@ -75,6 +75,8 @@ pub struct Dock {
     /// True while files are dragged over the dock from File Explorer.
     files_dragged_over: std::cell::Cell<bool>,
     auto_hide: RefCell<AutoHide>,
+    /// False until the opening card is gone (see `splash.rs`); the dock waits below the screen.
+    arrived: std::cell::Cell<bool>,
     report_error: Box<dyn Fn(&str)>,
 }
 
@@ -106,6 +108,7 @@ impl Dock {
             rows,
             files_dragged_over: std::cell::Cell::new(false),
             auto_hide: RefCell::new(AutoHide::new(Instant::now())),
+            arrived: std::cell::Cell::new(false),
             report_error: Box::new(report_error),
         });
         dock.connect_mouse_actions();
@@ -158,7 +161,7 @@ impl Dock {
     }
 
     pub fn show(&self) -> Result<()> {
-        self.window.show()?;
+        self.overlay.show(self.window.window())?;
         Ok(())
     }
 
@@ -228,10 +231,20 @@ impl Dock {
             pointer_at_screen_bottom: self.pointer_at_screen_bottom_below_dock(),
             dock_is_in_use: something_is_dragged || self.menu.is_open(),
         };
-        let slid_away = self.auto_hide.borrow_mut().update(surroundings, Instant::now());
+        let slid_away = !self.arrived.get() || self.auto_hide.borrow_mut().update(surroundings, Instant::now());
         if self.window.get_slid_away() != slid_away {
             self.window.set_slid_away(slid_away);
         }
+    }
+
+    /// Slides the dock up from below the screen, and keeps it there for a moment before
+    /// auto-hide may take it away.
+    pub fn arrive(&self) {
+        const SHOWN_AFTER_ARRIVING: std::time::Duration = std::time::Duration::from_secs(3);
+        self.auto_hide
+            .borrow_mut()
+            .show_for(SHOWN_AFTER_ARRIVING, Instant::now());
+        self.arrived.set(true);
     }
 
     /// Turns auto-hide on or off (the `auto_hide_dock` setting).
