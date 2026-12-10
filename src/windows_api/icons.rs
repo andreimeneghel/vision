@@ -169,14 +169,28 @@ fn read_bitmap_pixels(bitmap: HBITMAP) -> Option<ImagePixels> {
     })
 }
 
-/// Windows stores pixels as blue, green, red, alpha; Slint wants red, green, blue, alpha.
+/// Windows stores pixels as blue, green, red, alpha; Slint wants red, green, blue, alpha,
+/// with each color already multiplied by the alpha ("premultiplied").
+///
+/// The shell returns some icons premultiplied and others not. In a premultiplied picture no
+/// color can be brighter than its alpha, so a single brighter pixel shows the colors still
+/// need multiplying; without this, the soft edges of those icons turn into colored fringes.
 /// Old icons without transparency have alpha 0 everywhere: those are made fully opaque.
 fn convert_bgra_to_rgba(pixels: &mut [u8]) {
-    let has_transparency_information = pixels.as_chunks::<4>().0.iter().any(|pixel| pixel[3] != 0);
-    for pixel in pixels.as_chunks_mut::<4>().0 {
+    let pixels = pixels.as_chunks_mut::<4>().0;
+    let has_transparency_information = pixels.iter().any(|pixel| pixel[3] != 0);
+    let is_premultiplied = pixels
+        .iter()
+        .all(|pixel| pixel[..3].iter().all(|&color| color <= pixel[3]));
+    for pixel in pixels {
         pixel.swap(0, 2);
         if !has_transparency_information {
             pixel[3] = 255;
+        } else if !is_premultiplied {
+            let alpha = u16::from(pixel[3]);
+            for color in &mut pixel[..3] {
+                *color = (u16::from(*color) * alpha / 255) as u8;
+            }
         }
     }
 }
@@ -184,6 +198,21 @@ fn convert_bgra_to_rgba(pixels: &mut [u8]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn multiplies_colors_that_are_not_premultiplied() {
+        // Half-transparent white, stored without premultiplying: becomes half-bright white.
+        let mut pixels = vec![255, 255, 255, 128];
+        convert_bgra_to_rgba(&mut pixels);
+        assert_eq!(pixels, vec![128, 128, 128, 128]);
+    }
+
+    #[test]
+    fn keeps_premultiplied_colors() {
+        let mut pixels = vec![10, 20, 30, 128];
+        convert_bgra_to_rgba(&mut pixels);
+        assert_eq!(pixels, vec![30, 20, 10, 128]);
+    }
 
     #[test]
     fn swaps_blue_and_red() {

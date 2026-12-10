@@ -32,12 +32,14 @@ keep it open.
 
 | | |
 | --- | --- |
-| <img src="docs/screenshots/island-music.png" alt="Music tab"> | <img src="docs/screenshots/island-claude.png" alt="Claude tab"> |
-| **Music.** Album art, play / pause / next / previous and volume, for any app that plays media (Spotify, browsers, Media Player...). | **Claude.** How much of your 5-hour and weekly limits is used, and every Claude Code session with how full its conversation is. |
-| <img src="docs/screenshots/island-timer.png" alt="Timer tab"> | <img src="docs/screenshots/island-files.png" alt="Files tab"> |
-| **Timer.** 1 to 60 minutes (25 is one pomodoro). The small island counts down and a sound plays at the end. | **Files.** Drop files on the island to keep them at hand: open them, copy them to paste anywhere, or show them in their folder. |
-| <img src="docs/screenshots/island-clipboard.png" alt="Clipboard tab"> | |
-| **Clipboard.** The last texts you copied; click one to copy it again. Kept in memory only, and what password managers mark as private is never recorded. | Quick buttons on every tab: **microphone** on/off, **pin** the panel open, **lock** the computer, and the **Vision menu**. |
+| <img src="docs/screenshots/island-home.png" alt="Home tab"> | <img src="docs/screenshots/island-music.png" alt="Music tab"> |
+| **Home.** Weather, clock and volume, the timer, processor, memory and network, what is playing and your Claude usage, all at once. | **Music.** Album art, play / pause / next / previous and volume, for any app that plays media (Spotify, browsers, Media Player...). |
+| <img src="docs/screenshots/island-claude.png" alt="Claude tab"> | <img src="docs/screenshots/island-timer.png" alt="Timer tab"> |
+| **Claude.** How much of your 5-hour and weekly limits is used, and every Claude Code session with how full its conversation is. | **Timer.** 1 to 60 minutes (25 is one pomodoro). The small island counts down and a sound plays at the end. |
+| <img src="docs/screenshots/island-files.png" alt="Files tab"> | <img src="docs/screenshots/island-clipboard.png" alt="Clipboard tab"> |
+| **Files.** Drop files on the island to keep them at hand: open them, copy them to paste anywhere, or show them in their folder. | **Clipboard.** The last texts you copied; click one to copy it again. Kept in memory only, and what password managers mark as private is never recorded. |
+
+Every tab also has quick buttons: **microphone** on/off, **pin** the panel open, **lock** the computer, and the **Vision menu**.
 
 ### The dock
 

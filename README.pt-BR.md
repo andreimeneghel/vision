@@ -32,12 +32,14 @@ abas. Fixe para ela ficar aberta.
 
 | | |
 | --- | --- |
-| <img src="docs/screenshots/island-music.png" alt="Aba Música"> | <img src="docs/screenshots/island-claude.png" alt="Aba Claude"> |
-| **Música.** Capa do álbum, tocar / pausar / próxima / anterior e volume, para qualquer app que toca mídia (Spotify, navegadores, Media Player...). | **Claude.** Quanto dos seus limites de 5 horas e da semana já foi usado, e cada sessão do Claude Code com o quanto a conversa já está cheia. |
-| <img src="docs/screenshots/island-timer.png" alt="Aba Timer"> | <img src="docs/screenshots/island-files.png" alt="Aba Arquivos"> |
-| **Timer.** De 1 a 60 minutos (25 é um pomodoro). A ilha pequena faz a contagem e toca um som no fim. | **Arquivos.** Solte arquivos na ilha para deixá-los à mão: abra, copie para colar em qualquer lugar ou mostre na pasta. |
-| <img src="docs/screenshots/island-clipboard.png" alt="Aba Área de transferência"> | |
-| **Área de transferência.** Os últimos textos copiados; clique em um para copiar de novo. Fica só na memória, e o que os gerenciadores de senha marcam como privado nunca é guardado. | Botões rápidos em todas as abas: **microfone** liga/desliga, **fixar** o painel aberto, **bloquear** o computador e o **menu do Vision**. |
+| <img src="docs/screenshots/island-home.png" alt="Aba Início"> | <img src="docs/screenshots/island-music.png" alt="Aba Música"> |
+| **Início.** Clima, relógio e volume, o timer, processador, memória e internet, o que está tocando e o seu uso do Claude, tudo de uma vez. | **Música.** Capa do álbum, tocar / pausar / próxima / anterior e volume, para qualquer app que toca mídia (Spotify, navegadores, Media Player...). |
+| <img src="docs/screenshots/island-claude.png" alt="Aba Claude"> | <img src="docs/screenshots/island-timer.png" alt="Aba Timer"> |
+| **Claude.** Quanto dos seus limites de 5 horas e da semana já foi usado, e cada sessão do Claude Code com o quanto a conversa já está cheia. | **Timer.** De 1 a 60 minutos (25 é um pomodoro). A ilha pequena faz a contagem e toca um som no fim. |
+| <img src="docs/screenshots/island-files.png" alt="Aba Arquivos"> | <img src="docs/screenshots/island-clipboard.png" alt="Aba Área de transferência"> |
+| **Arquivos.** Solte arquivos na ilha para deixá-los à mão: abra, copie para colar em qualquer lugar ou mostre na pasta. | **Área de transferência.** Os últimos textos copiados; clique em um para copiar de novo. Fica só na memória, e o que os gerenciadores de senha marcam como privado nunca é guardado. |
+
+Todas as abas também têm botões rápidos: **microfone** liga/desliga, **fixar** o painel aberto, **bloquear** o computador e o **menu do Vision**.
 
 ### O dock
 
