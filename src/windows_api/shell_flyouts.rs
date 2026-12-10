@@ -19,7 +19,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{BOOL, PCWSTR, w};
 
-use super::{cursor, keyboard, running_apps, screen};
+use super::{cursor, keyboard, running_apps, screen, taskbar};
 
 /// Window class names of the hidden icons panel: Windows 11, then Windows 10.
 const HIDDEN_ICONS_CLASSES: [PCWSTR; 2] = [
@@ -36,6 +36,8 @@ const MAX_PANEL_SCREEN_SHARE: f32 = 0.6;
 const WAIT_FOR_PANEL: Duration = Duration::from_millis(1500);
 /// Windows may place the panel again while it animates in, so we keep it in place this long.
 const KEEP_IN_PLACE: Duration = Duration::from_millis(400);
+/// How long Windows + B may take to move the focus to the taskbar.
+const WAIT_FOR_TASKBAR_FOCUS: Duration = Duration::from_millis(800);
 const CHECK_EVERY: Duration = Duration::from_millis(10);
 /// Distance between the mouse and the bottom of the panel, in logical pixels: enough to clear the dock.
 const SPACE_ABOVE_MOUSE: i32 = 44;
@@ -47,38 +49,53 @@ enum Panel {
 }
 
 /// Opens the hidden tray icons above the mouse cursor.
+///
+/// Windows + B moves the focus to the "^" button and Enter opens it. Enter is only pressed
+/// once the taskbar really has the focus: on a slow computer the focus takes a moment, and an
+/// early Enter would go to the app the user is working in.
 pub fn open_hidden_icons_above_cursor() {
     let anchor = cursor::cursor_position();
-    keyboard::open_hidden_tray_icons();
-    keep_panel_above(Panel::HiddenIcons, anchor);
+    keyboard::focus_notification_area();
+    // Waiting must not freeze the dock, so it happens on its own short-lived thread.
+    thread::spawn(move || {
+        let started = Instant::now();
+        while !taskbar::has_keyboard_focus() {
+            if started.elapsed() > WAIT_FOR_TASKBAR_FOCUS {
+                eprintln!("The taskbar did not take the focus; the hidden icons were not opened.");
+                return;
+            }
+            thread::sleep(CHECK_EVERY);
+        }
+        keyboard::press_enter();
+        keep_panel_above(Panel::HiddenIcons, anchor);
+    });
 }
 
 /// Opens Quick Settings (Wi-Fi, sound...) above the mouse cursor.
 pub fn open_quick_settings_above_cursor() {
     let anchor = cursor::cursor_position();
     keyboard::open_quick_settings();
-    keep_panel_above(Panel::QuickSettings, anchor);
+    thread::spawn(move || keep_panel_above(Panel::QuickSettings, anchor));
 }
 
+/// Waits for the panel to open and keeps it above `anchor` for a moment (Windows tries to put
+/// it back in its usual place). Blocks: call it on a short-lived thread, never the UI thread.
 fn keep_panel_above(panel: Panel, anchor: Option<PhysicalPosition>) {
     let Some(anchor) = anchor else {
         return;
     };
-    // Waiting must not freeze the dock, so it happens on its own short-lived thread.
-    thread::spawn(move || {
-        let started = Instant::now();
-        let mut first_seen: Option<Instant> = None;
-        while started.elapsed() < WAIT_FOR_PANEL {
-            if let Some(window) = find_panel(panel) {
-                place_above(window, anchor);
-                let first_seen = *first_seen.get_or_insert_with(Instant::now);
-                if first_seen.elapsed() > KEEP_IN_PLACE {
-                    return;
-                }
+    let started = Instant::now();
+    let mut first_seen: Option<Instant> = None;
+    while started.elapsed() < WAIT_FOR_PANEL {
+        if let Some(window) = find_panel(panel) {
+            place_above(window, anchor);
+            let first_seen = *first_seen.get_or_insert_with(Instant::now);
+            if first_seen.elapsed() > KEEP_IN_PLACE {
+                return;
             }
-            thread::sleep(CHECK_EVERY);
         }
-    });
+        thread::sleep(CHECK_EVERY);
+    }
 }
 
 fn find_panel(panel: Panel) -> Option<HWND> {

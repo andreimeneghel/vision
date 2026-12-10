@@ -11,7 +11,7 @@
 // window should receive mouse clicks; everywhere else, clicks go to the apps below.
 
 import { Theme } from "theme.slint";
-import { LiveData, ClaudeActivity, TimerState } from "live_data.slint";
+import { LiveData, ClaudeAccountState, ClaudeActivity, TimerState } from "live_data.slint";
 import {
     Artwork, Chip, ClaudeStar, FluentIcon, IconButton, ProgressRing, Slider, SoundBars, UsageBar, WeatherIcon,
 } from "components.slint";
@@ -464,6 +464,28 @@ component ClaudeTab {
                 color: Theme.data.island-text-secondary;
                 font-size: 11px;
                 font-weight: 600;
+            }
+
+            if LiveData.claude-account != ClaudeAccountState.checking: HorizontalLayout {
+                spacing: 8px;
+
+                Text {
+                    text: LiveData.claude-account == ClaudeAccountState.signed-in
+                        ? (LiveData.claude-plan == "" ? "Signed in" : "Signed in · " + LiveData.claude-plan)
+                        : LiveData.claude-account == ClaudeAccountState.signed-out ? "Not signed in" : "Claude Code is not installed";
+                    color: Theme.data.island-text-secondary;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    overflow: elide;
+                }
+                Chip {
+                    text: LiveData.claude-account == ClaudeAccountState.signed-in ? "Open Claude Code"
+                        : LiveData.claude-account == ClaudeAccountState.signed-out ? "Sign in" : "Get Claude Code";
+                    // The button to press stands out when something is missing.
+                    selected: LiveData.claude-account != ClaudeAccountState.signed-in;
+                    clicked => { LiveData.claude-account-button(); }
+                }
             }
 
             if LiveData.claude-sessions.length == 0: Text {

@@ -11,6 +11,7 @@ use std::sync::mpsc::Sender;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use crate::claude::{self, ClaudeActivity, LimitWindow, SessionStatus, UsageLimits};
+use crate::claude_account::{AccountState, ButtonClicked};
 use crate::clipboard_history;
 use crate::countdown::{CountdownState, format_remaining};
 use crate::media::{MediaCommand, MediaUpdate};
@@ -83,6 +84,18 @@ impl LiveDataWriter {
         });
     }
 
+    pub fn show_claude_account(&self, account: AccountState) {
+        self.update(move |live_data| {
+            let (state, plan) = match &account {
+                AccountState::NotInstalled => (ui::ClaudeAccountState::NotInstalled, ""),
+                AccountState::SignedOut => (ui::ClaudeAccountState::SignedOut, ""),
+                AccountState::SignedIn { plan } => (ui::ClaudeAccountState::SignedIn, plan.as_str()),
+            };
+            live_data.set_claude_account(state);
+            live_data.set_claude_plan(plan.into());
+        });
+    }
+
     pub fn show_timer(&self, timer: TimerDisplay) {
         self.update(move |live_data| {
             live_data.set_timer(ui::TimerInfo {
@@ -131,7 +144,11 @@ impl LiveDataWriter {
 /// Connects the `LiveData` buttons of one window to their actions.
 ///
 /// The timer and clipboard buttons are connected by `src/tools.rs`, which owns their state.
-pub fn connect_actions(live_data: &LiveData, media_commands: Sender<MediaCommand>) {
+pub fn connect_actions(
+    live_data: &LiveData,
+    media_commands: Sender<MediaCommand>,
+    claude_account_clicks: Sender<ButtonClicked>,
+) {
     // If the media thread stopped, the buttons simply do nothing: ignoring send errors is fine.
     let commands = media_commands.clone();
     live_data.on_media_play_pause(move || {
@@ -156,6 +173,10 @@ pub fn connect_actions(live_data: &LiveData, media_commands: Sender<MediaCommand
         }
     });
     live_data.on_lock_computer(session::lock_computer);
+    // If the account thread stopped, the button simply does nothing.
+    live_data.on_claude_account_button(move || {
+        let _ = claude_account_clicks.send(ButtonClicked);
+    });
 
     live_data.on_set_volume(|percent| audio::set_speaker_volume(u8::try_from(percent.clamp(0, 100)).unwrap_or(0)));
     live_data.on_toggle_mute(audio::toggle_speaker_mute);

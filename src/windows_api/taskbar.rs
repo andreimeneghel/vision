@@ -57,6 +57,13 @@ pub fn show_taskbar() {
 /// Hides the taskbar again if Windows showed it (the mouse touched the bottom of the screen).
 /// Does nothing unless [`hide_taskbar`] hid it, and leaves it alone while the user is using it
 /// (for example while the dock opens the hidden tray icons, which needs the taskbar for a moment).
+/// Whether the taskbar is the window receiving the keyboard (for example after Windows + B).
+pub fn has_keyboard_focus() -> bool {
+    // SAFETY: no parameters; returns the window the user is working in.
+    let foreground_window = unsafe { GetForegroundWindow() };
+    all_taskbars().contains(&foreground_window)
+}
+
 pub fn keep_hidden() {
     let we_hid_it = ORIGINAL_TASKBAR_STATE
         .lock()

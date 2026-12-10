@@ -23,10 +23,12 @@ pub fn open_calendar() {
     press_keys(&[VK_LWIN, VK_N]);
 }
 
-/// Opens the hidden tray icons: Windows + B moves the focus to the "^" button of the
-/// notification area, and Enter opens it.
-pub fn open_hidden_tray_icons() {
+/// Windows + B: moves the keyboard focus to the "^" button of the notification area.
+pub fn focus_notification_area() {
     press_keys(&[VK_LWIN, VK_B]);
+}
+
+pub fn press_enter() {
     press_keys(&[VK_RETURN]);
 }
 

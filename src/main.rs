@@ -22,6 +22,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod claude;
+mod claude_account;
 mod clipboard_history;
 mod countdown;
 mod dock;
@@ -141,6 +142,9 @@ fn run_app() -> Result<()> {
     // Background work: media and weather report back through `live_data`.
     let live_data_for_media = live_data.clone();
     let media_commands = media::start_watching(move |update| live_data_for_media.show_media(update));
+    let live_data_for_account = live_data.clone();
+    let claude_account_clicks =
+        claude_account::start_watching(move |account| live_data_for_account.show_claude_account(account));
     let live_data_for_weather = live_data.clone();
     let weather_settings = weather::start_watching(move |report| live_data_for_weather.show_weather(report));
 
@@ -162,7 +166,7 @@ fn run_app() -> Result<()> {
         dock.window().global::<LiveData>(),
         menu.window().global::<LiveData>(),
     ] {
-        live_data::connect_actions(&window_live_data, media_commands.clone());
+        live_data::connect_actions(&window_live_data, media_commands.clone(), claude_account_clicks.clone());
         tools.connect(&window_live_data);
     }
 

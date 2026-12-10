@@ -27,6 +27,15 @@ export struct ClaudeLimit {
     resets-in: string,
 }
 
+// The Claude Code account, as the `claude` command reports it (src/claude_account.rs).
+export enum ClaudeAccountState {
+    // Not known yet: the button is not shown.
+    checking,
+    not-installed,
+    signed-out,
+    signed-in,
+}
+
 export struct ClaudeUsage {
     five-hour: ClaudeLimit,
     week: ClaudeLimit,
@@ -125,6 +134,9 @@ export global LiveData {
     in property <bool> has-claude-headline;
     in property <ClaudeActivity> claude-headline;
     in property <ClaudeUsage> claude-usage;
+    in property <ClaudeAccountState> claude-account;
+    // "Pro", "Max", "API"... or empty. Only meaningful when signed in.
+    in property <string> claude-plan;
     in property <TimerInfo> timer;
     // The last texts the user copied, most recent first, shortened to one line each.
     in property <[string]> clipboard-items;
@@ -139,6 +151,8 @@ export global LiveData {
     callback open-start-menu();
     callback open-task-manager();
     callback lock-computer();
+    // Signs in to Claude Code, opens it, or shows where to get it, depending on `claude-account`.
+    callback claude-account-button();
 
     // 0 to 100.
     callback set-volume(int);

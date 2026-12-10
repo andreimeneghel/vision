@@ -20,7 +20,7 @@ use crate::dock;
 use crate::settings::{self, DockItemSettings};
 use crate::theme;
 use crate::ui::{
-    self, ClaudeActivity, ClaudeLimit, ClaudeSession, ClaudeUsage, DateInfo, DockWindow, IslandTab, IslandWindow,
+    self, ClaudeAccountState, ClaudeActivity, ClaudeLimit, ClaudeSession, ClaudeUsage, DateInfo, DockWindow, IslandTab, IslandWindow,
     LiveData, MediaInfo, MenuWindow, NetworkConnection, ShelfFile, SplashWindow, SystemInfo, Theme, ThemeData,
     TimerInfo, TimerState, WeatherCondition, WeatherInfo,
 };
@@ -298,6 +298,8 @@ fn rounded_corner_alpha(x: f32, y: f32, width: f32, height: f32, radius: f32) ->
 
 /// Made-up information, the same in every window.
 fn fill_live_data(live_data: &LiveData) {
+    live_data.set_claude_account(ClaudeAccountState::SignedIn);
+    live_data.set_claude_plan("Max".into());
     live_data.set_date(DateInfo {
         time: "14:05".into(),
         weekday: "THU".into(),
