@@ -79,6 +79,10 @@ impl DockMenu {
         });
     }
 
+    pub fn is_open(&self) -> bool {
+        self.popup.is_open()
+    }
+
     pub fn close(&self) {
         self.popup.close(self.window.window());
     }

@@ -25,6 +25,7 @@ mod claude;
 mod clipboard_history;
 mod countdown;
 mod dock;
+mod dock_auto_hide;
 mod dock_menu;
 mod file_shelf;
 mod island;
@@ -171,6 +172,7 @@ fn run_app() -> Result<()> {
         weather_settings,
         update_commands,
         hidden_for_full_screen: Cell::new(false),
+        island_enabled: Cell::new(true),
     });
 
     // Start with the built-in look, then apply the user's settings on top of it.
@@ -179,8 +181,8 @@ fn run_app() -> Result<()> {
     app.dock.set_items(&settings::example_settings().dock.items);
     app.apply_user_settings();
 
-    app.island.show()?;
     app.dock.show()?;
+    app.show_or_hide_windows();
 
     let tray = VisionTray::new()?;
     connect_tray(&tray, &app);
@@ -247,6 +249,8 @@ struct App {
     update_commands: Sender<UpdateCommand>,
     /// True while the island and the dock are hidden because an app is in full screen.
     hidden_for_full_screen: Cell<bool>,
+    /// False when the user turned the island off (the `show_island` setting).
+    island_enabled: Cell<bool>,
 }
 
 impl App {
@@ -267,6 +271,9 @@ impl App {
             Ok((user_settings, user_theme)) => {
                 self.apply_theme(&user_theme.to_ui_theme());
                 self.dock.set_items(&user_settings.dock.items);
+                self.dock.set_auto_hide(user_settings.auto_hide_dock);
+                self.island_enabled.set(user_settings.show_island);
+                self.show_or_hide_windows();
                 // Ignoring the error is fine: it only fails if the weather thread stopped.
                 let _ = self.weather_settings.send(user_settings.weather.clone());
                 if user_settings.hide_windows_taskbar {
@@ -304,6 +311,8 @@ impl App {
         window.set_themes(ModelRc::new(VecModel::from(theme_names)));
         window.set_current_theme(current_settings.theme.as_str().into());
         window.set_hide_taskbar(current_settings.hide_windows_taskbar);
+        window.set_auto_hide_dock(current_settings.auto_hide_dock);
+        window.set_show_island(current_settings.show_island);
         window.set_start_with_windows(startup::is_enabled());
         window.set_island_pinned(self.island.is_pinned());
     }
@@ -320,16 +329,27 @@ impl App {
     /// Hides the island and the dock while a game, video or presentation fills the screen.
     fn hide_during_full_screen(&self) {
         let should_hide = screen::an_app_is_in_full_screen();
-        if self.hidden_for_full_screen.replace(should_hide) == should_hide {
-            return;
+        if self.hidden_for_full_screen.replace(should_hide) != should_hide {
+            self.show_or_hide_windows();
         }
-        let result = if should_hide {
-            self.island.hide().and_then(|()| self.dock.hide())
+    }
+
+    /// Shows the island and the dock, except while an app is in full screen. The island also
+    /// stays hidden when the user turned it off.
+    fn show_or_hide_windows(&self) {
+        let full_screen = self.hidden_for_full_screen.get();
+        let island_result = if self.island_enabled.get() && !full_screen {
+            self.island.show()
         } else {
-            self.island.show().and_then(|()| self.dock.show())
+            self.island.hide()
         };
-        if let Err(error) = result {
-            eprintln!("Could not show or hide Vision for a full screen app: {error:#}");
+        let dock_result = if full_screen {
+            self.dock.hide()
+        } else {
+            self.dock.show()
+        };
+        if let Err(error) = island_result.and(dock_result) {
+            eprintln!("Could not show or hide the island or the dock: {error:#}");
         }
     }
 }
@@ -358,6 +378,18 @@ fn connect_menu(app: &Rc<App>) {
     window.on_hide_taskbar_toggled(move || {
         let hidden_now = app_for_taskbar.menu.window().get_hide_taskbar();
         app_for_taskbar.change_setting("hide_windows_taskbar", !hidden_now);
+    });
+
+    let app_for_dock = Rc::clone(app);
+    window.on_auto_hide_dock_toggled(move || {
+        let auto_hide_now = app_for_dock.menu.window().get_auto_hide_dock();
+        app_for_dock.change_setting("auto_hide_dock", !auto_hide_now);
+    });
+
+    let app_for_island = Rc::clone(app);
+    window.on_show_island_toggled(move || {
+        let shown_now = app_for_island.menu.window().get_show_island();
+        app_for_island.change_setting("show_island", !shown_now);
     });
 
     let app_for_startup = Rc::clone(app);

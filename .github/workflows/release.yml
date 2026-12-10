@@ -10,6 +10,8 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  # Also a "Run workflow" button on the Actions page, for when a push did not start it.
+  workflow_dispatch:
 
 permissions:
   contents: write

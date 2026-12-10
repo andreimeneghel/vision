@@ -44,6 +44,8 @@ Every tab also has quick buttons: **microphone** on/off, **pin** the panel open,
 ### The dock
 
 - **Real Windows icons**, a dot under open apps, icons that grow under the mouse.
+- **Hides itself** like on macOS: it slides away when the mouse leaves and comes back when
+  the mouse touches the bottom of the screen (can be turned off).
 - **Drag to arrange**, like the taskbar: drag icons to reorder them, drag an open app to pin
   it, drag files or programs from File Explorer to pin them. Right-click an icon to pin,
   unpin or close it.
@@ -60,8 +62,9 @@ Every tab also has quick buttons: **microphone** on/off, **pin** the panel open,
 Click the Vision icon in the tray:
 
 - hide the Windows taskbar (it stays hidden even when the mouse touches the bottom);
+- auto-hide the dock, or keep it always shown;
+- turn the island on or off, or keep it open;
 - start with Windows;
-- keep the island open;
 - microphone and volume;
 - switch themes;
 - edit settings, reload, quit;

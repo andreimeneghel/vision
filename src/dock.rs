@@ -9,23 +9,28 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::Path;
 use std::rc::Rc;
+use std::time::Instant;
 
 use anyhow::Result;
 use slint::winit_030::winit::event::WindowEvent;
 use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint::{ComponentHandle, Model, PhysicalPosition, VecModel};
 
+use crate::dock_auto_hide::{AutoHide, Surroundings};
 use crate::dock_menu::{DockMenu, DockMenuChoice};
 use crate::overlay::{InteractiveArea, Overlay, ScreenEdge};
 use crate::settings::{self, DockItemSettings};
 use crate::ui::{self, DockItem, DockItemKind, DockWindow, Theme, ThemeData};
 use crate::windows_api::running_apps::{self, RunningApp};
-use crate::windows_api::{cursor, icons, shell};
+use crate::windows_api::{cursor, icons, screen, shell};
 
 /// Value of `pointer-x` meaning "the mouse is not over the dock" (see `ui/dock.slint`).
 const POINTER_OUTSIDE: f32 = -10000.0;
 /// Value of `drop-indicator-x` meaning "nothing is being dragged".
 const NO_DROP_INDICATOR: f32 = -1.0;
+/// How close to the bottom of the screen the mouse must be to bring a hidden dock back, in
+/// physical pixels. Small, so the dock does not pop up while using the bottom of other windows.
+const SCREEN_BOTTOM_EDGE: i32 = 2;
 /// Size of the icons we ask Windows for, in pixels. Bigger than the magnified icon so it stays
 /// sharp on high-DPI screens.
 const ICON_PIXEL_SIZE: u32 = 128;
@@ -69,6 +74,7 @@ pub struct Dock {
     rows: Rc<VecModel<DockItem>>,
     /// True while files are dragged over the dock from File Explorer.
     files_dragged_over: std::cell::Cell<bool>,
+    auto_hide: RefCell<AutoHide>,
     report_error: Box<dyn Fn(&str)>,
 }
 
@@ -99,6 +105,7 @@ impl Dock {
             state: RefCell::default(),
             rows,
             files_dragged_over: std::cell::Cell::new(false),
+            auto_hide: RefCell::new(AutoHide::new(Instant::now())),
             report_error: Box::new(report_error),
         });
         dock.connect_mouse_actions();
@@ -195,7 +202,8 @@ impl Dock {
             width: self.window.get_interactive_width(),
             height: self.window.get_interactive_height(),
         };
-        let pointer_x = match self.overlay.refresh(self.window.window(), interactive_area) {
+        let cursor_in_dock = self.overlay.refresh(self.window.window(), interactive_area);
+        let pointer_x = match cursor_in_dock {
             Some(cursor_in_window) => cursor_in_window.x,
             None => POINTER_OUTSIDE,
         };
@@ -214,6 +222,34 @@ impl Dock {
         if self.window.get_drop_indicator_x() != indicator_x {
             self.window.set_drop_indicator_x(indicator_x);
         }
+
+        let surroundings = Surroundings {
+            pointer_on_dock: cursor_in_dock.is_some(),
+            pointer_at_screen_bottom: self.pointer_at_screen_bottom_below_dock(),
+            dock_is_in_use: something_is_dragged || self.menu.is_open(),
+        };
+        let slid_away = self.auto_hide.borrow_mut().update(surroundings, Instant::now());
+        if self.window.get_slid_away() != slid_away {
+            self.window.set_slid_away(slid_away);
+        }
+    }
+
+    /// Turns auto-hide on or off (the `auto_hide_dock` setting).
+    pub fn set_auto_hide(&self, enabled: bool) {
+        self.auto_hide.borrow_mut().set_enabled(enabled, Instant::now());
+    }
+
+    /// Whether the mouse touches the bottom edge of the screen, within the width of the dock.
+    fn pointer_at_screen_bottom_below_dock(&self) -> bool {
+        let (Some(cursor), Some(work_area)) = (cursor::cursor_position(), screen::main_screen_work_area()) else {
+            return false;
+        };
+        let window = self.window.window();
+        let scale_factor = window.scale_factor();
+        let dock_left = window.position().x as f32 + self.window.get_interactive_x() * scale_factor;
+        let dock_right = dock_left + self.window.get_interactive_width() * scale_factor;
+        let cursor_x = cursor.x as f32;
+        cursor.y >= work_area.bottom - SCREEN_BOTTOM_EDGE && cursor_x >= dock_left && cursor_x < dock_right
     }
 
     /// The mouse position measured from the left edge of the first item.

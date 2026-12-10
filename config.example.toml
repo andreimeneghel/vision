@@ -11,6 +11,13 @@ theme = "dark"
 # If it ever stays hidden, start Vision and quit it from the tray icon, or restart Windows.
 hide_windows_taskbar = false
 
+# Slide the dock out of sight when the mouse leaves it, like on macOS. Touch the bottom of
+# the screen with the mouse to bring it back.
+auto_hide_dock = true
+
+# Show the Dynamic Island at the top of the screen.
+show_island = true
+
 # Install new versions of Vision by itself when they are published on GitHub. Vision asks
 # GitHub for the latest version number every few hours; nothing about you is sent. The new
 # version starts the next time Vision restarts (the menu has a button for it).

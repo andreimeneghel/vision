@@ -19,6 +19,13 @@ pub struct Settings {
     /// Hide the Windows taskbar while Vision is open (it comes back when Vision closes).
     #[serde(default)]
     pub hide_windows_taskbar: bool,
+    /// Slide the dock out of sight when the mouse leaves it; it comes back when the mouse
+    /// touches the bottom of the screen (see `src/dock_auto_hide.rs`).
+    #[serde(default = "yes")]
+    pub auto_hide_dock: bool,
+    /// Show the Dynamic Island at the top of the screen.
+    #[serde(default = "yes")]
+    pub show_island: bool,
     /// Download and install new versions of Vision from GitHub by itself (see `src/updater.rs`).
     #[serde(default = "yes")]
     pub auto_update: bool,

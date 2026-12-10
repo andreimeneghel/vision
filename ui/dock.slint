@@ -161,12 +161,17 @@ export component DockWindow inherits Window {
     in-out property <int> dragged-row: -1;
     // Where a dragged app or file would land, measured like `resting-center-x`; negative when nothing is dragged. Set by Rust.
     in property <length> drop-indicator-x: -1px;
+    // Auto-hide: true while the dock is slid down out of sight. Set by Rust (src/dock_auto_hide.rs).
+    in property <bool> slid-away;
     callback item-clicked(int);
     callback item-right-clicked(int);
     // An app was dragged and let go; Rust moves it to where the mouse is.
     callback item-drag-ended(int);
 
     private property <bool> pointer-inside: pointer-x > -1000px;
+    // How far the dock is moved down; the whole window height puts it fully below the screen.
+    private property <length> slide-offset: slid-away ? root.height : 0px;
+    animate slide-offset { duration: 220ms; easing: ease-in-out; }
     private property <length> resting-dock-width: items-width + 2 * dock-padding;
     // Where the first item starts when nothing is magnified.
     private property <length> resting-items-left: (root.width - resting-dock-width) / 2 + dock-padding;
@@ -182,7 +187,8 @@ export component DockWindow inherits Window {
     out property <length> interactive-x: background.x;
     out property <length> interactive-y: background.y - (pointer-inside ? magnification-height : 0px);
     out property <length> interactive-width: background.width;
-    out property <length> interactive-height: root.height - self.interactive-y;
+    // A hidden dock receives no clicks: the windows behind it can be used.
+    out property <length> interactive-height: slid-away ? 0px : root.height - self.interactive-y;
 
     title: "Vision Dock";
     no-frame: true;
@@ -206,7 +212,7 @@ export component DockWindow inherits Window {
         width: item-row.width;
         height: resting-dock-height;
         x: (root.width - self.width) / 2;
-        y: root.height - self.height - bottom-gap;
+        y: root.height - self.height - bottom-gap + slide-offset;
         background: Theme.data.dock-background;
         border-color: Theme.data.dock-border;
         border-width: 1px;

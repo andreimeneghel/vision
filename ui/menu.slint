@@ -59,6 +59,8 @@ export component MenuWindow inherits Window {
     in property <[string]> themes;
     in property <string> current-theme;
     in property <bool> hide-taskbar;
+    in property <bool> auto-hide-dock;
+    in property <bool> show-island;
     in property <bool> start-with-windows;
     in property <bool> island-pinned;
     // A newer Vision: its version, or empty when there is none. When `update-ready` is true it is
@@ -69,6 +71,8 @@ export component MenuWindow inherits Window {
 
     callback theme-chosen(string);
     callback hide-taskbar-toggled();
+    callback auto-hide-dock-toggled();
+    callback show-island-toggled();
     callback start-with-windows-toggled();
     callback island-pin-toggled();
     callback edit-settings();
@@ -207,6 +211,43 @@ export component MenuWindow inherits Window {
                         clicked => { root.hide-taskbar-toggled(); }
                     }
                     ToggleTile {
+                        // "View all"
+                        glyph: "\u{E8A9}";
+                        label: "Dock";
+                        detail: auto-hide-dock ? "Auto-hide" : "Always shown";
+                        on: auto-hide-dock;
+                        background: tile-background;
+                        text-color: text-color;
+                        secondary-text-color: secondary-text-color;
+                        clicked => { root.auto-hide-dock-toggled(); }
+                    }
+                }
+                Row {
+                    ToggleTile {
+                        // "TV monitor"
+                        glyph: "\u{E7F4}";
+                        label: "Island";
+                        detail: show-island ? "On" : "Off";
+                        on: show-island;
+                        background: tile-background;
+                        text-color: text-color;
+                        secondary-text-color: secondary-text-color;
+                        clicked => { root.show-island-toggled(); }
+                    }
+                    ToggleTile {
+                        // "Pin"
+                        glyph: "\u{E718}";
+                        label: "Pin island";
+                        detail: island-pinned ? "Always open" : "On hover";
+                        on: island-pinned;
+                        background: tile-background;
+                        text-color: text-color;
+                        secondary-text-color: secondary-text-color;
+                        clicked => { root.island-pin-toggled(); }
+                    }
+                }
+                Row {
+                    ToggleTile {
                         // "Power button"
                         glyph: "\u{E7E8}";
                         label: "Autostart";
@@ -216,19 +257,6 @@ export component MenuWindow inherits Window {
                         text-color: text-color;
                         secondary-text-color: secondary-text-color;
                         clicked => { root.start-with-windows-toggled(); }
-                    }
-                }
-                Row {
-                    ToggleTile {
-                        // "Pin"
-                        glyph: "\u{E718}";
-                        label: "Island";
-                        detail: island-pinned ? "Pinned" : "On hover";
-                        on: island-pinned;
-                        background: tile-background;
-                        text-color: text-color;
-                        secondary-text-color: secondary-text-color;
-                        clicked => { root.island-pin-toggled(); }
                     }
                     ToggleTile {
                         // "Microphone"

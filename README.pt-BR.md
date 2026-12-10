@@ -44,6 +44,8 @@ Todas as abas também têm botões rápidos: **microfone** liga/desliga, **fixar
 ### O dock
 
 - **Ícones reais do Windows**, um pontinho embaixo dos apps abertos e ícones que crescem sob o mouse.
+- **Se esconde sozinho** como no macOS: desliza para baixo quando o mouse sai e volta quando
+  o mouse encosta embaixo da tela (dá para desligar).
 - **Arraste para organizar**, como na barra de tarefas: arraste ícones para mudar a ordem,
   arraste um app aberto para fixá-lo, arraste arquivos ou programas do Explorador de
   Arquivos para fixá-los. Clique com o botão direito num ícone para fixar, desafixar ou fechar.
@@ -60,8 +62,9 @@ Todas as abas também têm botões rápidos: **microfone** liga/desliga, **fixar
 Clique no ícone do Vision na bandeja:
 
 - esconder a barra de tarefas do Windows (ela não volta nem quando o mouse encosta embaixo);
+- esconder o dock sozinho ou deixar ele sempre visível;
+- ligar ou desligar a ilha, ou deixar ela sempre aberta;
 - iniciar com o Windows;
-- manter a ilha aberta;
 - microfone e volume;
 - trocar de tema;
 - editar configurações, recarregar, sair;
