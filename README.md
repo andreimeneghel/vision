@@ -2,6 +2,8 @@
 
 # Vision
 
+**English** · [Português](README.pt-BR.md)
+
 **A Dynamic Island and a macOS-style dock for Windows, written in Rust.**
 
 Music, weather, a timer, your clipboard, files at hand and what Claude Code is doing,
