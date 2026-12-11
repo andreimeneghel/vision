@@ -14,7 +14,7 @@ use crate::popup::{self, PopupState};
 use crate::ui::{LanguageChoice, MenuWindow, Theme, ThemeData};
 
 /// How many language chips fit on one row of the menu.
-const LANGUAGES_PER_ROW: usize = 4;
+const LANGUAGES_PER_ROW: usize = 3;
 
 /// The language choices ("Automatic", then each language), in rows that fit the menu.
 pub fn language_rows() -> ModelRc<ModelRc<LanguageChoice>> {

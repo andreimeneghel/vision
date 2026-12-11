@@ -47,7 +47,7 @@ SYMBOLS = {
     0xE7F4: "tv",
     0xE80F: "home",
     0xE838: "folder_open",
-    0xE839: "plug_connected",
+    0xE774: "globe",
     0xE892: "previous",
     0xE893: "next",
     0xE895: "arrow_sync",
