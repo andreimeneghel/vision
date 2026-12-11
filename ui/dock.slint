@@ -122,8 +122,13 @@ component AppIcon {
 export component DockWindow inherits Window {
     // Space between the inside border of the dock and the items.
     private property <length> dock-padding: 8px;
-    // Space between the dock and the bottom of the screen.
-    private property <length> bottom-gap: 8px;
+    // The dock's roundness: the theme's, at most a half circle at each end (a pill).
+    private property <length> corner-radius: min(Theme.data.dock-corner-radius, resting-dock-height / 2);
+    // Space before the first item and after the last: more when the ends are round, so the
+    // items stay clear of the curve.
+    private property <length> end-padding: dock-padding + corner-radius * 0.25;
+    // Space between the dock and the bottom of the screen: it floats above it.
+    private property <length> bottom-gap: 12px;
     // Space above the icons for the name bubble.
     private property <length> label-space: 40px;
 
@@ -151,9 +156,9 @@ export component DockWindow inherits Window {
     // How far the dock is moved down; the whole window height puts it fully below the screen.
     private property <length> slide-offset: slid-away ? root.height : 0px;
     animate slide-offset { duration: 220ms; easing: ease-in-out; }
-    private property <length> resting-dock-width: items-width + 2 * dock-padding;
+    private property <length> resting-dock-width: items-width + 2 * end-padding;
     // Where the first item starts when nothing is magnified.
-    private property <length> resting-items-left: (root.width - resting-dock-width) / 2 + dock-padding;
+    private property <length> resting-items-left: (root.width - resting-dock-width) / 2 + end-padding;
     // For Rust: where the first item starts, to turn the mouse position into a place in the dock.
     out property <length> items-left: resting-items-left;
     private property <length> resting-dock-height: Theme.data.dock-icon-size + 2 * dock-padding;
@@ -201,7 +206,7 @@ export component DockWindow inherits Window {
         background: Theme.data.dock-background;
         border-color: Theme.data.dock-border;
         border-width: 1px;
-        border-radius: Theme.data.dock-corner-radius;
+        border-radius: root.corner-radius;
         drop-shadow-color: #00000055;
         drop-shadow-blur: 18px;
         drop-shadow-offset-y: 4px;
@@ -213,8 +218,8 @@ export component DockWindow inherits Window {
         // Items sit on the bottom of the dock; app icons grow upwards.
         y: background.y + background.height - dock-padding - self.height;
         height: Theme.data.dock-icon-magnified-size;
-        padding-left: dock-padding;
-        padding-right: dock-padding;
+        padding-left: end-padding;
+        padding-right: end-padding;
         spacing: Theme.data.dock-icon-spacing;
         alignment: center;
 

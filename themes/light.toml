@@ -35,7 +35,8 @@ running_indicator = "#1D1D1F99"
 widget_background = "#FFFFFF"
 widget_text = "#1D1D1F"
 widget_text_secondary = "#6E6E73"
-corner_radius = 22
+# Roundness of the dock; a big value (like 999) makes a pill, round at both ends.
+corner_radius = 999
 icon_size = 48
 icon_magnified_size = 76
 icon_spacing = 8
