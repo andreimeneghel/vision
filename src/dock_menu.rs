@@ -13,7 +13,7 @@ use crate::ui::{DockMenuItem, DockMenuWindow, Theme, ThemeData};
 
 /// One line of the menu: its icon, its text and what happens when it is picked.
 pub struct DockMenuChoice {
-    /// A Segoe Fluent Icons character.
+    /// A character of Vision's icon font (see `FluentIcon` in `ui/components.slint`).
     pub glyph: &'static str,
     pub label: String,
     /// Shown in red: for what cannot be undone.

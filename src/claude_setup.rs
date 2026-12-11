@@ -1,8 +1,9 @@
 //! Connects Vision to Claude Code (or disconnects it), by adding Vision's hooks and status line
 //! to Claude Code's settings file, `~/.claude/settings.json`.
 //!
-//! The Windows installer does it when the user ticks "Show Claude Code status"; on any system,
-//! `vision connect-claude` and `vision disconnect-claude` do it too. Everything else in the file is kept as it is, and a copy
+//! The Windows installer does it when the user ticks "Show Claude Code status". Linux has no
+//! installer, so there Vision does it itself when it starts (see `connect_unless_declined`).
+//! On any system, `vision connect-claude` and `vision disconnect-claude` do it too. Everything else in the file is kept as it is, and a copy
 //! of the original is saved next to it the first time.
 
 use std::fs;
@@ -16,14 +17,36 @@ const HOOK_EVENTS: [&str; 5] = ["UserPromptSubmit", "PreToolUse", "Notification"
 
 /// Adds Vision's hooks and status line, for the program at `vision_program`.
 pub fn connect(vision_program: &Path) -> Result<()> {
+    let _ = fs::remove_file(declined_marker()?);
     let settings_path = claude_settings_path()?;
     let original = read_or_empty(&settings_path)?;
     let updated = with_vision(&original, &command_for(vision_program))?;
     save(&settings_path, &original, &updated)
 }
 
+/// Connects Claude Code if the user uses it (its folder exists) and never ran
+/// `vision disconnect-claude`. Like the Windows installer's box, which comes ticked.
+#[cfg(target_os = "linux")]
+pub fn connect_unless_declined(vision_program: &Path) -> Result<()> {
+    let claude_folder = claude_settings_path()?.parent().map(Path::to_path_buf);
+    if declined_marker()?.exists() || !claude_folder.is_some_and(|folder| folder.exists()) {
+        return Ok(());
+    }
+    connect(vision_program)
+}
+
+/// Remembers that the user disconnected Claude Code, so Vision does not connect it again.
+fn declined_marker() -> Result<PathBuf> {
+    Ok(crate::settings::settings_folder()?.join("claude-disconnected"))
+}
+
 /// Removes every hook and status line that runs Vision.
 pub fn disconnect() -> Result<()> {
+    let marker = declined_marker()?;
+    if let Some(folder) = marker.parent() {
+        fs::create_dir_all(folder).with_context(|| format!("could not create {}", folder.display()))?;
+    }
+    fs::write(&marker, "").with_context(|| format!("could not write {}", marker.display()))?;
     let settings_path = claude_settings_path()?;
     if !settings_path.exists() {
         return Ok(());

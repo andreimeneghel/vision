@@ -121,3 +121,8 @@ pub fn run_in_terminal(command: &str) -> Result<std::process::Child> {
         .spawn()?;
     Ok(terminal)
 }
+
+/// Opens the sound page of the Settings app.
+pub fn open_sound_settings() -> Result<()> {
+    open("ms-settings:sound")
+}

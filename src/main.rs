@@ -21,6 +21,7 @@
 // In release builds, do not open a console window next to the app.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod app_list;
 mod auto_hide;
 mod claude;
 mod claude_account;
@@ -170,6 +171,15 @@ fn claim_single_instance(wait_for_previous_copy: bool) -> Option<single_instance
 
 fn run_app() -> Result<()> {
     configure_windows_before_creation()?;
+
+    // Linux has no installer to connect Claude Code, so Vision does it (see claude_setup.rs).
+    #[cfg(target_os = "linux")]
+    if let Err(error) = std::env::current_exe()
+        .map_err(anyhow::Error::from)
+        .and_then(|program| claude_setup::connect_unless_declined(&program))
+    {
+        eprintln!("Could not connect Claude Code: {error:#}");
+    }
 
     let island = Island::new()?;
     let island_for_dock_errors = Rc::clone(&island);
@@ -328,9 +338,16 @@ fn configure_windows_before_creation() -> Result<()> {
     slint::BackendSelector::new()
         .backend_name("winit".into())
         .with_winit_window_attributes_hook(|attributes| {
-            // A "dock" window is not an app: the desktop keeps it above the others, on every
-            // workspace, and out of the app switcher.
-            attributes.with_x11_window_type(vec![WindowType::Dock])
+            // The island, the dock and the window previews are "dock" windows: the desktop
+            // keeps them above the others, on every workspace, and out of the app switcher. The
+            // menus and panels are "utility" windows instead: also out of the app switcher, but
+            // GNOME gives them the keyboard (to type a search, and to know when the user clicks
+            // elsewhere, which closes them); it never does for dock windows.
+            let window_type = match attributes.title.as_str() {
+                "Vision Island" | "Vision Dock" | "Vision Previews" => WindowType::Dock,
+                _ => WindowType::Utility,
+            };
+            attributes.with_x11_window_type(vec![window_type])
         })
         .select()?;
     Ok(())

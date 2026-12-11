@@ -17,6 +17,11 @@ pub fn open(target: &str) -> Result<()> {
     start(Command::new("xdg-open").arg(&target)).with_context(|| format!("could not open {target}"))
 }
 
+/// Opens the sound page of the desktop's Settings app.
+pub fn open_sound_settings() -> Result<()> {
+    start(Command::new("gnome-control-center").arg("sound"))
+}
+
 /// Opens a text file in the user's text editor.
 pub fn edit_text_file(path: &Path) -> Result<()> {
     start(Command::new("xdg-open").arg(path))
@@ -83,32 +88,56 @@ pub fn expand_environment_variables(text: &str) -> Result<String> {
     Ok(expanded)
 }
 
-/// A command that runs `program` (found in the user's `PATH`).
+/// A command that runs `program`, found in the user's `PATH` or in the folders where
+/// command-line tools install themselves (see [`search_path`]).
 pub fn hidden_command(program: &str, arguments: &[&str]) -> Command {
     let mut command = Command::new(program);
-    command.args(arguments);
+    command.args(arguments).env("PATH", search_path());
     command
 }
 
-/// Whether `program` (like "claude") is in one of the folders of the user's `PATH`.
+/// Whether `program` (like "claude") is in one of the folders of [`search_path`].
 pub fn program_exists(program: &str) -> bool {
-    let path = std::env::var_os("PATH").unwrap_or_default();
-    std::env::split_paths(&path).any(|folder| folder.join(program).is_file())
+    std::env::split_paths(&search_path()).any(|folder| folder.join(program).is_file())
+}
+
+/// The user's `PATH`, plus the folders where tools like Claude Code install themselves
+/// ("~/.local/bin"...). Ubuntu adds "~/.local/bin" only if it existed when the user signed
+/// in, so a tool installed later would not be found until the next sign-in.
+fn search_path() -> std::ffi::OsString {
+    let mut folders: Vec<std::path::PathBuf> =
+        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).collect();
+    if let Some(home) = std::env::var_os("HOME").map(std::path::PathBuf::from) {
+        for extra in [".local/bin", ".claude/local", ".npm-global/bin", "bin"] {
+            let folder = home.join(extra);
+            if !folders.contains(&folder) {
+                folders.push(folder);
+            }
+        }
+    }
+    std::env::join_paths(folders).unwrap_or_default()
 }
 
 /// Opens a terminal window in the user's home folder running `command`. The window closes when
 /// the command ends.
 pub fn run_in_terminal(command: &str) -> Result<std::process::Child> {
     let home = std::env::var_os("HOME").unwrap_or_default();
-    // Ubuntu's terminal waits for the command with `--wait`; other desktops have their own.
-    let attempts: [(&str, Vec<&str>); 3] = [
+    // The terminals of Ubuntu (Ptyxis since 25.10, GNOME Terminal before), then the one the
+    // system chose, then the oldest one. GNOME Terminal waits for the command with `--wait`.
+    let attempts: [(&str, Vec<&str>); 4] = [
+        ("ptyxis", vec!["--new-window", "--", "sh", "-c", command]),
         ("gnome-terminal", vec!["--wait", "--", "sh", "-c", command]),
         ("x-terminal-emulator", vec!["-e", "sh", "-c", command]),
         ("xterm", vec!["-e", "sh", "-c", command]),
     ];
     let mut last_error = None;
     for (terminal, arguments) in attempts {
-        match Command::new(terminal).args(&arguments).current_dir(&home).spawn() {
+        match Command::new(terminal)
+            .args(&arguments)
+            .current_dir(&home)
+            .env("PATH", search_path())
+            .spawn()
+        {
             Ok(child) => return Ok(child),
             Err(error) => last_error = Some(error),
         }

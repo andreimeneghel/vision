@@ -170,7 +170,6 @@ pub fn connect_actions(
         let _ = commands.send(MediaCommand::SkipToPrevious);
     });
 
-    live_data.on_open_start_menu(keyboard::open_start_menu);
     live_data.on_open_quick_settings(shell_flyouts::open_quick_settings_above_cursor);
     live_data.on_open_calendar(keyboard::open_calendar);
     live_data.on_open_hidden_tray_icons(shell_flyouts::open_hidden_icons_above_cursor);

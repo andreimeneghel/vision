@@ -420,3 +420,15 @@ msgstr "Finalizar tarefa"
 
 msgid "Add to the dock"
 msgstr "Adicionar ao dock"
+
+msgid "Apps…"
+msgstr "Apps…"
+
+msgid "Apps"
+msgstr "Apps"
+
+msgid "Search apps"
+msgstr "Buscar apps"
+
+msgid "No apps found"
+msgstr "Nenhum app encontrado"

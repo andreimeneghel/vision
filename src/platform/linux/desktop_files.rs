@@ -20,7 +20,7 @@ pub struct DesktopEntry {
 }
 
 /// Every app installed for this user, read once.
-fn all() -> &'static [DesktopEntry] {
+pub fn all() -> &'static [DesktopEntry] {
     static ENTRIES: OnceLock<Vec<DesktopEntry>> = OnceLock::new();
     ENTRIES.get_or_init(|| {
         let mut entries: Vec<DesktopEntry> = Vec::new();

@@ -21,10 +21,10 @@ use crate::platform::icons;
 use crate::settings::{self, DockItemSettings};
 use crate::theme;
 use crate::ui::{
-    self, ClaudeAccountState, ClaudeActivity, ClaudeLimit, ClaudeSession, ClaudeUsage, DateInfo, DockWindow,
-    FlyoutKind, FlyoutWindow, IslandTab, IslandWindow, LiveData, MediaInfo, MenuWindow, NetworkConnection, SetupWindow,
-    ShelfFile, SplashWindow, SystemInfo, Theme, ThemeData, TimerInfo, TimerState, WeatherCondition, WeatherDay,
-    WeatherHour, WeatherInfo,
+    self, AppListItem, AppListWindow, ClaudeAccountState, ClaudeActivity, ClaudeLimit, ClaudeSession, ClaudeUsage,
+    DateInfo, DockWindow, FlyoutKind, FlyoutWindow, IslandTab, IslandWindow, LiveData, MediaInfo, MenuWindow,
+    NetworkConnection, SetupWindow, ShelfFile, SplashWindow, SystemInfo, Theme, ThemeData, TimerInfo, TimerState,
+    WeatherCondition, WeatherDay, WeatherHour, WeatherInfo,
 };
 
 /// Pictures are drawn at twice the normal size, so they stay sharp on high-resolution screens.
@@ -158,6 +158,14 @@ pub fn save_screenshots(folder: &Path, language: &str) -> Result<()> {
         flyout.show()?;
         camera.save(&flyout_window, (340.0, height), &folder.join(file_name))?;
     }
+
+    // ---- App list ----
+    let app_list = AppListWindow::new()?;
+    let app_list_window = camera.window_of_last_component()?;
+    app_list.global::<Theme>().set_data(dark_theme.clone());
+    app_list.set_apps(ModelRc::new(VecModel::from(sample_app_list())));
+    app_list.show()?;
+    camera.save(&app_list_window, (380.0, 520.0), &folder.join("app-list.png"))?;
 
     // ---- Opening card ----
     let splash = SplashWindow::new()?;
@@ -415,6 +423,32 @@ fn fill_dock(dock: &DockWindow, dock_theme: &ThemeData) -> f32 {
     dock.set_items(ModelRc::new(VecModel::from(rows)));
     dock.set_items_width(items_width);
     items_width
+}
+
+/// Apps every Windows has, the first ones pinned.
+fn sample_app_list() -> Vec<AppListItem> {
+    [
+        ("Calculator", "calc.exe", false),
+        ("Command Prompt", "cmd.exe", false),
+        ("File Explorer", "explorer.exe", true),
+        ("Notepad", "notepad.exe", true),
+        ("Paint", "mspaint.exe", false),
+        ("Registry Editor", "regedit.exe", false),
+        ("Task Manager", "taskmgr.exe", false),
+        ("Windows PowerShell", "powershell.exe", false),
+    ]
+    .into_iter()
+    .map(|(name, target, pinned)| {
+        let icon = icons::icon_for(target, 64).map(|pixels| ui::image_from_pixels(&pixels));
+        AppListItem {
+            name: name.into(),
+            has_icon: icon.is_some(),
+            icon: icon.unwrap_or_default(),
+            letter: name[..1].into(),
+            pinned,
+        }
+    })
+    .collect()
 }
 
 fn sample_shelf_files() -> Vec<ShelfFile> {

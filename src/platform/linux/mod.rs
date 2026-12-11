@@ -5,6 +5,7 @@
 //! Wayland does not let an app place its own windows or see other apps' windows, which a dock
 //! needs. In a Wayland session only apps that also run through XWayland appear in the dock.
 
+pub mod apps;
 pub mod audio;
 pub mod clipboard;
 pub mod clock;

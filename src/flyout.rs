@@ -48,7 +48,7 @@ impl Flyout {
         });
         let weak = Rc::downgrade(&flyout);
         flyout.window.on_open_sound_settings(move || {
-            if let Err(error) = shell::open("ms-settings:sound") {
+            if let Err(error) = shell::open_sound_settings() {
                 eprintln!("Could not open the sound settings: {error:#}");
             }
             if let Some(flyout) = weak.upgrade() {

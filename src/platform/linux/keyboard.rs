@@ -1,24 +1,7 @@
-//! Opens the desktop's own panels, like the Windows keyboard shortcuts do there.
+//! Opens the desktop's own apps, like the Windows keyboard shortcuts do there. (The dock's
+//! Apps button opens Vision's own app list on Linux: see `src/app_list.rs`.)
 
 use std::process::{Command, Stdio};
-
-/// The Start button: GNOME's app grid ("Show Applications").
-pub fn open_start_menu() {
-    let _ = Command::new("gdbus")
-        .args([
-            "call",
-            "--session",
-            "--dest",
-            "org.gnome.Shell",
-            "--object-path",
-            "/org/gnome/Shell",
-            "--method",
-            "org.gnome.Shell.ShowApplications",
-        ])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn();
-}
 
 /// The calendar: GNOME Calendar, when it is installed.
 pub fn open_calendar() {

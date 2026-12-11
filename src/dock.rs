@@ -16,10 +16,14 @@ use slint::winit_030::winit::event::WindowEvent;
 use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint::{ComponentHandle, Model, PhysicalPosition, VecModel};
 
+use crate::app_list::AppList;
 use crate::auto_hide::{AutoHide, Surroundings};
 use crate::dock_menu::{DockMenu, DockMenuChoice, DockMenuGroup};
 use crate::language::tr;
 use crate::overlay::{InteractiveArea, Overlay, ScreenEdge};
+use crate::platform::apps::InstalledApp;
+#[cfg(windows)]
+use crate::platform::keyboard;
 use crate::platform::running_apps::{self, RunningApp};
 use crate::platform::{cursor, icons, screen, shell};
 use crate::settings::{self, DockItemSettings};
@@ -79,6 +83,8 @@ pub struct Dock {
     menu: Rc<DockMenu>,
     /// Live pictures of an app's windows, shown while the mouse rests on its icon.
     previews: Rc<WindowPreviews>,
+    /// Every installed app, to open one or pin it (see `app_list.rs`).
+    app_list: Rc<AppList>,
     state: RefCell<DockState>,
     /// The rows shown by the user interface. Updated in place so unchanged items keep their animations.
     rows: Rc<VecModel<DockItem>>,
@@ -116,6 +122,7 @@ impl Dock {
             overlay: Overlay::new(ScreenEdge::Bottom),
             menu: DockMenu::new()?,
             previews: WindowPreviews::new()?,
+            app_list: AppList::new()?,
             state: RefCell::default(),
             rows,
             files_dragged_over: std::cell::Cell::new(false),
@@ -124,6 +131,7 @@ impl Dock {
             report_error: Box::new(report_error),
         });
         dock.connect_mouse_actions();
+        dock.connect_app_list();
         Ok(dock)
     }
 
@@ -186,6 +194,7 @@ impl Dock {
         self.window.global::<Theme>().set_data(theme.clone());
         self.menu.apply_theme(theme);
         self.previews.window().global::<Theme>().set_data(theme.clone());
+        self.app_list.apply_theme(theme);
         {
             let mut state = self.state.borrow_mut();
             state.icon_size = theme.dock_icon_size;
@@ -263,6 +272,48 @@ impl Dock {
             || self.files_dragged_over.get()
             || self.menu.is_open()
             || self.previews.is_open()
+            || self.app_list.is_open()
+    }
+
+    /// Opens (or closes) the list of installed apps above the dock.
+    pub fn toggle_app_list(&self) {
+        self.app_list.toggle(&self.pinned_targets(), self.top());
+    }
+
+    /// The targets of the apps pinned to the dock.
+    fn pinned_targets(&self) -> Vec<String> {
+        self.state
+            .borrow()
+            .configured_items
+            .iter()
+            .filter_map(|item| match item {
+                DockItemSettings::App { target, .. } => Some(target.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The Start button: the Windows Start menu, or on Linux Vision's app list (GNOME does not
+    /// let other programs open its own app grid). The app list's pin buttons change the dock.
+    fn connect_app_list(self: &Rc<Self>) {
+        #[cfg(windows)]
+        self.window.on_start_button_clicked(keyboard::open_start_menu);
+        #[cfg(target_os = "linux")]
+        {
+            let dock = Rc::downgrade(self);
+            self.window.on_start_button_clicked(move || {
+                if let Some(dock) = dock.upgrade() {
+                    dock.toggle_app_list();
+                }
+            });
+        }
+        let dock = Rc::downgrade(self);
+        self.app_list.on_pin_changed(move |app, pin| {
+            if let Some(dock) = dock.upgrade() {
+                dock.change_items(|items| pin_or_unpin(items, app, pin));
+                dock.app_list.set_pinned(&dock.pinned_targets());
+            }
+        });
     }
 
     /// The top of the dock bar on the screen, in physical pixels (panels open above it).
@@ -441,9 +492,17 @@ impl Dock {
             }));
         }
 
-        // Second group: widgets that are not in the dock, added right after this item.
+        // Second group: apps (from the app list) and the widgets that are not in the dock,
+        // added right after this item.
+        let dock = Rc::downgrade(self);
+        // "All apps"
+        let mut add_choices = vec![DockMenuChoice::new("\u{E71D}", tr("Apps…"), move || {
+            if let Some(dock) = dock.upgrade() {
+                dock.toggle_app_list();
+            }
+        })];
         let current_items = self.state.borrow().configured_items.clone();
-        let widget_choices: Vec<DockMenuChoice> = ADDABLE_WIDGETS
+        let widget_choices = ADDABLE_WIDGETS
             .iter()
             .filter(|widget| !current_items.contains(widget))
             .map(|widget| {
@@ -456,8 +515,8 @@ impl Dock {
                         dock.change_items(|items| items.insert(position.min(items.len()), widget.clone()));
                     }
                 })
-            })
-            .collect();
+            });
+        add_choices.extend(widget_choices);
 
         // Last group: the app's windows, like the taskbar's menu.
         let mut window_choices: Vec<DockMenuChoice> = Vec::new();
@@ -488,7 +547,7 @@ impl Dock {
             },
             DockMenuGroup {
                 title: Some(tr("Add to the dock")),
-                choices: widget_choices,
+                choices: add_choices,
             },
             DockMenuGroup {
                 title: None,
@@ -695,6 +754,23 @@ fn move_item(items: &mut Vec<DockItemSettings>, from: usize, before: usize) {
 }
 
 /// Pins `item` just before the item at `before`. If the same target is already pinned, it is moved instead.
+/// Pins `app` (just before the open apps, like the taskbar) or takes it out of the dock.
+fn pin_or_unpin(items: &mut Vec<DockItemSettings>, app: &InstalledApp, pin: bool) {
+    let item = DockItemSettings::App {
+        label: app.name.clone(),
+        target: app.target.clone(),
+    };
+    if pin {
+        let before = items
+            .iter()
+            .position(|existing| *existing == DockItemSettings::RunningApps)
+            .unwrap_or(items.len());
+        pin_item(items, item, before);
+    } else {
+        items.retain(|existing| !same_target(existing, &item));
+    }
+}
+
 fn pin_item(items: &mut Vec<DockItemSettings>, item: DockItemSettings, before: usize) {
     if let Some(existing) = items
         .iter()
@@ -760,7 +836,7 @@ fn same_target(first: &DockItemSettings, second: &DockItemSettings) -> bool {
     }
 }
 
-/// Store apps all run inside the same host program, so pinning that program would not open the app.
+/// The dock item that pins an open app.
 fn pinned_app_for(app: &RunningApp) -> DockItemSettings {
     DockItemSettings::App {
         label: app.name.clone(),

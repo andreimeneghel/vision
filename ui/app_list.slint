@@ -1,0 +1,217 @@
+// The list of installed apps that opens above the dock, from the dock's Apps button (on
+// Linux) and from "Add apps…" in its right-click menu. Clicking an app opens it; its pin
+// button keeps it in the dock or takes it out. It closes when the user clicks somewhere else
+// or presses Escape (see src/app_list.rs).
+
+import { ListView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { FluentIcon } from "components.slint";
+
+export struct AppListItem {
+    name: string,
+    icon: image,
+    has-icon: bool,
+    letter: string,
+    pinned: bool,
+}
+
+component AppRow {
+    in property <AppListItem> app;
+    callback open();
+    callback toggle-pin();
+
+    height: 44px;
+
+    Rectangle {
+        border-radius: 10px;
+        background: row-area.has-hover || pin-area.has-hover ? Theme.data.dock-widget-background : transparent;
+    }
+
+    row-area := TouchArea {
+        clicked => { root.open(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 4px;
+        spacing: 10px;
+        alignment: stretch;
+
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 30px;
+                height: 30px;
+                if app.has-icon: Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: app.icon;
+                    image-fit: contain;
+                }
+                if !app.has-icon: Rectangle {
+                    border-radius: 8px;
+                    background: Theme.data.dock-icon-background;
+                    Text {
+                        text: app.letter;
+                        color: Theme.data.dock-icon-text;
+                        font-size: 15px;
+                        font-weight: 600;
+                    }
+                }
+            }
+        }
+
+        Text {
+            text: app.name;
+            color: Theme.data.dock-widget-text;
+            font-size: 14px;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+
+        Rectangle {
+            width: 36px;
+            Rectangle {
+                width: 32px;
+                height: 32px;
+                border-radius: 8px;
+                background: pin-area.has-hover ? Theme.data.dock-border : transparent;
+            }
+            FluentIcon {
+                // "Pin" when it is not in the dock, "Unpin" when it is.
+                text: app.pinned ? "\u{E77A}" : "\u{E718}";
+                font-size: 16px;
+                color: app.pinned ? Theme.data.island-accent : Theme.data.dock-widget-text-secondary;
+            }
+            pin-area := TouchArea {
+                clicked => { root.toggle-pin(); }
+            }
+        }
+    }
+}
+
+export component AppListWindow inherits Window {
+    // The apps that match the search, prepared by Rust.
+    in property <[AppListItem]> apps;
+    callback search-changed(string);
+    callback open-app(int);
+    callback toggle-pin(int);
+    callback escape-pressed();
+
+    // Room around the panel for its shadow.
+    private property <length> shadow-space: 12px;
+
+    title: "Vision Apps";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    default-font-family: Theme.data.font-family;
+    width: 380px;
+    height: 520px;
+
+    // Called by Rust each time the list opens: start with an empty search, ready to type.
+    public function start() {
+        search-input.text = "";
+        search-input.focus();
+    }
+
+    panel := Rectangle {
+        x: shadow-space;
+        y: shadow-space;
+        width: root.width - 2 * shadow-space;
+        height: root.height - 2 * shadow-space;
+        border-radius: 18px;
+        background: Theme.data.dock-background.with-alpha(0.97);
+        border-width: 1px;
+        border-color: Theme.data.dock-border;
+        drop-shadow-color: #00000059;
+        drop-shadow-blur: 16px;
+        drop-shadow-offset-y: 4px;
+
+        FocusScope {
+            key-pressed(event) => {
+                if event.text == Key.Escape {
+                    root.escape-pressed();
+                    return accept;
+                }
+                // Enter opens the first app found.
+                if event.text == Key.Return && root.apps.length > 0 {
+                    root.open-app(0);
+                    return accept;
+                }
+                return reject;
+            }
+
+            VerticalLayout {
+                padding: 12px;
+                spacing: 10px;
+
+                Text {
+                    text: @tr("Apps");
+                    color: Theme.data.dock-widget-text;
+                    font-size: 16px;
+                    font-weight: 600;
+                }
+
+                // The search box.
+                Rectangle {
+                    height: 38px;
+                    border-radius: 10px;
+                    background: Theme.data.dock-widget-background;
+
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        spacing: 8px;
+
+                        FluentIcon {
+                            // "Search"
+                            width: 18px;
+                            text: "\u{E721}";
+                            font-size: 14px;
+                            color: Theme.data.dock-widget-text-secondary;
+                        }
+                        Rectangle {
+                            search-input := TextInput {
+                                width: parent.width;
+                                height: parent.height;
+                                vertical-alignment: center;
+                                color: Theme.data.dock-widget-text;
+                                font-size: 14px;
+                                single-line: true;
+                                edited => { root.search-changed(self.text); }
+                            }
+                            if search-input.text == "": Text {
+                                x: 0;
+                                width: parent.width;
+                                horizontal-alignment: left;
+                                text: @tr("Search apps");
+                                color: Theme.data.dock-widget-text-secondary;
+                                font-size: 14px;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+
+                if root.apps.length == 0: Text {
+                    text: @tr("No apps found");
+                    color: Theme.data.dock-widget-text-secondary;
+                    font-size: 13px;
+                    horizontal-alignment: center;
+                    vertical-stretch: 1;
+                }
+
+                if root.apps.length > 0: ListView {
+                    vertical-stretch: 1;
+                    for app[index] in root.apps: AppRow {
+                        app: app;
+                        open => { root.open-app(index); }
+                        toggle-pin => { root.toggle-pin(index); }
+                    }
+                }
+            }
+        }
+    }
+}

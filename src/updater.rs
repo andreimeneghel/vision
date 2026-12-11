@@ -15,17 +15,16 @@
 //! so developers do not lose their own build; the menu offers the update instead.
 //!
 //! On Linux, Vision is installed by a `.deb` package in a system folder only the
-//! administrator can change, so the update is never installed here: "Install update" opens the
-//! release page, where the new package is downloaded.
+//! administrator can change, so the update is never installed by itself: the menu offers it,
+//! and "Install update" downloads the package and installs it after the system asks for the
+//! password. "Restart to update" then works like on Windows.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::Duration;
 
-#[cfg(windows)]
-use anyhow::bail;
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 
 /// The GitHub repository whose releases are installed, as "owner/name".
@@ -41,7 +40,6 @@ const FIRST_CHECK_DELAY: Duration = Duration::from_secs(20);
 const CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
 /// A Vision program is a few megabytes; anything far bigger is not one.
-#[cfg(windows)]
 const MAX_DOWNLOAD_BYTES: u64 = 100 * 1024 * 1024;
 /// Command-line flag of a copy started by [`restart`]: it waits for the old copy to close.
 pub const AFTER_UPDATE_FLAG: &str = "--after-update";
@@ -54,9 +52,7 @@ pub enum UpdateStatus {
     Available {
         version: String,
     },
-    /// A newer version is installed and starts at the next restart (only on Windows: see the
-    /// top of this file).
-    #[cfg_attr(not(windows), allow(dead_code))]
+    /// A newer version is installed and starts at the next restart.
     ReadyToRestart {
         version: String,
     },
@@ -85,9 +81,7 @@ struct Release {
 #[derive(Debug, Deserialize)]
 struct ReleaseFile {
     name: String,
-    #[cfg_attr(not(windows), allow(dead_code))]
     browser_download_url: String,
-    #[cfg_attr(not(windows), allow(dead_code))]
     size: u64,
 }
 
@@ -166,18 +160,13 @@ fn check_and_install(agent: &ureq::Agent, install: bool) -> Result<Option<Update
     install_release(agent, program_file, latest_version)
 }
 
-/// Downloads the release and puts it in place of this program.
-#[cfg(windows)]
-fn install_release(
-    agent: &ureq::Agent,
-    program_file: &ReleaseFile,
-    latest_version: String,
-) -> Result<Option<UpdateStatus>> {
-    if program_file.size > MAX_DOWNLOAD_BYTES {
-        bail!("the release file is unexpectedly large ({} bytes)", program_file.size);
+/// Downloads the release file, checking its size.
+fn download(agent: &ureq::Agent, file: &ReleaseFile) -> Result<Vec<u8>> {
+    if file.size > MAX_DOWNLOAD_BYTES {
+        bail!("the release file is unexpectedly large ({} bytes)", file.size);
     }
-    let program_bytes = agent
-        .get(&program_file.browser_download_url)
+    let bytes = agent
+        .get(&file.browser_download_url)
         .header("User-Agent", "vision-updater")
         .call()
         .context("could not download the update")?
@@ -186,10 +175,20 @@ fn install_release(
         .limit(MAX_DOWNLOAD_BYTES)
         .read_to_vec()
         .context("the download was interrupted")?;
-    if program_bytes.len() as u64 != program_file.size {
+    if bytes.len() as u64 != file.size {
         bail!("the download is incomplete");
     }
+    Ok(bytes)
+}
 
+/// Downloads the release and puts it in place of this program.
+#[cfg(windows)]
+fn install_release(
+    agent: &ureq::Agent,
+    program_file: &ReleaseFile,
+    latest_version: String,
+) -> Result<Option<UpdateStatus>> {
+    let program_bytes = download(agent, program_file)?;
     let current_program = std::env::current_exe().context("could not find Vision's own program file")?;
     replace_program(&current_program, &program_bytes)?;
     Ok(Some(UpdateStatus::ReadyToRestart {
@@ -197,15 +196,29 @@ fn install_release(
     }))
 }
 
-/// Opens the release page, where the new `.deb` package is downloaded (see the top of this file).
+/// Downloads the new `.deb` package and installs it with the system's password prompt
+/// (`pkexec`, the same one the App Center uses). The running Vision keeps working; the new
+/// version starts at the next restart.
 #[cfg(target_os = "linux")]
-fn install_release(
-    _agent: &ureq::Agent,
-    _package: &ReleaseFile,
-    latest_version: String,
-) -> Result<Option<UpdateStatus>> {
-    crate::platform::shell::open(&format!("https://github.com/{REPOSITORY}/releases/latest"))?;
-    Ok(Some(UpdateStatus::Available {
+fn install_release(agent: &ureq::Agent, package: &ReleaseFile, latest_version: String) -> Result<Option<UpdateStatus>> {
+    let package_bytes = download(agent, package)?;
+    // Every Debian package starts like this. Anything else must not be installed.
+    if !package_bytes.starts_with(b"!<arch>\n") {
+        bail!("the downloaded file is not a Debian package");
+    }
+    // In /tmp, which the package tool may read (it cannot read the user's own folders).
+    let package_path = std::env::temp_dir().join(format!("vision-{latest_version}.deb"));
+    std::fs::write(&package_path, &package_bytes)
+        .with_context(|| format!("could not write {}", package_path.display()))?;
+    let installed = std::process::Command::new("pkexec")
+        .args(["apt-get", "install", "-y"])
+        .arg(&package_path)
+        .status();
+    let _ = std::fs::remove_file(&package_path);
+    if !installed.context("could not ask for the password (pkexec)")?.success() {
+        bail!("the update was not installed (the password was not given, or the installation failed)");
+    }
+    Ok(Some(UpdateStatus::ReadyToRestart {
         version: latest_version,
     }))
 }
@@ -266,6 +279,15 @@ pub fn remove_previous_version() {
 /// Starts the updated program and closes this one.
 pub fn restart() -> Result<()> {
     let current_program = std::env::current_exe().context("could not find Vision's own program file")?;
+    // On Linux, a program file replaced while it runs is reported as "/usr/bin/vision (deleted)";
+    // the new version is at the original path.
+    let current_program = match current_program
+        .to_str()
+        .and_then(|path| path.strip_suffix(" (deleted)"))
+    {
+        Some(original_path) => PathBuf::from(original_path),
+        None => current_program,
+    };
     std::process::Command::new(current_program)
         .arg(AFTER_UPDATE_FLAG)
         .spawn()

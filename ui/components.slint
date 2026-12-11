@@ -2,11 +2,15 @@
 
 import { Theme } from "theme.slint";
 import { MediaInfo, WeatherCondition } from "live_data.slint";
+// Vision's own icon font, built into the program, so the symbols look the same on every system.
+import "../assets/vision-icons.ttf";
 
-// Text drawn with the Windows icon font (Segoe Fluent Icons, included in Windows 11).
-// Glyph codes: https://learn.microsoft.com/windows/apps/design/style/segoe-fluent-icons-font
+// A symbol from Vision's icon font. The characters are those of Windows' Segoe Fluent Icons
+// (https://learn.microsoft.com/windows/apps/design/style/segoe-fluent-icons-font); the
+// drawings come from Microsoft's open Fluent UI System Icons. To add one, see
+// tools/make_icon_font.py.
 export component FluentIcon inherits Text {
-    font-family: "Segoe Fluent Icons";
+    font-family: "Vision Icons";
     horizontal-alignment: center;
     vertical-alignment: center;
 }

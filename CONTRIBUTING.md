@@ -17,6 +17,8 @@ Thanks for helping! This page explains how the code is organized and the few rul
 | `src/window_previews.rs` | Live pictures of an app's windows above the dock (`ui/preview.slint`, `platform/windows/thumbnails.rs`) |
 | `src/language.rs`, `lang/` | Languages: the `.po` translation files and how to add one |
 | `src/flyout.rs` | The weather and sound panels above the dock (`ui/flyout.slint`) |
+| `src/app_list.rs` | The list of installed apps above the dock, to open or pin them (`ui/app_list.slint`, `platform/*/apps.rs`) |
+| `assets/vision-icons.ttf` | The font of the small symbols, built by `tools/make_icon_font.py` from Microsoft's open Fluent UI System Icons (MIT, `assets/vision-icons-LICENSE.txt`) |
 | `src/installer.rs` | `Vision-Setup.exe`: the installer window (`ui/setup.slint`) and `vision.exe uninstall` |
 | `src/claude_setup.rs` | Adds or removes Vision in Claude Code's `settings.json` (hooks and status line) |
 | `src/claude_account.rs` | The Claude tab's sign in / open Claude Code button |

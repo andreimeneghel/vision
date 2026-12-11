@@ -38,8 +38,9 @@ fazendo, tudo a um olhar de distância. Nativo, leve e de código aberto.
 **O dock**, no lugar da barra de tarefas:
 
 - os ícones reais do sistema, pontinho nos apps abertos, ícones que crescem sob o mouse;
-- arraste ícones e widgets para organizar, arraste apps ou arquivos para fixar, clique com o
-  botão direito para remover ou adicionar widgets;
+- fixe apps por uma lista com busca de tudo que está instalado (botão direito > **Apps…**), ou
+  arraste apps e arquivos; arraste ícones e widgets para organizar; clique com o botão direito
+  para remover ou adicionar widgets;
 - widgets de música, calendário, clima (com o céu animado), processador e memória, internet,
   uso do Claude e bandeja;
 - clique no clima para ver as próximas horas e dias, ou na música ou no alto-falante para o painel de som;
@@ -64,6 +65,8 @@ temas claro e escuro, inglês e português (traduções para outros idiomas são
 | O menu do Vision | O instalador |
 | <img src="docs/screenshots/pt-BR/weather-panel.png" alt="Painel do clima" width="300"> | <img src="docs/screenshots/pt-BR/sound-panel.png" alt="Painel de som" width="300"> |
 | Clique no clima | Clique na música ou no alto-falante |
+| <img src="docs/screenshots/pt-BR/app-list.png" alt="A lista de apps instalados" width="300"> | |
+| Fixe apps por uma lista (botão direito no dock > Apps…) | |
 
 <img src="docs/screenshots/pt-BR/dock-light.png" alt="O dock com o tema claro" width="100%">
 
@@ -98,7 +101,8 @@ Wayland, como Arquivos e Firefox, continuam fixados e abrem pelo dock, mas não 
 pontinho. No Ubuntu 24.04 dá para escolher **Ubuntu on Xorg** na tela de login (a engrenagem)
 para ver todos os apps.
 
-Quando sai uma versão nova, o menu avisa e abre a página de download. O que ainda não tem no
+O botão de apps do dock abre a lista de todos os apps instalados. Quando sai uma versão nova, o
+menu avisa: **Install update** pede a sua senha e instala. O que ainda não tem no
 Linux: a imagem ao vivo das janelas (a lista de janelas abre igual) e os painéis da bandeja do
 Windows (os botões da bandeja abrem as Configurações).
 
@@ -106,7 +110,7 @@ Windows (os botões da bandeja abrem as Configurações).
 
 O Vision mostra cada sessão do Claude Code (trabalhando, precisa de você, pronto), o quanto a
 conversa está cheia e seus limites de 5 horas e da semana. O instalador do Windows já faz a ligação;
-no Linux, rode `vision connect-claude` uma vez (e `vision disconnect-claude` para desfazer). A aba
+no Linux, o Vision faz a ligação quando abre (rode `vision disconnect-claude` para desfazer de vez). A aba
 Claude da ilha tem um botão para entrar na conta ou abrir o Claude Code.
 
 <details>

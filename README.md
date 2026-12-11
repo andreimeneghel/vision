@@ -38,8 +38,8 @@ one glance away. Native, light and open source.
 **The dock**, in place of the taskbar:
 
 - the system's real icons, open apps with a dot, icons that grow under the mouse;
-- drag icons and widgets to arrange them, drag apps or files in to pin them, right-click to
-  remove or add widgets;
+- pin apps from a searchable list of everything installed (right-click > **Apps…**), or drag
+  apps and files in; drag icons and widgets to arrange them; right-click to remove or add widgets;
 - widgets for music, calendar, weather (with a live sky), processor and memory, network,
   Claude usage and the tray;
 - click the weather for the next hours and days, or the music or speaker for a sound panel;
@@ -64,6 +64,8 @@ dark themes, English and Portuguese (translations of other languages are welcome
 | The Vision menu | The installer |
 | <img src="docs/screenshots/weather-panel.png" alt="Weather panel" width="300"> | <img src="docs/screenshots/sound-panel.png" alt="Sound panel" width="300"> |
 | Click the weather | Click the music or the speaker |
+| <img src="docs/screenshots/app-list.png" alt="The list of installed apps" width="300"> | |
+| Pin apps from a list (right-click the dock > Apps…) | |
 
 <img src="docs/screenshots/dock-light.png" alt="The dock with the light theme" width="100%">
 
@@ -97,7 +99,8 @@ Vision runs as an X11 app, which works in both kinds of Ubuntu session. In a Way
 like Files and Firefox, are still pinned and opened from the dock, but do not show their dot.
 On Ubuntu 24.04 you can pick **Ubuntu on Xorg** on the login screen (the gear) to see every app.
 
-When a new version comes out, the menu offers it and opens the download page. What is not on
+The dock's Apps button opens the list of every installed app. When a new version comes out,
+the menu offers it: **Install update** asks for your password and installs it. What is not on
 Linux yet: live window previews (the list of windows still opens) and the Windows tray flyouts
 (the tray buttons open Settings).
 
@@ -105,7 +108,7 @@ Linux yet: live window previews (the list of windows still opens) and the Window
 
 Vision shows each Claude Code session (working, needs you, done), how full its conversation
 is, and your 5-hour and weekly limits. The Windows installer connects it for you; on Linux,
-run `vision connect-claude` once (and `vision disconnect-claude` to undo it). The Claude tab of
+Vision connects it when it starts (run `vision disconnect-claude` to undo it for good). The Claude tab of
 the island has a button to sign in or open Claude Code.
 
 <details>

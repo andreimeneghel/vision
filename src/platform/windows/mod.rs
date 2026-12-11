@@ -3,6 +3,7 @@
 //! Every function here hides the raw Windows call behind a small, safe Rust function, so the
 //! rest of the program never has to deal with pointers or Windows-specific types.
 
+pub mod apps;
 pub mod audio;
 pub mod clipboard;
 pub mod clock;
