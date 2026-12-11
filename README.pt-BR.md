@@ -49,7 +49,8 @@ Uma pílula preta no topo da tela:
 - mostra o que o Claude Code está fazendo, um timer rodando ou a música tocando;
 - mostra a música nova com os botões quando a música muda;
 - abre num painel quando você passa o mouse, com abas de música, timer, uso do Claude Code,
-  arquivos que você soltou nela e os últimos textos copiados;
+  arquivos que você soltou nela (só um atalho: os arquivos ficam onde estão) e o que você
+  copiou por último, textos e imagens, que continuam lá depois de reiniciar (a lixeira apaga);
 - pode ficar fixa aberta, se esconder sozinha ou ser desligada.
 
 **E também:** some em jogos e vídeos em tela cheia, um menu na bandeja com todas as opções,

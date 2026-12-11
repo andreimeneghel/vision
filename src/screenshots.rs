@@ -383,12 +383,23 @@ fn fill_live_data(live_data: &LiveData) {
         "https://github.com/andreimeneghel/vision",
         "Meeting at 3 pm …",
     ];
-    live_data.set_clipboard_items(ModelRc::new(VecModel::from(
-        copied
-            .iter()
-            .map(|text| slint::SharedString::from(*text))
-            .collect::<Vec<_>>(),
-    )));
+    let mut items: Vec<ui::ClipboardItem> = copied
+        .iter()
+        .map(|text| ui::ClipboardItem {
+            text: (*text).into(),
+            ..Default::default()
+        })
+        .collect();
+    // A copied picture: the sample album art.
+    items.insert(
+        1,
+        ui::ClipboardItem {
+            is_picture: true,
+            picture: sample_artwork(),
+            ..Default::default()
+        },
+    );
+    live_data.set_clipboard_items(ModelRc::new(VecModel::from(items)));
 }
 
 /// Fills the dock with the example settings, using icons every Windows has. Returns its width.

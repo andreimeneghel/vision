@@ -8,6 +8,7 @@ pub mod audio;
 pub mod clipboard;
 pub mod clock;
 pub mod cursor;
+pub mod file_drop;
 pub mod folders;
 pub mod icons;
 pub mod install;

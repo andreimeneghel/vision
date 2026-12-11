@@ -116,8 +116,8 @@ msgstr "Minutos"
 msgid "Recently copied"
 msgstr "Copiado recientemente"
 
-msgid "Copy some text and it shows up here.\nNothing is saved to disk."
-msgstr "Copia un texto y aparecerá aquí.\nNada se guarda en el disco."
+msgid "Copy a text or a picture and it shows up here."
+msgstr "Copia un texto o una imagen y aparecerá aquí."
 
 msgid "Check for updates"
 msgstr "Buscar actualizaciones"

@@ -1,6 +1,6 @@
 [package]
 name = "vision"
-version = "0.9.0"
+version = "0.10.0"
 edition = "2024"
 description = "A macOS-style dock for Windows and Linux, with a Dynamic Island on top. Written in Rust."
 license = "MIT"
@@ -19,12 +19,16 @@ slint = { version = "1.19.1", features = ["unstable-winit-030", "software-render
 # Saves the pictures made by `vision.exe screenshots` and reads app icons and album art on
 # Linux (already used by Slint, so it adds little).
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+# The clipboard history's pictures (and, on Linux, the whole clipboard).
+arboard = { version = "3", default-features = false, features = ["image-data"] }
 toml = "1.2.3"
 # Changes config.toml from the tray menu while keeping the user's comments and layout.
 toml_edit = "0.25"
 ureq = { version = "3", features = ["json"] }
 
 [target.'cfg(windows)'.dependencies]
+# Lets Vision write its own Windows interfaces (the drop target in platform/windows/file_drop.rs).
+windows-core = "0.101.0"
 windows = { version = "0.101.0", features = [
     "Foundation",
     "Graphics_Imaging",
@@ -55,6 +59,7 @@ windows = { version = "0.101.0", features = [
     "Win32_System_Registry",
     "Win32_System_Shutdown",
     "Win32_System_SystemInformation",
+    "Win32_System_SystemServices",
     "Win32_System_Threading",
     "Win32_System_Variant",
     "Win32_UI_HiDpi",
@@ -65,11 +70,10 @@ windows = { version = "0.101.0", features = [
 ] }
 
 # Linux (see src/platform/linux/): X11 for windows and the screen, D-Bus for music players,
-# and small pure-Rust crates for the clipboard and for drawing SVG app icons.
+# and a small pure-Rust crate for drawing SVG app icons.
 [target.'cfg(target_os = "linux")'.dependencies]
 x11rb = { version = "0.13", features = ["randr", "shape"] }
 zbus = { version = "5", default-features = false, features = ["blocking-api", "async-io"] }
-arboard = { version = "3", default-features = false }
 resvg = { version = "0.45", default-features = false }
 libc = "0.2"
 

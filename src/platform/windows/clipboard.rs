@@ -1,4 +1,4 @@
-//! Reads and writes text on the Windows clipboard.
+//! Reads and writes text, pictures and files on the Windows clipboard.
 
 use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL};
 use windows::Win32::System::DataExchange::{
@@ -23,12 +23,7 @@ pub fn change_number() -> u32 {
 /// format, meaning "clipboard history tools must not keep this". We respect it.
 pub fn read_text() -> Option<String> {
     let _open = OpenClipboardGuard::open()?;
-
-    // SAFETY: the format name is a valid, null-terminated wide string literal.
-    let excluded_format = unsafe { RegisterClipboardFormatW(w!("ExcludeClipboardContentFromMonitorProcessing")) };
-    // SAFETY: the clipboard is open (see `_open`); checking a format is always allowed.
-    let must_not_record = excluded_format != 0 && unsafe { IsClipboardFormatAvailable(excluded_format) }.is_ok();
-    if must_not_record {
+    if must_not_record() {
         return None;
     }
 
@@ -51,6 +46,39 @@ pub fn read_text() -> Option<String> {
         let text = String::from_utf16_lossy(&characters[..text_length]);
         let _ = GlobalUnlock(memory);
         Some(text)
+    }
+}
+
+/// Whether the app that copied asked clipboard history tools not to keep it (see `read_text`).
+/// The clipboard must be open.
+fn must_not_record() -> bool {
+    // SAFETY: the format name is a valid, null-terminated wide string literal.
+    let excluded_format = unsafe { RegisterClipboardFormatW(w!("ExcludeClipboardContentFromMonitorProcessing")) };
+    // SAFETY: the caller opened the clipboard; checking a format is always allowed.
+    excluded_format != 0 && unsafe { IsClipboardFormatAvailable(excluded_format) }.is_ok()
+}
+
+/// The picture on the clipboard (a screenshot, an image copied from a browser...), or `None`
+/// when it holds none or asked not to be recorded.
+pub fn read_picture() -> Option<image::RgbaImage> {
+    {
+        let _open = OpenClipboardGuard::open()?;
+        if must_not_record() {
+            return None;
+        }
+    }
+    let picture = arboard::Clipboard::new().ok()?.get_image().ok()?;
+    image::RgbaImage::from_raw(picture.width as u32, picture.height as u32, picture.bytes.into_owned())
+}
+
+/// Puts a picture on the clipboard, replacing what was there.
+pub fn write_picture(picture: &image::RgbaImage) {
+    if let Ok(mut clipboard) = arboard::Clipboard::new() {
+        let _ = clipboard.set_image(arboard::ImageData {
+            width: picture.width() as usize,
+            height: picture.height() as usize,
+            bytes: std::borrow::Cow::Borrowed(picture.as_raw()),
+        });
     }
 }
 

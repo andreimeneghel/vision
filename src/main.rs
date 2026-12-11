@@ -345,6 +345,8 @@ fn configure_windows_before_creation() -> Result<()> {
                 .with_skip_taskbar(true)
                 // Do not take the keyboard focus away from the app the user is working in.
                 .with_active(false)
+                // Vision receives dragged files itself (see platform/windows/file_drop.rs).
+                .with_drag_and_drop(false)
         })
         .select()?;
     Ok(())

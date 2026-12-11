@@ -116,8 +116,8 @@ msgstr "Минуты"
 msgid "Recently copied"
 msgstr "Недавно скопировано"
 
-msgid "Copy some text and it shows up here.\nNothing is saved to disk."
-msgstr "Скопируйте текст, и он появится здесь.\nНа диск ничего не сохраняется."
+msgid "Copy a text or a picture and it shows up here."
+msgstr "Скопируйте текст или картинку, и они появятся здесь."
 
 msgid "Check for updates"
 msgstr "Проверить обновления"

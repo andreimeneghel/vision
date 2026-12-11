@@ -31,6 +31,26 @@ pub fn write_text(text: &str) {
     });
 }
 
+/// `None`: on Linux the clipboard cannot tell cheaply when a new picture was copied (Vision
+/// would have to fetch the whole picture every quarter of a second), so the history keeps texts
+/// only.
+pub fn read_picture() -> Option<image::RgbaImage> {
+    None
+}
+
+/// Puts a picture on the clipboard, replacing what was there.
+pub fn write_picture(picture: &image::RgbaImage) {
+    CLIPBOARD.with(|clipboard| {
+        if let Some(clipboard) = clipboard.borrow_mut().as_mut() {
+            let _ = clipboard.set_image(arboard::ImageData {
+                width: picture.width() as usize,
+                height: picture.height() as usize,
+                bytes: std::borrow::Cow::Borrowed(picture.as_raw()),
+            });
+        }
+    });
+}
+
 /// Puts files on the clipboard, so they can be pasted in the file manager.
 pub fn write_files(paths: &[std::path::PathBuf]) {
     CLIPBOARD.with(|clipboard| {

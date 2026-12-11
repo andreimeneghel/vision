@@ -63,6 +63,10 @@ SYMBOLS = {
     # The app list (src/app_list.rs): search and apps.
     0xE721: "search",
     0xE71D: "apps",
+    # The island's "Clear temporary data" button.
+    0xE74D: "delete",
+    # Pictures in the clipboard history.
+    0xEB9F: "image",
 }
 
 FAMILY_NAME = "Vision Icons"

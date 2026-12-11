@@ -6,13 +6,14 @@
 //! [`LiveDataWriter`] can be used from any thread: updates are queued on the user interface
 //! thread, which is the only one allowed to touch the windows.
 
+use std::path::PathBuf;
 use std::sync::mpsc::Sender;
 
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use crate::claude::{self, ClaudeActivity, LimitWindow, SessionStatus, UsageLimits};
 use crate::claude_account::{AccountState, ButtonClicked};
-use crate::clipboard_history;
+use crate::clipboard_history::{self, Clip};
 use crate::countdown::{CountdownState, format_remaining};
 use crate::language::{self, tr};
 use crate::media::{MediaCommand, MediaUpdate};
@@ -115,11 +116,28 @@ impl LiveDataWriter {
         });
     }
 
-    /// Shows the clipboard history; `texts` are the full texts, most recent first.
-    pub fn show_clipboard(&self, texts: &[String]) {
-        let previews: Vec<String> = texts.iter().map(|text| clipboard_history::preview(text)).collect();
+    /// Shows the clipboard history, most recent first.
+    pub fn show_clipboard(&self, clips: &[Clip]) {
+        // A text's line, or a picture's file (read in each window: pictures cannot cross threads).
+        let rows: Vec<(String, Option<PathBuf>)> = clips
+            .iter()
+            .map(|clip| match clip {
+                Clip::Text(text) => (clipboard_history::preview(text), None),
+                Clip::Picture(file) => (String::new(), clipboard_history::picture_path(file)),
+            })
+            .collect();
         self.update(move |live_data| {
-            let items: Vec<slint::SharedString> = previews.iter().map(|preview| preview.as_str().into()).collect();
+            let items: Vec<ui::ClipboardItem> = rows
+                .iter()
+                .map(|(text, picture)| ui::ClipboardItem {
+                    text: text.as_str().into(),
+                    is_picture: picture.is_some(),
+                    picture: picture
+                        .as_deref()
+                        .and_then(|path| slint::Image::load_from_path(path).ok())
+                        .unwrap_or_default(),
+                })
+                .collect();
             live_data.set_clipboard_items(ModelRc::new(VecModel::from(items)));
         });
     }

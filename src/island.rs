@@ -10,13 +10,12 @@ use std::rc::{Rc, Weak};
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
-use slint::winit_030::winit::event::WindowEvent;
-use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint::{ComponentHandle, Image, ModelRc, VecModel};
 
 use crate::auto_hide::{AutoHide, Surroundings};
 use crate::file_shelf::{self, FileShelf};
 use crate::overlay::{InteractiveArea, Overlay, ScreenEdge};
+use crate::platform::file_drop::{self, FileDrop};
 use crate::platform::{clipboard, cursor, icons, screen, shell};
 use crate::ui::{self, ClaudeActivity, IslandWindow, LiveData, ShelfFile, Theme, ThemeData};
 
@@ -50,7 +49,7 @@ impl Island {
         let island = Rc::new(Self {
             window: IslandWindow::new()?,
             overlay: Overlay::new(ScreenEdge::Top),
-            shelf: RefCell::default(),
+            shelf: RefCell::new(FileShelf::load()),
             file_icons: RefCell::default(),
             auto_hide: RefCell::new(AutoHide::new(Instant::now())),
             arrived: Cell::new(false),
@@ -63,23 +62,6 @@ impl Island {
 
     /// Receives files dropped on the island and connects the Files tab buttons.
     fn connect_file_shelf(self: &Rc<Self>) {
-        let island = Rc::downgrade(self);
-        self.window.window().on_winit_window_event(move |_, event| {
-            if let Some(island) = island.upgrade() {
-                match event {
-                    WindowEvent::HoveredFile(_) => island.window.set_file_drag_over(true),
-                    WindowEvent::HoveredFileCancelled => island.window.set_file_drag_over(false),
-                    WindowEvent::DroppedFile(path) => {
-                        island.window.set_file_drag_over(false);
-                        island.shelf.borrow_mut().add(path.clone());
-                        island.show_shelf();
-                    }
-                    _ => {}
-                }
-            }
-            EventResult::Propagate
-        });
-
         let with_file = |island: Weak<Self>, action: fn(&Path) -> Result<()>, what: &'static str| {
             move |index: i32| {
                 let Some(island) = island.upgrade() else {
@@ -130,7 +112,9 @@ impl Island {
         });
     }
 
+    /// Saves the Files tab's list and shows it.
     fn show_shelf(&self) {
+        self.shelf.borrow().save();
         let mut file_icons = self.file_icons.borrow_mut();
         let files: Vec<ShelfFile> = self
             .shelf
@@ -159,9 +143,31 @@ impl Island {
         &self.window
     }
 
-    pub fn show(&self) -> Result<()> {
+    pub fn show(self: &Rc<Self>) -> Result<()> {
         self.overlay.show(self.window.window())?;
+        // The native window exists once shown.
+        let island = Rc::downgrade(self);
+        file_drop::receive_files(self.window.window(), move |drop| {
+            if let Some(island) = island.upgrade() {
+                island.receive_files(drop);
+            }
+        });
         Ok(())
+    }
+
+    /// Files dropped on the island go to its Files tab.
+    fn receive_files(&self, drop: FileDrop) {
+        match drop {
+            FileDrop::Hovered => self.window.set_file_drag_over(true),
+            FileDrop::Cancelled => self.window.set_file_drag_over(false),
+            FileDrop::Dropped(files) => {
+                self.window.set_file_drag_over(false);
+                for file in files {
+                    self.shelf.borrow_mut().add(file);
+                }
+                self.show_shelf();
+            }
+        }
     }
 
     /// Drops the pill in from above the screen, after the opening card.

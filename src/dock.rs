@@ -12,8 +12,6 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use anyhow::Result;
-use slint::winit_030::winit::event::WindowEvent;
-use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint::{ComponentHandle, Model, PhysicalPosition, VecModel};
 
 use crate::app_list::AppList;
@@ -22,6 +20,7 @@ use crate::dock_menu::{DockMenu, DockMenuChoice, DockMenuGroup};
 use crate::language::tr;
 use crate::overlay::{InteractiveArea, Overlay, ScreenEdge};
 use crate::platform::apps::InstalledApp;
+use crate::platform::file_drop::{self, FileDrop};
 #[cfg(windows)]
 use crate::platform::keyboard;
 use crate::platform::running_apps::{self, RunningApp};
@@ -157,31 +156,32 @@ impl Dock {
                 dock.drop_row_at_pointer(row);
             }
         });
-
-        // Files and programs dragged from File Explorer are pinned where they are dropped.
-        let dock = Rc::downgrade(self);
-        self.window.window().on_winit_window_event(move |_, event| {
-            if let Some(dock) = dock.upgrade() {
-                match event {
-                    WindowEvent::HoveredFile(_) => dock.files_dragged_over.set(true),
-                    WindowEvent::HoveredFileCancelled => dock.files_dragged_over.set(false),
-                    WindowEvent::DroppedFile(path) => {
-                        dock.files_dragged_over.set(false);
-                        dock.pin_file_at_pointer(path);
-                    }
-                    _ => {}
-                }
-            }
-            EventResult::Propagate
-        });
     }
 
     pub fn window(&self) -> &DockWindow {
         &self.window
     }
 
-    pub fn show(&self) -> Result<()> {
+    pub fn show(self: &Rc<Self>) -> Result<()> {
         self.overlay.show(self.window.window())?;
+        // Files and programs dragged from File Explorer are pinned where they are dropped. The
+        // native window exists once shown.
+        let dock = Rc::downgrade(self);
+        file_drop::receive_files(self.window.window(), move |drop| {
+            let Some(dock) = dock.upgrade() else {
+                return;
+            };
+            match drop {
+                FileDrop::Hovered => dock.files_dragged_over.set(true),
+                FileDrop::Cancelled => dock.files_dragged_over.set(false),
+                FileDrop::Dropped(files) => {
+                    dock.files_dragged_over.set(false);
+                    for file in files {
+                        dock.pin_file_at_pointer(&file);
+                    }
+                }
+            }
+        });
         Ok(())
     }
 

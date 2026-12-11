@@ -48,7 +48,8 @@ A black pill at the top of the screen:
 - shows what Claude Code is doing, a running timer, or the song playing;
 - pops out the new song with its buttons when the music changes;
 - opens into a panel when you hover it, with tabs for music, a timer, Claude Code usage,
-  files you dropped on it, and your recent copies;
+  files you dropped on it (only a link to them: the files stay where they are), and your
+  recent copies, texts and pictures, still there after a restart (the trash button clears them);
 - can be pinned open, hide itself, or be turned off.
 
 **And also:** hides in full screen games and videos, a tray menu for every option, light and

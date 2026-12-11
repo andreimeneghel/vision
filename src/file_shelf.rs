@@ -1,9 +1,13 @@
 //! The list of files in the island's Files tab.
 //!
-//! Dropping a file on the island only remembers where it is: the file is never moved,
-//! copied or changed. The list lives in memory and is empty again when Vision restarts.
+//! Dropping a file on the island only remembers where it is, like a shortcut: the file is
+//! never moved, copied or changed. The list is kept in the settings folder (`shelf.json`), so
+//! it is still there after a restart; the island's "Clear temporary data" empties it.
 
+use std::fs;
 use std::path::{Path, PathBuf};
+
+use crate::settings;
 
 /// How many files the tab keeps; dropping more forgets the oldest.
 const MAX_FILES: usize = 30;
@@ -15,6 +19,29 @@ pub struct FileShelf {
 }
 
 impl FileShelf {
+    /// The list saved before, without files that were deleted or moved since.
+    pub fn load() -> Self {
+        let files = list_path()
+            .and_then(|path| fs::read_to_string(path).ok())
+            .and_then(|json| serde_json::from_str::<Vec<PathBuf>>(&json).ok())
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|file| file.exists())
+            .collect();
+        Self { files }
+    }
+
+    /// Writes the list, to find it again after a restart.
+    pub fn save(&self) {
+        let Some(path) = list_path() else {
+            return;
+        };
+        if let (Some(folder), Ok(json)) = (path.parent(), serde_json::to_string_pretty(&self.files))
+            && fs::create_dir_all(folder).is_ok()
+        {
+            let _ = fs::write(path, json);
+        }
+    }
     /// Adds a dropped file at the front. Dropping it again moves it to the front.
     pub fn add(&mut self, path: PathBuf) {
         self.files.retain(|existing| *existing != path);
@@ -39,6 +66,10 @@ impl FileShelf {
     pub fn files(&self) -> &[PathBuf] {
         &self.files
     }
+}
+
+fn list_path() -> Option<PathBuf> {
+    settings::settings_folder().ok().map(|folder| folder.join("shelf.json"))
 }
 
 /// The name shown under a file: "report.pdf" for "C:\Users\me\report.pdf".

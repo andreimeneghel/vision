@@ -136,6 +136,13 @@ export struct TimerInfo {
     minutes: int,
 }
 
+// One row of the clipboard history: a text shortened to one line, or a picture.
+export struct ClipboardItem {
+    text: string,
+    is-picture: bool,
+    picture: image,
+}
+
 export struct DateInfo {
     // For example "14:05".
     time: string,
@@ -159,8 +166,8 @@ export global LiveData {
     // "Pro", "Max", "API"... or empty. Only meaningful when signed in.
     in property <string> claude-plan;
     in property <TimerInfo> timer;
-    // The last texts the user copied, most recent first, shortened to one line each.
-    in property <[string]> clipboard-items;
+    // The last things the user copied, most recent first.
+    in property <[ClipboardItem]> clipboard-items;
 
     // Buttons that any widget can press. Rust connects them to the right action.
     callback media-play-pause();
@@ -186,7 +193,7 @@ export global LiveData {
     callback timer-reset();
     callback timer-set-minutes(int);
 
-    // Puts the text at this position of `clipboard-items` back on the clipboard.
+    // Puts the copy at this position of `clipboard-items` back on the clipboard.
     callback clipboard-copy(int);
     callback clipboard-clear();
 }

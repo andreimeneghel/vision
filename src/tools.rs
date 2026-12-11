@@ -24,10 +24,12 @@ impl Tools {
     pub fn new(live_data: LiveDataWriter) -> Rc<Self> {
         let tools = Rc::new(Self {
             countdown: RefCell::default(),
-            clipboard_history: RefCell::default(),
+            clipboard_history: RefCell::new(ClipboardHistory::load()),
             live_data,
         });
         tools.show_timer();
+        // The history saved before Vision last closed.
+        tools.live_data.show_clipboard(tools.clipboard_history.borrow().clips());
         tools
     }
 
@@ -75,7 +77,7 @@ impl Tools {
 
         let mut history = self.clipboard_history.borrow_mut();
         if history.check_clipboard() {
-            self.live_data.show_clipboard(history.texts());
+            self.live_data.show_clipboard(history.clips());
         }
     }
 
