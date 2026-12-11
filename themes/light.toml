@@ -40,6 +40,11 @@ corner_radius = 999
 icon_size = 48
 icon_magnified_size = 76
 icon_spacing = 8
+# Optional effects (see glass.toml and neon.toml): a sheen at the top of the dock, and the
+# color and blur of its shadow (a bright color makes a glow).
+# highlight = "#FFFFFF38"
+# shadow = "#00000055"
+# shadow_blur = 18
 
 [animation]
 duration_ms = 320

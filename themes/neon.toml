@@ -1,0 +1,54 @@
+# Vision theme: Neon
+#
+# To make your own theme, copy this file to the "themes" folder inside your settings
+# folder (tray icon > "Open settings folder"), rename it, change the values, and set
+# `theme = "<file name without .toml>"` in config.toml.
+#
+# Colors are "#RRGGBB" or "#RRGGBBAA" (AA = transparency: 00 invisible, FF solid).
+# Sizes are in logical pixels.
+
+font_family = "Segoe UI Variable Display"
+
+[island]
+background = "#000000"
+text = "#FFFFFF"
+text_secondary = "#8E8E93"
+accent = "#00E5FF"
+collapsed_width = 190
+collapsed_height = 34
+# Width of the small island while it shows something (music, Claude).
+activity_width = 300
+expanded_width = 580
+# Size of the panel with tabs, shown while the mouse is over the island.
+expanded_height = 330
+corner_radius = 22
+
+# Colors of the Claude Code status.
+[claude]
+logo = "#D97757"
+working = "#D97757"
+waiting_for_you = "#FFD60A"
+finished = "#30D158"
+
+# Near-black with a cyan edge that glows.
+[dock]
+background = "#0A0A14EB"
+border = "#00E5FFB3"
+icon_background = "#1A1A2E"
+icon_text = "#00E5FF"
+running_indicator = "#00E5FF"
+widget_background = "#14142A"
+widget_text = "#FFFFFF"
+widget_text_secondary = "#8C8CB4"
+# Roundness of the dock; a big value (like 999) makes a pill, round at both ends.
+corner_radius = 999
+icon_size = 48
+icon_magnified_size = 76
+icon_spacing = 8
+# Optional effects: a faint sheen, and a cyan glow instead of a shadow.
+highlight = "#00E5FF14"
+shadow = "#00E5FFB3"
+shadow_blur = 30
+
+[animation]
+duration_ms = 320

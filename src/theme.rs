@@ -13,9 +13,11 @@ use serde::Deserialize;
 use crate::ui::ThemeData;
 
 /// Themes compiled into the program, as (name, file contents).
-const BUILT_IN_THEMES: [(&str, &str); 2] = [
+const BUILT_IN_THEMES: [(&str, &str); 4] = [
     ("dark", include_str!("../themes/dark.toml")),
     ("light", include_str!("../themes/light.toml")),
+    ("glass", include_str!("../themes/glass.toml")),
+    ("neon", include_str!("../themes/neon.toml")),
 ];
 
 /// The contents of a theme file. Field names match the keys in the file.
@@ -68,6 +70,27 @@ pub struct DockTheme {
     pub icon_size: f32,
     pub icon_magnified_size: f32,
     pub icon_spacing: f32,
+    /// Optional effects, so theme files written before them still load.
+    /// A sheen at the top of the dock that fades out halfway down, for a glass look.
+    #[serde(default = "no_color")]
+    pub highlight: HexColor,
+    /// The shadow under the dock; a bright color makes it a glow.
+    #[serde(default = "default_shadow")]
+    pub shadow: HexColor,
+    #[serde(default = "default_shadow_blur")]
+    pub shadow_blur: f32,
+}
+
+fn no_color() -> HexColor {
+    HexColor(slint::Color::from_argb_u8(0, 0, 0, 0))
+}
+
+fn default_shadow() -> HexColor {
+    HexColor(slint::Color::from_argb_u8(0x55, 0, 0, 0))
+}
+
+fn default_shadow_blur() -> f32 {
+    18.0
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -190,6 +213,9 @@ impl ThemeFile {
             dock_icon_size: self.dock.icon_size,
             dock_icon_magnified_size: self.dock.icon_magnified_size,
             dock_icon_spacing: self.dock.icon_spacing,
+            dock_highlight: self.dock.highlight.0,
+            dock_shadow: self.dock.shadow.0,
+            dock_shadow_blur: self.dock.shadow_blur,
 
             animation_duration: i64::from(self.animation.duration_ms),
         }
@@ -211,7 +237,10 @@ mod tests {
     #[test]
     fn built_in_themes_are_listed_without_a_themes_folder() {
         let missing_folder = Path::new("this folder does not exist");
-        assert_eq!(available_theme_names(missing_folder), ["dark", "light"]);
+        assert_eq!(
+            available_theme_names(missing_folder),
+            ["dark", "glass", "light", "neon"]
+        );
     }
 
     #[test]

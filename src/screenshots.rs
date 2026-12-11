@@ -65,6 +65,8 @@ pub fn save_screenshots(folder: &Path, language: &str) -> Result<()> {
 
     let dark_theme = theme::default_theme().to_ui_theme();
     let light_theme = theme::load_theme("light", Path::new(""))?.to_ui_theme();
+    let glass_theme = theme::load_theme("glass", Path::new(""))?.to_ui_theme();
+    let neon_theme = theme::load_theme("neon", Path::new(""))?.to_ui_theme();
 
     // ---- Island ----
     let island = IslandWindow::new()?;
@@ -99,8 +101,13 @@ pub fn save_screenshots(folder: &Path, language: &str) -> Result<()> {
         camera.save(&island_window, island_size, &folder.join(file_name))?;
     }
 
-    // ---- Dock, dark and light ----
-    for (dock_theme, file_name) in [(&dark_theme, "dock-dark.png"), (&light_theme, "dock-light.png")] {
+    // ---- Dock, in each built-in theme ----
+    for (dock_theme, file_name) in [
+        (&dark_theme, "dock-dark.png"),
+        (&light_theme, "dock-light.png"),
+        (&glass_theme, "dock-glass.png"),
+        (&neon_theme, "dock-neon.png"),
+    ] {
         let dock = DockWindow::new()?;
         let dock_window = camera.window_of_last_component()?;
         dock.global::<Theme>().set_data(dock_theme.clone());
@@ -129,7 +136,12 @@ pub fn save_screenshots(folder: &Path, language: &str) -> Result<()> {
     let menu_window = camera.window_of_last_component()?;
     menu.global::<Theme>().set_data(dark_theme.clone());
     fill_live_data(&menu.global::<LiveData>());
-    menu.set_themes(ModelRc::new(VecModel::from(vec!["dark".into(), "light".into()])));
+    menu.set_themes(ModelRc::new(VecModel::from(vec![
+        "dark".into(),
+        "glass".into(),
+        "light".into(),
+        "neon".into(),
+    ])));
     menu.set_current_theme("dark".into());
     menu.set_language_rows(crate::menu::language_rows());
     menu.set_current_language(crate::language::choice_for_setting(crate::language::AUTOMATIC) as i32);

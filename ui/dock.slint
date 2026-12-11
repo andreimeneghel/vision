@@ -230,9 +230,15 @@ export component DockWindow inherits Window {
         border-color: Theme.data.dock-border;
         border-width: 1px;
         border-radius: root.corner-radius;
-        drop-shadow-color: #00000055;
-        drop-shadow-blur: 18px;
+        drop-shadow-color: Theme.data.dock-shadow;
+        drop-shadow-blur: Theme.data.dock-shadow-blur;
         drop-shadow-offset-y: 4px;
+
+        // The theme's sheen (transparent in most themes): bright at the top, gone halfway down.
+        Rectangle {
+            border-radius: parent.border-radius;
+            background: @linear-gradient(180deg, Theme.data.dock-highlight 0%, Theme.data.dock-highlight.with-alpha(0) 55%);
+        }
     }
 
     item-row := HorizontalLayout {

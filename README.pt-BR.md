@@ -56,7 +56,7 @@ Uma pílula preta no topo da tela:
 - pode ficar fixa aberta, se esconder sozinha ou ser desligada.
 
 **E também:** some em jogos e vídeos em tela cheia, um menu na bandeja com todas as opções,
-temas claro e escuro, inglês, português, espanhol, francês, alemão e russo (mais traduções são bem-vindas, veja o
+quatro temas (escuro, claro, vidro transparente e neon brilhante), inglês, português, espanhol, francês, alemão e russo (mais traduções são bem-vindas, veja o
 [`src/language.rs`](src/language.rs)), atualização automática e um instalador que já deixa tudo configurado.
 
 <details>
@@ -77,6 +77,8 @@ temas claro e escuro, inglês, português, espanhol, francês, alemão e russo (
 | Fixe apps por uma lista (botão direito no dock > Apps…) | |
 
 <img src="docs/screenshots/pt-BR/dock-light.png" alt="O dock com o tema claro" width="100%">
+<img src="docs/screenshots/pt-BR/dock-glass.png" alt="O dock com o tema vidro" width="100%">
+<img src="docs/screenshots/pt-BR/dock-neon.png" alt="O dock com o tema neon" width="100%">
 
 </details>
 
@@ -157,8 +159,9 @@ em [`config.example.toml`](config.example.toml) (no Linux,
 (**menu do Vision > Edit settings**).
 
 Para fazer um tema, copie [`themes/dark.toml`](themes/dark.toml) para a pasta `themes` ao lado
-dela, mude as cores e escolha no menu. Pull requests com temas novos são
-bem-vindos.
+dela, mude as cores e escolha no menu. [`themes/glass.toml`](themes/glass.toml) e
+[`themes/neon.toml`](themes/neon.toml) mostram os efeitos opcionais: um brilho no dock e uma
+luz colorida em volta. Pull requests com temas novos são bem-vindos.
 
 ## Privacidade
 

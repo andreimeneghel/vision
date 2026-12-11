@@ -54,8 +54,8 @@ A black pill at the top of the screen:
   recent copies, texts and pictures, still there after a restart (the trash button clears them);
 - can be pinned open, hide itself, or be turned off.
 
-**And also:** hides in full screen games and videos, a tray menu for every option, light and
-dark themes, English, Portuguese, Spanish, French, German and Russian (more translations are welcome, see
+**And also:** hides in full screen games and videos, a tray menu for every option, four
+themes (dark, light, see-through glass and a glowing neon), English, Portuguese, Spanish, French, German and Russian (more translations are welcome, see
 [`src/language.rs`](src/language.rs)), automatic updates, and an installer that sets everything up for you.
 
 <details>
@@ -76,6 +76,8 @@ dark themes, English, Portuguese, Spanish, French, German and Russian (more tran
 | Pin apps from a list (right-click the dock > Apps…) | |
 
 <img src="docs/screenshots/dock-light.png" alt="The dock with the light theme" width="100%">
+<img src="docs/screenshots/dock-glass.png" alt="The dock with the glass theme" width="100%">
+<img src="docs/screenshots/dock-neon.png" alt="The dock with the neon theme" width="100%">
 
 </details>
 
@@ -155,7 +157,9 @@ of each, is in [`config.example.toml`](config.example.toml) (on Linux,
 (**Vision menu > Edit settings**).
 
 To make a theme, copy [`themes/dark.toml`](themes/dark.toml) to the `themes` folder next to it,
-change the colors and pick it in the menu. Pull requests with new themes are welcome.
+change the colors and pick it in the menu. [`themes/glass.toml`](themes/glass.toml) and
+[`themes/neon.toml`](themes/neon.toml) show the optional effects: a sheen on the dock and a
+colored glow. Pull requests with new themes are welcome.
 
 ## Privacy
 
