@@ -4,10 +4,11 @@
 
 # Vision
 
-**A Dynamic Island and a macOS-style dock for Windows and Linux.**
+**A macOS-style dock for Windows and Linux, with a Dynamic Island on top.**
 
-Music, weather, a timer, your clipboard, files at hand and what Claude Code is doing,
-one glance away. Native, light and open source.
+The dock replaces the taskbar: your apps with their real icons, widgets for music, weather,
+calendar and system load, and it hides until you need it. The island at the top shows the
+song playing, a timer or what Claude Code is doing.
 
 **English** · [Português](README.pt-BR.md)
 
@@ -19,23 +20,17 @@ one glance away. Native, light and open source.
 
 <br>
 
-<img src="docs/screenshots/island-home.png" alt="The island opened on its Home tab" width="640">
-
 <img src="docs/screenshots/dock-dark.png" alt="The dock with apps and widgets" width="100%">
+
+<img src="docs/screenshots/island-home.png" alt="The island opened on its Home tab" width="560">
 
 </div>
 
 ## Features
 
-**The island**, a black pill at the top of the screen:
+### The dock
 
-- shows what Claude Code is doing, a running timer, or the song playing;
-- pops out the new song with its buttons when the music changes;
-- opens into a panel when you hover it, with tabs for music, a timer, Claude Code usage,
-  files you dropped on it, and your recent copies;
-- can be pinned open, hide itself, or be turned off.
-
-**The dock**, in place of the taskbar:
+It takes the place of the Windows taskbar (or sits over the Ubuntu dock):
 
 - the system's real icons, open apps with a dot, icons that grow under the mouse;
 - pin apps from a searchable list of everything installed (right-click > **Apps…**), or drag
@@ -45,6 +40,16 @@ one glance away. Native, light and open source.
 - click the weather for the next hours and days, or the music or speaker for a sound panel;
 - three sizes, and on two monitors it follows the mouse to the screen you are using;
 - hides itself until the mouse touches the bottom of the screen, like on a Mac.
+
+### The island
+
+A black pill at the top of the screen:
+
+- shows what Claude Code is doing, a running timer, or the song playing;
+- pops out the new song with its buttons when the music changes;
+- opens into a panel when you hover it, with tabs for music, a timer, Claude Code usage,
+  files you dropped on it, and your recent copies;
+- can be pinned open, hide itself, or be turned off.
 
 **And also:** hides in full screen games and videos, a tray menu for every option, light and
 dark themes, English, Portuguese, Spanish, French, German and Russian (more translations are welcome, see

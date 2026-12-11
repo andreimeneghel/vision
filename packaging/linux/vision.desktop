@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Vision
-Comment=A Dynamic Island and a macOS-style dock
+Comment=A macOS-style dock with a Dynamic Island
 Comment[pt_BR]=Uma Dynamic Island e um dock no estilo do macOS
 Exec=vision
 Icon=vision

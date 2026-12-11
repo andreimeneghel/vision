@@ -1,4 +1,4 @@
-//! Vision: a Dynamic Island and a macOS-style dock for Windows and Linux.
+//! Vision: a macOS-style dock for Windows and Linux, with a Dynamic Island on top.
 //!
 //! How the program is organized:
 //! - `ui/*.slint`         what everything looks like (layout, animations)

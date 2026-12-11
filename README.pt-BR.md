@@ -4,10 +4,11 @@
 
 # Vision
 
-**Uma Dynamic Island e um dock no estilo do macOS para Windows e Linux.**
+**Um dock no estilo do macOS para Windows e Linux, com uma Dynamic Island no topo.**
 
-Música, clima, timer, área de transferência, arquivos à mão e o que o Claude Code está
-fazendo, tudo a um olhar de distância. Nativo, leve e de código aberto.
+O dock substitui a barra de tarefas: seus apps com os ícones reais, widgets de música, clima,
+calendário e uso do sistema, e ele se esconde até você precisar. A ilha no topo mostra a
+música tocando, um timer ou o que o Claude Code está fazendo.
 
 [English](README.md) · **Português**
 
@@ -19,23 +20,17 @@ fazendo, tudo a um olhar de distância. Nativo, leve e de código aberto.
 
 <br>
 
-<img src="docs/screenshots/pt-BR/island-home.png" alt="A ilha aberta na aba Início" width="640">
-
 <img src="docs/screenshots/pt-BR/dock-dark.png" alt="O dock com apps e widgets" width="100%">
+
+<img src="docs/screenshots/pt-BR/island-home.png" alt="A ilha aberta na aba Início" width="560">
 
 </div>
 
 ## Recursos
 
-**A ilha**, uma pílula preta no topo da tela:
+### O dock
 
-- mostra o que o Claude Code está fazendo, um timer rodando ou a música tocando;
-- mostra a música nova com os botões quando a música muda;
-- abre num painel quando você passa o mouse, com abas de música, timer, uso do Claude Code,
-  arquivos que você soltou nela e os últimos textos copiados;
-- pode ficar fixa aberta, se esconder sozinha ou ser desligada.
-
-**O dock**, no lugar da barra de tarefas:
+Ele fica no lugar da barra de tarefas do Windows (ou por cima do dock do Ubuntu):
 
 - os ícones reais do sistema, pontinho nos apps abertos, ícones que crescem sob o mouse;
 - fixe apps por uma lista com busca de tudo que está instalado (botão direito > **Apps…**), ou
@@ -46,6 +41,16 @@ fazendo, tudo a um olhar de distância. Nativo, leve e de código aberto.
 - clique no clima para ver as próximas horas e dias, ou na música ou no alto-falante para o painel de som;
 - três tamanhos, e com dois monitores ele vai para a tela onde está o mouse;
 - se esconde até o mouse encostar embaixo da tela, como no Mac.
+
+### A ilha
+
+Uma pílula preta no topo da tela:
+
+- mostra o que o Claude Code está fazendo, um timer rodando ou a música tocando;
+- mostra a música nova com os botões quando a música muda;
+- abre num painel quando você passa o mouse, com abas de música, timer, uso do Claude Code,
+  arquivos que você soltou nela e os últimos textos copiados;
+- pode ficar fixa aberta, se esconder sozinha ou ser desligada.
 
 **E também:** some em jogos e vídeos em tela cheia, um menu na bandeja com todas as opções,
 temas claro e escuro, inglês, português, espanhol, francês, alemão e russo (mais traduções são bem-vindas, veja o

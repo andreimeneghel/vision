@@ -2,7 +2,7 @@
 name = "vision"
 version = "0.9.0"
 edition = "2024"
-description = "A Dynamic Island and a macOS-style dock for Windows and Linux, written in Rust."
+description = "A macOS-style dock for Windows and Linux, with a Dynamic Island on top. Written in Rust."
 license = "MIT"
 readme = "README.md"
 keywords = ["dock", "dynamic-island", "windows", "linux", "slint"]

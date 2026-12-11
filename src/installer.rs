@@ -173,7 +173,7 @@ fn install(choices: &Choices, progress: &dyn Fn(&str)) -> Result<()> {
     install::create_shortcut(
         &start_menu_shortcut()?,
         &program,
-        "A Dynamic Island and a dock for Windows",
+        "A macOS-style dock with a Dynamic Island",
     )?;
     let size_in_kilobytes = fs::metadata(&program).map_or(0, |metadata| (metadata.len() / 1024) as u32);
     install::register_installed_app(&InstalledApp {

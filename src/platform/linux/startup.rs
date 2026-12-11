@@ -31,7 +31,7 @@ pub fn enable_for(program_path: &Path) -> Result<()> {
         std::fs::create_dir_all(folder)?;
     }
     let entry = format!(
-        "[Desktop Entry]\nType=Application\nName=Vision\nComment=A Dynamic Island and a dock\nExec=\"{}\"\nIcon=vision\nX-GNOME-Autostart-enabled=true\n",
+        "[Desktop Entry]\nType=Application\nName=Vision\nComment=A macOS-style dock with a Dynamic Island\nExec=\"{}\"\nIcon=vision\nX-GNOME-Autostart-enabled=true\n",
         program_path.display()
     );
     std::fs::write(&file, entry).with_context(|| format!("could not write {}", file.display()))
