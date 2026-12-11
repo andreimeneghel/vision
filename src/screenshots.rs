@@ -131,8 +131,7 @@ pub fn save_screenshots(folder: &Path, language: &str) -> Result<()> {
     fill_live_data(&menu.global::<LiveData>());
     menu.set_themes(ModelRc::new(VecModel::from(vec!["dark".into(), "light".into()])));
     menu.set_current_theme("dark".into());
-    let language_choices: Vec<slint::SharedString> = crate::language::choices().into_iter().map(Into::into).collect();
-    menu.set_languages(ModelRc::new(VecModel::from(language_choices)));
+    menu.set_language_rows(crate::menu::language_rows());
     menu.set_current_language(crate::language::choice_for_setting(crate::language::AUTOMATIC) as i32);
     menu.set_hide_taskbar(true);
     menu.set_auto_hide_dock(true);
@@ -143,7 +142,7 @@ pub fn save_screenshots(folder: &Path, language: &str) -> Result<()> {
     menu.set_update_version("0.4.0".into());
     menu.set_update_ready(true);
     menu.show()?;
-    camera.save(&menu_window, (340.0, 790.0), &folder.join("menu.png"))?;
+    camera.save(&menu_window, (340.0, 830.0), &folder.join("menu.png"))?;
 
     // ---- Weather and sound panels ----
     for (kind, file_name, height) in [

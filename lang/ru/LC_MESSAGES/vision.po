@@ -1,0 +1,438 @@
+# Vision in Russian. See src/language.rs for how this file is used.
+msgid ""
+msgstr ""
+"Language: ru\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid "Nothing playing"
+msgstr "Ничего не играет"
+
+msgid "Set a city"
+msgstr "Укажите город"
+
+msgid "WEEK"
+msgstr "НЕД"
+
+msgid "Working"
+msgstr "Работает"
+
+msgid "Needs you"
+msgstr "Ждёт вас"
+
+msgid "Done"
+msgstr "Готово"
+
+msgid "Focus"
+msgstr "Фокус"
+
+msgid "Paused"
+msgstr "Пауза"
+
+msgid "Time's up"
+msgstr "Время вышло"
+
+msgid "Ready"
+msgstr "Готов"
+
+msgid "Weather"
+msgstr "Погода"
+
+msgid "Set a city in the settings"
+msgstr "Укажите город в настройках"
+
+msgid "H {0}  L {1}"
+msgstr "Макс {0}  Мин {1}"
+
+msgid "No sound"
+msgstr "Без звука"
+
+msgid "Timer"
+msgstr "Таймер"
+
+msgid "System"
+msgstr "Система"
+
+msgid "Week"
+msgstr "Неделя"
+
+msgid "5 hours"
+msgstr "5 часов"
+
+msgid "resets in {}"
+msgstr "сброс через {}"
+
+msgid "not reported"
+msgstr "нет данных"
+
+msgid "Signed in"
+msgstr "Вход выполнен"
+
+msgid "Signed in · {}"
+msgstr "Вход выполнен · {}"
+
+msgid "Not signed in"
+msgstr "Вход не выполнен"
+
+msgid "Claude Code is not installed"
+msgstr "Claude Code не установлен"
+
+msgid "Open Claude Code"
+msgstr "Открыть Claude Code"
+
+msgid "Sign in"
+msgstr "Войти"
+
+msgid "Get Claude Code"
+msgstr "Скачать Claude Code"
+
+msgid "Sessions"
+msgstr "Сессии"
+
+msgid "No Claude Code session right now."
+msgstr "Сейчас нет сессий Claude Code."
+
+msgid "Context"
+msgstr "Контекст"
+
+msgid "Files at hand"
+msgstr "Файлы под рукой"
+
+msgid "Clear"
+msgstr "Очистить"
+
+msgid "Drop files here to keep them at hand.\nClick to open, or copy and paste them anywhere."
+msgstr "Перетащите файлы сюда, чтобы они были под рукой.\nНажмите, чтобы открыть, или скопируйте и вставьте куда угодно."
+
+msgid "Drop to keep"
+msgstr "Отпустите, чтобы сохранить"
+
+msgid "Play something in any app"
+msgstr "Включите что-нибудь в любом приложении"
+
+msgid "Minutes"
+msgstr "Минуты"
+
+msgid "Recently copied"
+msgstr "Недавно скопировано"
+
+msgid "Copy some text and it shows up here.\nNothing is saved to disk."
+msgstr "Скопируйте текст, и он появится здесь.\nНа диск ничего не сохраняется."
+
+msgid "Check for updates"
+msgstr "Проверить обновления"
+
+msgid "Vision {} is installed"
+msgstr "Vision {} установлен"
+
+msgid "Vision {} is available"
+msgstr "Доступен Vision {}"
+
+msgid "Restart"
+msgstr "Перезапуск"
+
+msgid "Install"
+msgstr "Установить"
+
+msgid "Taskbar"
+msgstr "Панель задач"
+
+msgid "Hidden"
+msgstr "Скрыта"
+
+msgid "Shown"
+msgstr "Видна"
+
+msgid "Dock"
+msgstr "Док"
+
+msgid "Auto-hide"
+msgstr "Автоскрытие"
+
+msgid "Always shown"
+msgstr "Всегда"
+
+msgid "Island"
+msgstr "Остров"
+
+msgid "Off"
+msgstr "Выкл"
+
+msgid "On"
+msgstr "Вкл"
+
+msgid "Pin island"
+msgstr "Закрепить остров"
+
+msgid "Always open"
+msgstr "Открыт"
+
+msgid "On hover"
+msgstr "При наведении"
+
+msgid "Autostart"
+msgstr "Автозапуск"
+
+msgid "Microphone"
+msgstr "Микрофон"
+
+msgid "None"
+msgstr "Нет"
+
+msgid "Muted"
+msgstr "Без звука"
+
+msgid "Sound"
+msgstr "Звук"
+
+msgid "Theme"
+msgstr "Тема"
+
+msgid "Language"
+msgstr "Язык"
+
+msgid "Automatic"
+msgstr "Авто"
+
+msgid "Edit settings"
+msgstr "Изменить настройки"
+
+msgid "Open settings folder"
+msgstr "Открыть папку настроек"
+
+msgid "Reload settings and theme"
+msgstr "Перезагрузить настройки и тему"
+
+msgid "Quit Vision"
+msgstr "Выйти из Vision"
+
+msgid "Checking…"
+msgstr "Проверка…"
+
+msgid "Up to date · {}"
+msgstr "Актуально · {}"
+
+msgid "Could not reach GitHub"
+msgstr "Не удалось связаться с GitHub"
+
+msgid "Remove from dock"
+msgstr "Убрать из дока"
+
+msgid "Unpin from dock"
+msgstr "Открепить от дока"
+
+msgid "Pin to dock"
+msgstr "Закрепить в доке"
+
+msgid "Close {} windows"
+msgstr "Закрыть окна ({})"
+
+msgid "Close window"
+msgstr "Закрыть окно"
+
+msgid "App"
+msgstr "Прил."
+
+msgid "Open apps"
+msgstr "Открытые приложения"
+
+msgid "Start button"
+msgstr "Кнопка «Пуск»"
+
+msgid "Apps button"
+msgstr "Кнопка приложений"
+
+msgid "Separator"
+msgstr "Разделитель"
+
+msgid "Music"
+msgstr "Музыка"
+
+msgid "Calendar"
+msgstr "Календарь"
+
+msgid "Clock"
+msgstr "Часы"
+
+msgid "Network speed"
+msgstr "Скорость сети"
+
+msgid "Tray icons"
+msgstr "Значки в трее"
+
+msgid "Claude usage"
+msgstr "Расход Claude"
+
+msgid "Update"
+msgstr "Обновить"
+
+msgid "Cancel"
+msgstr "Отмена"
+
+msgid "Close"
+msgstr "Закрыть"
+
+msgid "A Dynamic Island and a dock for Windows · {}"
+msgstr "Dynamic Island и док для Windows · {}"
+
+msgid "version {}"
+msgstr "версия {}"
+
+msgid "Hide the Windows taskbar"
+msgstr "Скрыть панель задач Windows"
+
+msgid "The dock takes its place. It comes back when Vision closes."
+msgstr "Док займёт её место. Она вернётся, когда Vision закроется."
+
+msgid "Hide the dock when not in use"
+msgstr "Скрывать док, когда он не нужен"
+
+msgid "Touch the bottom of the screen to bring it back, like on a Mac."
+msgstr "Подведите курсор к нижнему краю экрана, чтобы вернуть его, как на Mac."
+
+msgid "Show the Dynamic Island"
+msgstr "Показывать Dynamic Island"
+
+msgid "Music, timer, files and Claude Code at the top of the screen."
+msgstr "Музыка, таймер, файлы и Claude Code в верхней части экрана."
+
+msgid "Start with Windows"
+msgstr "Запускать вместе с Windows"
+
+msgid "Open Vision when you sign in."
+msgstr "Открывать Vision при входе в систему."
+
+msgid "Show Claude Code status"
+msgstr "Показывать статус Claude Code"
+
+msgid "Adds Vision to Claude Code's hooks and status line."
+msgstr "Добавляет Vision в хуки и строку состояния Claude Code."
+
+msgid "Claude Code was not found; this can be turned on later."
+msgstr "Claude Code не найден; это можно включить позже."
+
+msgid "Look"
+msgstr "Вид"
+
+msgid "Dark"
+msgstr "Тёмная"
+
+msgid "Light"
+msgstr "Светлая"
+
+msgid "Vision is ready"
+msgstr "Vision готов"
+
+msgid "Something went wrong"
+msgstr "Что-то пошло не так"
+
+msgid "Installing…"
+msgstr "Установка…"
+
+msgid "Installs for you only, no administrator needed:\n{}"
+msgstr "Устанавливается только для вас, права администратора не нужны:\n{}"
+
+msgid "Vision is running: the island is at the top of the screen and the dock at the bottom. Click its icon in the tray for the menu."
+msgstr "Vision запущен: остров вверху экрана, док внизу. Нажмите его значок в трее, чтобы открыть меню."
+
+msgid "Closing Vision…"
+msgstr "Закрытие Vision…"
+
+msgid "Copying Vision…"
+msgstr "Копирование Vision…"
+
+msgid "Saving your choices…"
+msgstr "Сохранение выбора…"
+
+msgid "Adding Vision to the Start menu…"
+msgstr "Добавление Vision в меню «Пуск»…"
+
+msgid "Connecting Claude Code…"
+msgstr "Подключение Claude Code…"
+
+msgid "Starting Vision…"
+msgstr "Запуск Vision…"
+
+msgid "Remove Vision from this computer?\n\nYour settings (in %APPDATA%\\vision) are kept, so installing again starts where you left off."
+msgstr "Удалить Vision с этого компьютера?\n\nВаши настройки (в %APPDATA%\\vision) сохранятся, так что после повторной установки всё будет как раньше."
+
+msgid "Uninstall Vision"
+msgstr "Удалить Vision"
+
+msgid "Vision was removed."
+msgstr "Vision удалён."
+
+msgid "{n} session"
+msgid_plural "{n} sessions"
+msgstr[0] "{n} сессия"
+msgstr[1] "{n} сессии"
+msgstr[2] "{n} сессий"
+
+msgid "Clear sky"
+msgstr "Ясно"
+
+msgid "Partly cloudy"
+msgstr "Переменная облачность"
+
+msgid "Cloudy"
+msgstr "Облачно"
+
+msgid "Fog"
+msgstr "Туман"
+
+msgid "Drizzle"
+msgstr "Морось"
+
+msgid "Rain"
+msgstr "Дождь"
+
+msgid "Snow"
+msgstr "Снег"
+
+msgid "Thunderstorm"
+msgstr "Гроза"
+
+msgid "Feels like {}"
+msgstr "Ощущается как {}"
+
+msgid "Sound settings"
+msgstr "Настройки звука"
+
+msgid "Now"
+msgstr "Сейчас"
+
+msgid "Today"
+msgstr "Сегодня"
+
+msgid "Dock size"
+msgstr "Размер дока"
+
+msgid "Small"
+msgstr "Малый"
+
+msgid "Medium"
+msgstr "Средний"
+
+msgid "Large"
+msgstr "Большой"
+
+msgid "End task"
+msgstr "Снять задачу"
+
+msgid "Add to the dock"
+msgstr "Добавить в док"
+
+msgid "Apps…"
+msgstr "Приложения…"
+
+msgid "Apps"
+msgstr "Прил."
+
+msgid "Search apps"
+msgstr "Поиск приложений"
+
+msgid "No apps found"
+msgstr "Приложения не найдены"
+
+msgid "Pin to Vision Dock"
+msgstr "Закрепить в Vision Dock"

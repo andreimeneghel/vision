@@ -22,7 +22,7 @@ pub struct Language {
     translations: &'static str,
 }
 
-pub const LANGUAGES: [Language; 2] = [
+pub const LANGUAGES: [Language; 6] = [
     Language {
         code: "en",
         name: "English",
@@ -32,6 +32,26 @@ pub const LANGUAGES: [Language; 2] = [
         code: "pt-BR",
         name: "Português",
         translations: include_str!("../lang/pt-BR/LC_MESSAGES/vision.po"),
+    },
+    Language {
+        code: "es",
+        name: "Español",
+        translations: include_str!("../lang/es/LC_MESSAGES/vision.po"),
+    },
+    Language {
+        code: "fr",
+        name: "Français",
+        translations: include_str!("../lang/fr/LC_MESSAGES/vision.po"),
+    },
+    Language {
+        code: "de",
+        name: "Deutsch",
+        translations: include_str!("../lang/de/LC_MESSAGES/vision.po"),
+    },
+    Language {
+        code: "ru",
+        name: "Русский",
+        translations: include_str!("../lang/ru/LC_MESSAGES/vision.po"),
     },
 ];
 
@@ -183,6 +203,8 @@ mod tests {
         assert_eq!(LANGUAGES[index_for_setting("en", "pt-BR")].code, "en");
         assert_eq!(LANGUAGES[index_for_setting(AUTOMATIC, "pt-BR")].code, "pt-BR");
         assert_eq!(LANGUAGES[index_for_setting(AUTOMATIC, "pt-PT")].code, "pt-BR");
+        assert_eq!(LANGUAGES[index_for_setting(AUTOMATIC, "es-MX")].code, "es");
+        assert_eq!(LANGUAGES[index_for_setting(AUTOMATIC, "ru-RU")].code, "ru");
         assert_eq!(LANGUAGES[index_for_setting(AUTOMATIC, "ja-JP")].code, "en");
         assert_eq!(LANGUAGES[index_for_setting(AUTOMATIC, "")].code, "en");
     }

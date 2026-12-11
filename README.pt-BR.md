@@ -48,7 +48,7 @@ fazendo, tudo a um olhar de distância. Nativo, leve e de código aberto.
 - se esconde até o mouse encostar embaixo da tela, como no Mac.
 
 **E também:** some em jogos e vídeos em tela cheia, um menu na bandeja com todas as opções,
-temas claro e escuro, inglês e português (traduções para outros idiomas são bem-vindas, veja o
+temas claro e escuro, inglês, português, espanhol, francês, alemão e russo (mais traduções são bem-vindas, veja o
 [`src/language.rs`](src/language.rs)), atualização automática e um instalador que já deixa tudo configurado.
 
 <details>

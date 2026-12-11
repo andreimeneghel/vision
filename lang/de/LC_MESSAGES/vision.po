@@ -1,0 +1,437 @@
+# Vision in German. See src/language.rs for how this file is used.
+msgid ""
+msgstr ""
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Nothing playing"
+msgstr "Keine Wiedergabe"
+
+msgid "Set a city"
+msgstr "Stadt festlegen"
+
+msgid "WEEK"
+msgstr "KW"
+
+msgid "Working"
+msgstr "Arbeitet"
+
+msgid "Needs you"
+msgstr "Braucht dich"
+
+msgid "Done"
+msgstr "Fertig"
+
+msgid "Focus"
+msgstr "Fokus"
+
+msgid "Paused"
+msgstr "Pausiert"
+
+msgid "Time's up"
+msgstr "Zeit abgelaufen"
+
+msgid "Ready"
+msgstr "Bereit"
+
+msgid "Weather"
+msgstr "Wetter"
+
+msgid "Set a city in the settings"
+msgstr "Lege in den Einstellungen eine Stadt fest"
+
+msgid "H {0}  L {1}"
+msgstr "H {0}  T {1}"
+
+msgid "No sound"
+msgstr "Kein Ton"
+
+msgid "Timer"
+msgstr "Timer"
+
+msgid "System"
+msgstr "System"
+
+msgid "Week"
+msgstr "Woche"
+
+msgid "5 hours"
+msgstr "5 Stunden"
+
+msgid "resets in {}"
+msgstr "Reset in {}"
+
+msgid "not reported"
+msgstr "nicht gemeldet"
+
+msgid "Signed in"
+msgstr "Angemeldet"
+
+msgid "Signed in · {}"
+msgstr "Angemeldet · {}"
+
+msgid "Not signed in"
+msgstr "Nicht angemeldet"
+
+msgid "Claude Code is not installed"
+msgstr "Claude Code ist nicht installiert"
+
+msgid "Open Claude Code"
+msgstr "Claude Code öffnen"
+
+msgid "Sign in"
+msgstr "Anmelden"
+
+msgid "Get Claude Code"
+msgstr "Claude Code holen"
+
+msgid "Sessions"
+msgstr "Sitzungen"
+
+msgid "No Claude Code session right now."
+msgstr "Gerade keine Claude-Code-Sitzung."
+
+msgid "Context"
+msgstr "Kontext"
+
+msgid "Files at hand"
+msgstr "Dateien griffbereit"
+
+msgid "Clear"
+msgstr "Leeren"
+
+msgid "Drop files here to keep them at hand.\nClick to open, or copy and paste them anywhere."
+msgstr "Zieh Dateien hierher, um sie griffbereit zu halten.\nKlicke zum Öffnen oder kopiere und füge sie überall ein."
+
+msgid "Drop to keep"
+msgstr "Zum Behalten ablegen"
+
+msgid "Play something in any app"
+msgstr "Spiele etwas in einer beliebigen App ab"
+
+msgid "Minutes"
+msgstr "Minuten"
+
+msgid "Recently copied"
+msgstr "Zuletzt kopiert"
+
+msgid "Copy some text and it shows up here.\nNothing is saved to disk."
+msgstr "Kopiere einen Text und er erscheint hier.\nNichts wird auf der Festplatte gespeichert."
+
+msgid "Check for updates"
+msgstr "Nach Updates suchen"
+
+msgid "Vision {} is installed"
+msgstr "Vision {} ist installiert"
+
+msgid "Vision {} is available"
+msgstr "Vision {} ist verfügbar"
+
+msgid "Restart"
+msgstr "Neustart"
+
+msgid "Install"
+msgstr "Installieren"
+
+msgid "Taskbar"
+msgstr "Taskleiste"
+
+msgid "Hidden"
+msgstr "Ausgeblendet"
+
+msgid "Shown"
+msgstr "Sichtbar"
+
+msgid "Dock"
+msgstr "Dock"
+
+msgid "Auto-hide"
+msgstr "Automatisch"
+
+msgid "Always shown"
+msgstr "Fest"
+
+msgid "Island"
+msgstr "Insel"
+
+msgid "Off"
+msgstr "Aus"
+
+msgid "On"
+msgstr "An"
+
+msgid "Pin island"
+msgstr "Insel fixieren"
+
+msgid "Always open"
+msgstr "Offen"
+
+msgid "On hover"
+msgstr "Bei Hover"
+
+msgid "Autostart"
+msgstr "Autostart"
+
+msgid "Microphone"
+msgstr "Mikrofon"
+
+msgid "None"
+msgstr "Keins"
+
+msgid "Muted"
+msgstr "Stumm"
+
+msgid "Sound"
+msgstr "Ton"
+
+msgid "Theme"
+msgstr "Design"
+
+msgid "Language"
+msgstr "Sprache"
+
+msgid "Automatic"
+msgstr "Automatisch"
+
+msgid "Edit settings"
+msgstr "Einstellungen bearbeiten"
+
+msgid "Open settings folder"
+msgstr "Einstellungsordner öffnen"
+
+msgid "Reload settings and theme"
+msgstr "Einstellungen und Design neu laden"
+
+msgid "Quit Vision"
+msgstr "Vision beenden"
+
+msgid "Checking…"
+msgstr "Suche…"
+
+msgid "Up to date · {}"
+msgstr "Aktuell · {}"
+
+msgid "Could not reach GitHub"
+msgstr "GitHub nicht erreichbar"
+
+msgid "Remove from dock"
+msgstr "Aus dem Dock entfernen"
+
+msgid "Unpin from dock"
+msgstr "Vom Dock lösen"
+
+msgid "Pin to dock"
+msgstr "Am Dock anheften"
+
+msgid "Close {} windows"
+msgstr "{} Fenster schließen"
+
+msgid "Close window"
+msgstr "Fenster schließen"
+
+msgid "App"
+msgstr "App"
+
+msgid "Open apps"
+msgstr "Offene Apps"
+
+msgid "Start button"
+msgstr "Startknopf"
+
+msgid "Apps button"
+msgstr "Apps-Knopf"
+
+msgid "Separator"
+msgstr "Trenner"
+
+msgid "Music"
+msgstr "Musik"
+
+msgid "Calendar"
+msgstr "Kalender"
+
+msgid "Clock"
+msgstr "Uhr"
+
+msgid "Network speed"
+msgstr "Netzwerktempo"
+
+msgid "Tray icons"
+msgstr "Taskleisten-Symbole"
+
+msgid "Claude usage"
+msgstr "Claude-Nutzung"
+
+msgid "Update"
+msgstr "Aktualisieren"
+
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgid "Close"
+msgstr "Schließen"
+
+msgid "A Dynamic Island and a dock for Windows · {}"
+msgstr "Eine Dynamic Island und ein Dock für Windows · {}"
+
+msgid "version {}"
+msgstr "Version {}"
+
+msgid "Hide the Windows taskbar"
+msgstr "Windows-Taskleiste ausblenden"
+
+msgid "The dock takes its place. It comes back when Vision closes."
+msgstr "Das Dock nimmt ihren Platz ein. Sie kommt zurück, wenn Vision beendet wird."
+
+msgid "Hide the dock when not in use"
+msgstr "Dock ausblenden, wenn es nicht benutzt wird"
+
+msgid "Touch the bottom of the screen to bring it back, like on a Mac."
+msgstr "Berühre den unteren Bildschirmrand, um es zurückzuholen, wie beim Mac."
+
+msgid "Show the Dynamic Island"
+msgstr "Dynamic Island anzeigen"
+
+msgid "Music, timer, files and Claude Code at the top of the screen."
+msgstr "Musik, Timer, Dateien und Claude Code am oberen Bildschirmrand."
+
+msgid "Start with Windows"
+msgstr "Mit Windows starten"
+
+msgid "Open Vision when you sign in."
+msgstr "Vision beim Anmelden öffnen."
+
+msgid "Show Claude Code status"
+msgstr "Claude-Code-Status anzeigen"
+
+msgid "Adds Vision to Claude Code's hooks and status line."
+msgstr "Fügt Vision zu den Hooks und der Statuszeile von Claude Code hinzu."
+
+msgid "Claude Code was not found; this can be turned on later."
+msgstr "Claude Code wurde nicht gefunden; das lässt sich später aktivieren."
+
+msgid "Look"
+msgstr "Look"
+
+msgid "Dark"
+msgstr "Dunkel"
+
+msgid "Light"
+msgstr "Hell"
+
+msgid "Vision is ready"
+msgstr "Vision ist bereit"
+
+msgid "Something went wrong"
+msgstr "Etwas ist schiefgelaufen"
+
+msgid "Installing…"
+msgstr "Installiere…"
+
+msgid "Installs for you only, no administrator needed:\n{}"
+msgstr "Wird nur für dich installiert, keine Administratorrechte nötig:\n{}"
+
+msgid "Vision is running: the island is at the top of the screen and the dock at the bottom. Click its icon in the tray for the menu."
+msgstr "Vision läuft: Die Insel ist oben am Bildschirm, das Dock unten. Klicke auf das Symbol im Infobereich für das Menü."
+
+msgid "Closing Vision…"
+msgstr "Beende Vision…"
+
+msgid "Copying Vision…"
+msgstr "Kopiere Vision…"
+
+msgid "Saving your choices…"
+msgstr "Speichere deine Auswahl…"
+
+msgid "Adding Vision to the Start menu…"
+msgstr "Füge Vision zum Startmenü hinzu…"
+
+msgid "Connecting Claude Code…"
+msgstr "Verbinde Claude Code…"
+
+msgid "Starting Vision…"
+msgstr "Starte Vision…"
+
+msgid "Remove Vision from this computer?\n\nYour settings (in %APPDATA%\\vision) are kept, so installing again starts where you left off."
+msgstr "Vision von diesem Computer entfernen?\n\nDeine Einstellungen (in %APPDATA%\\vision) bleiben erhalten, bei einer Neuinstallation geht es also dort weiter, wo du aufgehört hast."
+
+msgid "Uninstall Vision"
+msgstr "Vision deinstallieren"
+
+msgid "Vision was removed."
+msgstr "Vision wurde entfernt."
+
+msgid "{n} session"
+msgid_plural "{n} sessions"
+msgstr[0] "{n} Sitzung"
+msgstr[1] "{n} Sitzungen"
+
+msgid "Clear sky"
+msgstr "Klar"
+
+msgid "Partly cloudy"
+msgstr "Teils bewölkt"
+
+msgid "Cloudy"
+msgstr "Bewölkt"
+
+msgid "Fog"
+msgstr "Nebel"
+
+msgid "Drizzle"
+msgstr "Nieselregen"
+
+msgid "Rain"
+msgstr "Regen"
+
+msgid "Snow"
+msgstr "Schnee"
+
+msgid "Thunderstorm"
+msgstr "Gewitter"
+
+msgid "Feels like {}"
+msgstr "Gefühlt {}"
+
+msgid "Sound settings"
+msgstr "Soundeinstellungen"
+
+msgid "Now"
+msgstr "Jetzt"
+
+msgid "Today"
+msgstr "Heute"
+
+msgid "Dock size"
+msgstr "Dock-Größe"
+
+msgid "Small"
+msgstr "Klein"
+
+msgid "Medium"
+msgstr "Mittel"
+
+msgid "Large"
+msgstr "Groß"
+
+msgid "End task"
+msgstr "Task beenden"
+
+msgid "Add to the dock"
+msgstr "Zum Dock hinzufügen"
+
+msgid "Apps…"
+msgstr "Apps…"
+
+msgid "Apps"
+msgstr "Apps"
+
+msgid "Search apps"
+msgstr "Apps suchen"
+
+msgid "No apps found"
+msgstr "Keine Apps gefunden"
+
+msgid "Pin to Vision Dock"
+msgstr "Am Vision Dock anheften"

@@ -57,10 +57,17 @@ fn weekday_number(year: u16, month: u16, day: u16) -> usize {
 fn weekday_name(weekday: usize, language: &str) -> &'static str {
     const ENGLISH: [&str; 7] = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
     const PORTUGUESE: [&str; 7] = ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"];
-    let names = if language.starts_with("pt") {
-        PORTUGUESE
-    } else {
-        ENGLISH
+    const SPANISH: [&str; 7] = ["DOM", "LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB"];
+    const FRENCH: [&str; 7] = ["DIM", "LUN", "MAR", "MER", "JEU", "VEN", "SAM"];
+    const GERMAN: [&str; 7] = ["SO", "MO", "DI", "MI", "DO", "FR", "SA"];
+    const RUSSIAN: [&str; 7] = ["ВС", "ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ"];
+    let names = match language.split('-').next().unwrap_or_default() {
+        "pt" => PORTUGUESE,
+        "es" => SPANISH,
+        "fr" => FRENCH,
+        "de" => GERMAN,
+        "ru" => RUSSIAN,
+        _ => ENGLISH,
     };
     names[weekday % 7]
 }
@@ -74,6 +81,7 @@ mod tests {
         // 10 December 2026 is a Thursday; 1 January 2000 was a Saturday.
         assert_eq!(weekday_of(2026, 12, 10, "en"), "THU");
         assert_eq!(weekday_of(2026, 12, 10, "pt-BR"), "QUI");
+        assert_eq!(weekday_of(2026, 12, 10, "ru"), "ЧТ");
         assert_eq!(weekday_of(2000, 1, 1, "en"), "SAT");
     }
 }

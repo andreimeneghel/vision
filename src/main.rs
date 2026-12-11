@@ -457,8 +457,7 @@ impl App {
 
         window.set_themes(ModelRc::new(VecModel::from(theme_names)));
         window.set_current_theme(current_settings.theme.as_str().into());
-        let language_choices: Vec<slint::SharedString> = language::choices().into_iter().map(Into::into).collect();
-        window.set_languages(ModelRc::new(VecModel::from(language_choices)));
+        window.set_language_rows(menu::language_rows());
         window.set_dock_size(
             settings::DockSize::ALL
                 .iter()

@@ -56,6 +56,12 @@ component MenuRow {
     }
 }
 
+// One language chip of the menu: its name and its index in the list of choices.
+export struct LanguageChoice {
+    name: string,
+    index: int,
+}
+
 export component MenuWindow inherits Window {
     // Transparent space around the panel so its shadow is not cut off.
     private property <length> shadow-space: 16px;
@@ -66,8 +72,9 @@ export component MenuWindow inherits Window {
     // Filled by Rust each time the menu opens.
     in property <[string]> themes;
     in property <string> current-theme;
-    // "Automatic" first, then each language by its own name; `current-language` is an index.
-    in property <[string]> languages;
+    // "Automatic" first, then each language by its own name, a few per row so they fit;
+    // `current-language` is an index in that whole list.
+    in property <[[LanguageChoice]]> language-rows;
     in property <int> current-language;
     in property <bool> hide-taskbar;
     in property <bool> auto-hide-dock;
@@ -387,16 +394,16 @@ export component MenuWindow inherits Window {
                     font-size: 11px;
                     font-weight: 600;
                 }
-                HorizontalLayout {
+                for row in language-rows: HorizontalLayout {
                     spacing: 6px;
                     alignment: start;
 
-                    for language-name[index] in languages: Chip {
-                        text: language-name;
-                        selected: index == current-language;
+                    for language in row: Chip {
+                        text: language.name;
+                        selected: language.index == current-language;
                         text-color: text-color;
                         background: tile-background;
-                        clicked => { root.language-chosen(index); }
+                        clicked => { root.language-chosen(language.index); }
                     }
                 }
             }

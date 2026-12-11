@@ -6,11 +6,32 @@
 use std::rc::Rc;
 
 use anyhow::Result;
-use slint::{ComponentHandle, PhysicalPosition};
+use slint::{ComponentHandle, ModelRc, PhysicalPosition, VecModel};
 
+use crate::language;
 use crate::platform::screen;
 use crate::popup::{self, PopupState};
-use crate::ui::{MenuWindow, Theme, ThemeData};
+use crate::ui::{LanguageChoice, MenuWindow, Theme, ThemeData};
+
+/// How many language chips fit on one row of the menu.
+const LANGUAGES_PER_ROW: usize = 4;
+
+/// The language choices ("Automatic", then each language), in rows that fit the menu.
+pub fn language_rows() -> ModelRc<ModelRc<LanguageChoice>> {
+    let choices: Vec<LanguageChoice> = language::choices()
+        .into_iter()
+        .enumerate()
+        .map(|(index, name)| LanguageChoice {
+            name: name.into(),
+            index: index as i32,
+        })
+        .collect();
+    let rows: Vec<ModelRc<LanguageChoice>> = choices
+        .chunks(LANGUAGES_PER_ROW)
+        .map(|row| ModelRc::new(VecModel::from(row.to_vec())))
+        .collect();
+    ModelRc::new(VecModel::from(rows))
+}
 
 /// Space between the menu and the corner of the screen, in physical pixels.
 const SCREEN_MARGIN: i32 = 8;
