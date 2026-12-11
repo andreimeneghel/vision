@@ -588,12 +588,12 @@ impl DockState {
         let mut items = Vec::new();
         let mut row_infos = Vec::new();
 
-        // Program paths of pinned apps, so open apps that are pinned are not shown twice.
-        let pinned_programs: Vec<String> = self
+        // What the pinned apps start, so open apps that are pinned are not shown twice.
+        let pinned_programs: Vec<running_apps::PinnedProgram> = self
             .configured_items
             .iter()
             .filter_map(|item| match item {
-                DockItemSettings::App { target, .. } => icons::file_path_for(target).map(|path| comparable_path(&path)),
+                DockItemSettings::App { target, .. } => running_apps::pinned_program(target),
                 _ => None,
             })
             .collect();
@@ -601,13 +601,8 @@ impl DockState {
         for (settings_index, configured_item) in self.configured_items.clone().into_iter().enumerate() {
             match configured_item {
                 DockItemSettings::App { label, target } => {
-                    let running = icons::file_path_for(&target).and_then(|path| {
-                        let program = comparable_path(&path);
-                        self.running_apps
-                            .iter()
-                            .find(|app| comparable_path(&app.program_path.to_string_lossy()) == program)
-                            .cloned()
-                    });
+                    let running = running_apps::pinned_program(&target)
+                        .and_then(|pinned| self.running_apps.iter().find(|app| app.is(&pinned)).cloned());
                     let icon = self.cached_icon(&target);
                     items.push(app_row(&label, icon, running.is_some()));
                     row_infos.push(RowInfo {
@@ -618,10 +613,10 @@ impl DockState {
                 }
                 DockItemSettings::RunningApps => {
                     for app in self.running_apps.clone() {
-                        let program = app.program_path.to_string_lossy().into_owned();
-                        if pinned_programs.contains(&comparable_path(&program)) {
+                        if pinned_programs.iter().any(|pinned| app.is(pinned)) {
                             continue;
                         }
+                        let program = app.program_path.to_string_lossy().into_owned();
                         let icon = self.cached_icon(&program);
                         items.push(app_row(&app.name, icon, true));
                         row_infos.push(RowInfo {
@@ -830,7 +825,7 @@ fn widget_name(item: &DockItemSettings) -> &'static str {
 fn same_target(first: &DockItemSettings, second: &DockItemSettings) -> bool {
     match (first, second) {
         (DockItemSettings::App { target: first, .. }, DockItemSettings::App { target: second, .. }) => {
-            comparable_path(first) == comparable_path(second)
+            first.to_lowercase() == second.to_lowercase()
         }
         _ => false,
     }
@@ -840,13 +835,8 @@ fn same_target(first: &DockItemSettings, second: &DockItemSettings) -> bool {
 fn pinned_app_for(app: &RunningApp) -> DockItemSettings {
     DockItemSettings::App {
         label: app.name.clone(),
-        target: app.program_path.to_string_lossy().into_owned(),
+        target: app.pin_target(),
     }
-}
-
-/// "C:\Program Files\App\App.EXE" and "c:\program files\app\app.exe" are the same file on Windows.
-fn comparable_path(path: &str) -> String {
-    path.to_lowercase()
 }
 
 /// Replaces the rows that changed, adds new ones and removes extra ones. Rows that did not

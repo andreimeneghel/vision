@@ -47,6 +47,27 @@ pub struct RunningApp {
     pub windows: Vec<AppWindow>,
 }
 
+impl RunningApp {
+    /// Whether this is the app a dock item pinned.
+    pub fn is(&self, pinned: &PinnedProgram) -> bool {
+        self.program_path == pinned.0
+    }
+
+    /// What the dock pins for this app.
+    pub fn pin_target(&self) -> String {
+        self.program_path.to_string_lossy().into_owned()
+    }
+}
+
+/// What a pinned dock item starts, to know when it is open: its `.desktop` file or program.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PinnedProgram(PathBuf);
+
+/// What the dock item `target` starts.
+pub fn pinned_program(target: &str) -> Option<PinnedProgram> {
+    super::icons::file_path_for(target).map(|path| PinnedProgram(PathBuf::from(path)))
+}
+
 /// Whether the app can be pinned: only apps with a `.desktop` file can be started again.
 pub fn can_be_pinned(app: &RunningApp) -> bool {
     app.program_path

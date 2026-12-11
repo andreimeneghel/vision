@@ -3,8 +3,15 @@
 
 use std::path::{Path, PathBuf};
 
-use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, WPARAM};
+use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HWND, LPARAM, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
+use windows::Win32::Storage::FileSystem::{
+    CreateFileW, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE, FILE_SHARE_READ,
+    FILE_SHARE_WRITE, OPEN_EXISTING,
+};
+use windows::Win32::Storage::Packaging::Appx::{APPLICATION_USER_MODEL_ID_MAX_LENGTH, GetApplicationUserModelId};
+use windows::Win32::System::IO::DeviceIoControl;
+use windows::Win32::System::Ioctl::FSCTL_GET_REPARSE_POINT;
 use windows::Win32::System::Threading::{
     OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, QueryFullProcessImageNameW,
     TerminateProcess,
@@ -14,7 +21,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, PostMessageW, SW_MINIMIZE, SW_RESTORE,
     SetForegroundWindow, ShowWindow, WM_CLOSE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
 };
-use windows::core::{BOOL, PWSTR};
+use windows::core::{BOOL, HSTRING, PWSTR};
+
+use super::icons;
 
 /// A window that belongs on the taskbar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,6 +63,132 @@ pub struct RunningApp {
     /// The name the dock shows, for example "Code" for "C:\...\Code.exe".
     pub name: String,
     pub windows: Vec<AppWindow>,
+    /// The app's id when it is a packaged app (from the Store, like Windows Terminal), for
+    /// example "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App". Its program file is in a folder
+    /// named after its version, so the id is what stays the same.
+    pub app_id: Option<String>,
+}
+
+impl RunningApp {
+    /// Whether this is the app a dock item pinned.
+    pub fn is(&self, pinned: &PinnedProgram) -> bool {
+        match pinned {
+            PinnedProgram::File(path) => self.program_path.to_string_lossy().to_lowercase() == *path,
+            PinnedProgram::PackagedApp(app_id) => self.app_id.as_ref().is_some_and(|own| own.to_lowercase() == *app_id),
+        }
+    }
+
+    /// What the dock pins for this app: the packaged app through Windows' Apps folder (its
+    /// program file moves with each update), else the program file.
+    pub fn pin_target(&self) -> String {
+        match &self.app_id {
+            Some(app_id) => format!("{APPS_FOLDER}{app_id}"),
+            None => self.program_path.to_string_lossy().into_owned(),
+        }
+    }
+}
+
+/// What a pinned dock item starts, to know when it is open. Compared without case: Windows
+/// file names and app ids ignore it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PinnedProgram {
+    File(String),
+    PackagedApp(String),
+}
+
+/// Where Windows lists every app; "shell:AppsFolder\<app id>" opens one.
+const APPS_FOLDER: &str = "shell:AppsFolder\\";
+
+/// What the dock item `target` starts. A packaged app can be pinned through the Apps folder
+/// or through its command (like "wt.exe" for Windows Terminal, a link to the app).
+pub fn pinned_program(target: &str) -> Option<PinnedProgram> {
+    let file = icons::file_path_for(target)?;
+    if file.len() > APPS_FOLDER.len() && file[..APPS_FOLDER.len()].eq_ignore_ascii_case(APPS_FOLDER) {
+        return Some(PinnedProgram::PackagedApp(file[APPS_FOLDER.len()..].to_lowercase()));
+    }
+    if let Some(app_id) = app_id_of_command(Path::new(&file)) {
+        return Some(PinnedProgram::PackagedApp(app_id.to_lowercase()));
+    }
+    Some(PinnedProgram::File(file.to_lowercase()))
+}
+
+/// Marks the files Windows creates for a packaged app's command ("app execution aliases",
+/// in "%LOCALAPPDATA%\Microsoft\WindowsApps").
+const APP_COMMAND_TAG: u32 = 0x8000_001B;
+
+/// The app id a packaged app's command file starts (see [`app_id_in_command_data`]).
+fn app_id_of_command(file: &Path) -> Option<String> {
+    // Such files sit in a "WindowsApps" folder; skip the work for every other program.
+    let folder = file.parent()?.file_name()?.to_string_lossy().to_lowercase();
+    if folder != "windowsapps" {
+        return None;
+    }
+    let mut buffer = vec![0u8; 16 * 1024];
+    let mut length = 0u32;
+    // SAFETY: the file is opened only to read its link data (not its content) and closed
+    // right after; `buffer` is writable and its size is passed along.
+    unsafe {
+        let handle = CreateFileW(
+            &HSTRING::from(file.as_os_str()),
+            0,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            None,
+            OPEN_EXISTING,
+            FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS,
+            None,
+        )
+        .ok()?;
+        let result = DeviceIoControl(
+            handle,
+            FSCTL_GET_REPARSE_POINT,
+            None,
+            0,
+            Some(buffer.as_mut_ptr().cast()),
+            buffer.len() as u32,
+            Some(&mut length),
+            None,
+        );
+        let _ = CloseHandle(handle);
+        result.ok()?;
+    }
+    buffer.truncate(length as usize);
+    app_id_in_command_data(&buffer)
+}
+
+/// Reads a command file's link data: the tag, two sizes and a format version (12 bytes), then
+/// text pieces (UTF-16) each ending with a zero: the package, the app id, the program...
+fn app_id_in_command_data(data: &[u8]) -> Option<String> {
+    let tag = u32::from_le_bytes(data.get(..4)?.try_into().ok()?);
+    if tag != APP_COMMAND_TAG {
+        return None;
+    }
+    let text: Vec<u16> = data
+        .get(12..)?
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|pair| u16::from_le_bytes(*pair))
+        .collect();
+    let app_id = text.split(|character| *character == 0).nth(1)?;
+    Some(String::from_utf16_lossy(app_id)).filter(|app_id| !app_id.is_empty())
+}
+
+/// The app id of a packaged process, like "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App".
+fn app_id_of_process(process_id: u32) -> Option<String> {
+    // SAFETY: we only ask for the right to read the process's identity, and close the handle below.
+    let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process_id) }.ok()?;
+    let mut buffer = vec![0u16; APPLICATION_USER_MODEL_ID_MAX_LENGTH as usize];
+    let mut length = buffer.len() as u32;
+    // SAFETY: `buffer` is writable and `length` holds its size in characters. A process that
+    // is not packaged returns an error.
+    let result = unsafe { GetApplicationUserModelId(process, &mut length, Some(PWSTR(buffer.as_mut_ptr()))) };
+    // SAFETY: `process` was opened above and is not used after this.
+    let _ = unsafe { CloseHandle(process) };
+    if result != ERROR_SUCCESS {
+        return None;
+    }
+    // `length` includes the final zero.
+    Some(String::from_utf16_lossy(&buffer[..(length as usize).saturating_sub(1)])).filter(|app_id| !app_id.is_empty())
 }
 
 /// Program of the window that hosts Windows Store apps (Settings, Calculator...). All those
@@ -103,6 +238,10 @@ pub fn running_apps() -> Vec<RunningApp> {
             Some(app) => app.windows.push(AppWindow(window)),
             None => apps.push(RunningApp {
                 name: app_name(&program_path, window_title(window)),
+                // The window host of Store apps is not one of them (see STORE_APP_HOST).
+                app_id: (!is_store_app(&program_path))
+                    .then(|| app_id_of_process(process_id))
+                    .flatten(),
                 program_path,
                 windows: vec![AppWindow(window)],
             }),
@@ -255,5 +394,44 @@ mod tests {
         let host = Path::new("C:\\Windows\\System32\\ApplicationFrameHost.exe");
         assert_eq!(app_name(host, "Calculator".into()), "Calculator");
         assert!(is_store_app(host));
+    }
+
+    /// The link data of "wt.exe", the command of Windows Terminal.
+    fn terminal_command_data(tag: u32) -> Vec<u8> {
+        let mut data = tag.to_le_bytes().to_vec();
+        data.extend([0; 4]); // sizes
+        data.extend(3u32.to_le_bytes()); // format version
+        for piece in [
+            "Microsoft.WindowsTerminal_8wekyb3d8bbwe",
+            "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App",
+            "C:\\Program Files\\WindowsApps\\WindowsTerminal.exe",
+        ] {
+            data.extend(piece.encode_utf16().chain([0]).flat_map(u16::to_le_bytes));
+        }
+        data
+    }
+
+    #[test]
+    fn a_packaged_app_command_tells_its_app_id() {
+        assert_eq!(
+            app_id_in_command_data(&terminal_command_data(APP_COMMAND_TAG)).as_deref(),
+            Some("Microsoft.WindowsTerminal_8wekyb3d8bbwe!App")
+        );
+        assert_eq!(app_id_in_command_data(&terminal_command_data(0xA000_000C)), None);
+        assert_eq!(app_id_in_command_data(&[1, 2]), None);
+    }
+
+    #[test]
+    fn a_packaged_app_pinned_through_the_apps_folder_matches_it_when_open() {
+        let terminal = RunningApp {
+            program_path: PathBuf::from("C:\\Program Files\\WindowsApps\\Terminal_1.22\\WindowsTerminal.exe"),
+            name: "WindowsTerminal".into(),
+            windows: Vec::new(),
+            app_id: Some("Microsoft.WindowsTerminal_8wekyb3d8bbwe!App".into()),
+        };
+        let pinned = pinned_program("shell:AppsFolder\\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App").unwrap();
+        assert!(terminal.is(&pinned));
+        assert_eq!(pinned_program(&terminal.pin_target()), Some(pinned));
+        assert!(!terminal.is(&PinnedProgram::File("c:\\windows\\notepad.exe".into())));
     }
 }
