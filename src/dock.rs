@@ -140,6 +140,9 @@ impl Dock {
         });
         dock.connect_mouse_actions();
         dock.connect_app_list();
+        // Clicking an open app's icon minimizes it when it was in front.
+        #[cfg(windows)]
+        running_apps::track_foreground_window();
         Ok(dock)
     }
 

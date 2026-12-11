@@ -58,6 +58,7 @@ mod window_previews;
 use std::cell::Cell;
 use std::io::Read;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::time::Duration;
 
@@ -171,7 +172,14 @@ fn main() -> Result<()> {
 
     let result = run_app();
     taskbar::show_taskbar();
-    app_badges::stop_receiving();
+    // Apps send their badges to the window they found when they last looked, and look again
+    // only once it is gone. Closing to start again, the taskbar is left pointing at this copy's
+    // window: when it closes, apps find the next copy's window. Given back to the taskbar's
+    // own, they would keep sending there until restarted, and the dock would miss their
+    // updates (a badge it already showed would never clear).
+    if !NEXT_COPY_TAKES_OVER.load(Ordering::Relaxed) {
+        app_badges::stop_receiving();
+    }
     result
 }
 
@@ -247,7 +255,7 @@ fn run_app() -> Result<()> {
         let _ = slint::invoke_from_event_loop(move || {
             if let UpdateStatus::RestartNow { version } = &status {
                 match updater::restart() {
-                    Ok(()) => return quit(),
+                    Ok(()) => return quit_for_next_copy(),
                     // The menu then offers "Restart" so the user can try again.
                     Err(error) => eprintln!("Could not restart into Vision {version}: {error:#}"),
                 }
@@ -332,7 +340,8 @@ fn run_app() -> Result<()> {
 
     let app_for_tools = Rc::clone(&app);
     let tools_timer = Timer::default();
-    // The installer asks a running Vision to close before replacing it.
+    // The installer asks a running Vision to close before replacing it (or removing it: the
+    // uninstaller then gives the badges back to the taskbar itself).
     let quit_requests = single_instance::QuitRequests::listen();
     tools_timer.start(TimerMode::Repeated, TOOLS_UPDATE_INTERVAL, move || {
         tools.refresh();
@@ -341,7 +350,7 @@ fn run_app() -> Result<()> {
             .as_ref()
             .is_some_and(single_instance::QuitRequests::received)
         {
-            quit();
+            quit_for_next_copy();
         }
     });
 
@@ -657,7 +666,7 @@ fn connect_menu(app: &Rc<App>) {
         let window = app_for_update.menu.window();
         if window.get_update_ready() {
             match updater::restart() {
-                Ok(()) => quit(),
+                Ok(()) => quit_for_next_copy(),
                 Err(error) => app_for_update.show_error("Could not restart Vision", &error),
             }
         } else {
@@ -699,4 +708,13 @@ fn quit() {
     taskbar::show_taskbar();
     // Ignoring the error is fine: it only fails if the event loop already stopped.
     let _ = slint::quit_event_loop();
+}
+
+/// Set when Vision closes only so another copy takes its place (an update or a reinstall).
+static NEXT_COPY_TAKES_OVER: AtomicBool = AtomicBool::new(false);
+
+/// Closes Vision for a copy that starts right after: apps' badges go on to that copy.
+fn quit_for_next_copy() {
+    NEXT_COPY_TAKES_OVER.store(true, Ordering::Relaxed);
+    quit();
 }

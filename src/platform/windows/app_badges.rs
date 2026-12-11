@@ -7,9 +7,10 @@
 //! Windows keeps working as before. When Vision closes it puts the taskbar's window back.
 //!
 //! An app looks the window up once, when it first sets a badge, and keeps using it while it
-//! exists. So apps that set badges before Vision started keep sending them to the taskbar
-//! until they are restarted; and when Vision closes, its window disappears and apps go back
-//! to the taskbar's on their own.
+//! exists; once it is gone, the app looks it up again at its next badge. So apps that set
+//! badges before Vision started keep sending them to the taskbar until they are restarted.
+//! That is also why Vision, when it closes only to start again (an update), leaves its own
+//! window in the property: apps then find the next copy's window rather than the taskbar's.
 //! (The open source ManagedShell, used by RetroBar, receives these messages the same way.)
 
 use std::collections::HashMap;
