@@ -62,6 +62,12 @@ export struct LanguageChoice {
     index: int,
 }
 
+// One theme chip of the menu: the theme's file name, and the name shown for it.
+export struct ThemeChoice {
+    id: string,
+    name: string,
+}
+
 export component MenuWindow inherits Window {
     // Transparent space around the panel so its shadow is not cut off.
     private property <length> shadow-space: 16px;
@@ -70,7 +76,8 @@ export component MenuWindow inherits Window {
     private property <color> secondary-text-color: Theme.data.dock-widget-text-secondary;
 
     // Filled by Rust each time the menu opens.
-    in property <[string]> themes;
+    // The themes, a few per row so they fit.
+    in property <[[ThemeChoice]]> theme-rows;
     in property <string> current-theme;
     // "Automatic" first, then each language by its own name, a few per row so they fit;
     // `current-language` is an index in that whole list.
@@ -346,16 +353,16 @@ export component MenuWindow inherits Window {
                     font-size: 11px;
                     font-weight: 600;
                 }
-                HorizontalLayout {
+                for row in theme-rows: HorizontalLayout {
                     spacing: 6px;
                     alignment: start;
 
-                    for theme-name in themes: Chip {
-                        text: theme-name;
-                        selected: theme-name == current-theme;
+                    for theme in row: Chip {
+                        text: theme.name;
+                        selected: theme.id == current-theme;
                         text-color: text-color;
                         background: tile-background;
-                        clicked => { root.theme-chosen(theme-name); }
+                        clicked => { root.theme-chosen(theme.id); }
                     }
                 }
             }

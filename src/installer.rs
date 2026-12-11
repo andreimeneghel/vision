@@ -30,7 +30,7 @@ use slint::winit_030::WinitWindowAccessor;
 use crate::claude_setup;
 use crate::language::{self, tr};
 use crate::platform::install::{self, InstalledApp};
-use crate::platform::{single_instance, startup, taskbar};
+use crate::platform::{app_badges, single_instance, startup, taskbar};
 use crate::settings;
 use crate::ui::{SetupStep, SetupWindow};
 
@@ -255,6 +255,7 @@ fn stop_running_vision() {
         .creation_flags(CREATE_NO_WINDOW)
         .status();
     taskbar::show_after_vision_was_stopped();
+    app_badges::stop_receiving();
     wait_until_vision_closed(Duration::from_secs(3));
 }
 

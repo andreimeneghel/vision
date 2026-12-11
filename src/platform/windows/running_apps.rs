@@ -39,6 +39,11 @@ use super::icons;
 pub struct AppWindow(HWND);
 
 impl AppWindow {
+    /// The window's handle as a number, to recognize it later.
+    pub fn id(self) -> isize {
+        self.0.0 as isize
+    }
+
     pub fn title(self) -> String {
         window_title(self.0)
     }

@@ -435,3 +435,19 @@ msgstr "Aucune app trouvée"
 
 msgid "Pin to Vision Dock"
 msgstr "Épingler au Vision Dock"
+
+# Names of the other built-in themes ("Dark" and "Light" are above).
+msgid "Glass"
+msgstr "Verre"
+
+msgid "Ocean"
+msgstr "Océan"
+
+msgid "Sunset"
+msgstr "Coucher de soleil"
+
+msgid "Mint"
+msgstr "Menthe"
+
+msgid "Rose"
+msgstr "Rose"

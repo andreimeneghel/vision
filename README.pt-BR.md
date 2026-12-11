@@ -33,8 +33,8 @@ música tocando, um timer ou o que o Claude Code está fazendo.
 Ele fica no lugar da barra de tarefas do Windows (ou por cima do dock do Ubuntu):
 
 - os ícones reais do sistema, pontinho nos apps abertos, ícones que crescem sob o mouse;
-- bolinha vermelha com o número de notificações em cada app, e um sino que abre a central
-  de notificações (Windows);
+- as bolinhas vermelhas que os apps põem no botão da barra de tarefas (mensagens não lidas do
+  Slack, do Discord...), e um sino com o total da central de notificações, que abre ela (Windows);
 - fixe apps por uma lista com busca de tudo que está instalado (botão direito > **Apps…**), ou
   arraste apps e arquivos; arraste ícones e widgets para organizar; clique com o botão direito
   para remover ou adicionar widgets;
@@ -56,7 +56,7 @@ Uma pílula preta no topo da tela:
 - pode ficar fixa aberta, se esconder sozinha ou ser desligada.
 
 **E também:** some em jogos e vídeos em tela cheia, um menu na bandeja com todas as opções,
-quatro temas (escuro, claro, vidro transparente e neon brilhante), inglês, português, espanhol, francês, alemão e russo (mais traduções são bem-vindas, veja o
+sete temas (escuro, claro, vidro, oceano, pôr do sol, menta e rosé), inglês, português, espanhol, francês, alemão e russo (mais traduções são bem-vindas, veja o
 [`src/language.rs`](src/language.rs)), atualização automática e um instalador que já deixa tudo configurado.
 
 <details>
@@ -78,7 +78,10 @@ quatro temas (escuro, claro, vidro transparente e neon brilhante), inglês, port
 
 <img src="docs/screenshots/pt-BR/dock-light.png" alt="O dock com o tema claro" width="100%">
 <img src="docs/screenshots/pt-BR/dock-glass.png" alt="O dock com o tema vidro" width="100%">
-<img src="docs/screenshots/pt-BR/dock-neon.png" alt="O dock com o tema neon" width="100%">
+<img src="docs/screenshots/pt-BR/dock-ocean.png" alt="O dock com o tema oceano" width="100%">
+<img src="docs/screenshots/pt-BR/dock-sunset.png" alt="O dock com o tema pôr do sol" width="100%">
+<img src="docs/screenshots/pt-BR/dock-mint.png" alt="O dock com o tema menta" width="100%">
+<img src="docs/screenshots/pt-BR/dock-rose.png" alt="O dock com o tema rosé" width="100%">
 
 </details>
 
@@ -160,8 +163,8 @@ em [`config.example.toml`](config.example.toml) (no Linux,
 
 Para fazer um tema, copie [`themes/dark.toml`](themes/dark.toml) para a pasta `themes` ao lado
 dela, mude as cores e escolha no menu. [`themes/glass.toml`](themes/glass.toml) e
-[`themes/neon.toml`](themes/neon.toml) mostram os efeitos opcionais: um brilho no dock e uma
-luz colorida em volta. Pull requests com temas novos são bem-vindos.
+[`themes/ocean.toml`](themes/ocean.toml) mostram os efeitos opcionais: um fundo que passa de uma
+cor para outra, um brilho, uma sombra colorida e uma linha em volta da ilha. Pull requests com temas novos são bem-vindos.
 
 ## Privacidade
 

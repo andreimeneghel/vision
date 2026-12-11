@@ -9,9 +9,9 @@ use windows::Win32::Storage::EnhancedStorage::{PKEY_Link_Arguments, PKEY_Link_Ta
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree};
 use windows::Win32::UI::Shell::{
     BHID_EnumItems, FOLDERID_AppsFolder, IEnumShellItems, IShellItem, IShellItem2, KF_FLAG_DEFAULT,
-    SHCreateItemInKnownFolder, SHGetKnownFolderItem, SIGDN, SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING,
+    SHGetKnownFolderItem, SIGDN, SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING,
 };
-use windows::core::{HSTRING, Interface, PWSTR};
+use windows::core::{Interface, PWSTR};
 
 /// An app as the dock pins it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -91,15 +91,6 @@ fn app_of(item: &IShellItem) -> Option<InstalledApp> {
         in_apps_folder
     };
     Some(InstalledApp { name, target })
-}
-
-/// The program the app `app_id` starts, for a desktop app whose Start menu shortcut carries an
-/// app id. `None` for a Store app or an unknown id. COM must be started on this thread.
-pub fn program_of(app_id: &str) -> Option<String> {
-    // SAFETY: `app_id` is an owned HSTRING; an unknown id is an error, read as `None`.
-    let item: IShellItem2 =
-        unsafe { SHCreateItemInKnownFolder(&FOLDERID_AppsFolder, KF_FLAG_DEFAULT, &HSTRING::from(app_id)) }.ok()?;
-    property_text(&item, &PKEY_Link_TargetParsingPath)
 }
 
 fn display_name(item: &IShellItem, kind: SIGDN) -> Option<String> {

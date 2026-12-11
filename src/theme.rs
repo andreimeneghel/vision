@@ -10,15 +10,34 @@ use std::path::Path;
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 
+use crate::language::tr;
 use crate::ui::ThemeData;
 
 /// Themes compiled into the program, as (name, file contents).
-const BUILT_IN_THEMES: [(&str, &str); 4] = [
+const BUILT_IN_THEMES: [(&str, &str); 7] = [
     ("dark", include_str!("../themes/dark.toml")),
     ("light", include_str!("../themes/light.toml")),
     ("glass", include_str!("../themes/glass.toml")),
-    ("neon", include_str!("../themes/neon.toml")),
+    ("ocean", include_str!("../themes/ocean.toml")),
+    ("sunset", include_str!("../themes/sunset.toml")),
+    ("mint", include_str!("../themes/mint.toml")),
+    ("rose", include_str!("../themes/rose.toml")),
 ];
+
+/// The name the menu shows for a theme: built-in themes in the user's language, the user's
+/// own themes by their file name.
+pub fn display_name(theme: &str) -> String {
+    match theme {
+        "dark" => tr("Dark"),
+        "light" => tr("Light"),
+        "glass" => tr("Glass"),
+        "ocean" => tr("Ocean"),
+        "sunset" => tr("Sunset"),
+        "mint" => tr("Mint"),
+        "rose" => tr("Rose"),
+        own => own.to_string(),
+    }
+}
 
 /// The contents of a theme file. Field names match the keys in the file.
 #[derive(Clone, Debug, Deserialize)]
@@ -44,6 +63,26 @@ pub struct IslandTheme {
     pub expanded_width: f32,
     pub expanded_height: f32,
     pub corner_radius: f32,
+    /// Optional effects, so theme files written before them still load.
+    /// A thin line around the island.
+    #[serde(default = "no_color")]
+    pub border: HexColor,
+    /// The shadow under the open island; a bright color makes it a glow.
+    #[serde(default = "default_island_shadow")]
+    pub shadow: HexColor,
+    #[serde(default = "default_island_shadow_blur")]
+    pub shadow_blur: f32,
+    /// The shadow's blur while the island is small: none by default, so it looks like a notch.
+    #[serde(default)]
+    pub shadow_blur_collapsed: f32,
+}
+
+fn default_island_shadow() -> HexColor {
+    HexColor(slint::Color::from_argb_u8(0x66, 0, 0, 0))
+}
+
+fn default_island_shadow_blur() -> f32 {
+    20.0
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -71,6 +110,10 @@ pub struct DockTheme {
     pub icon_magnified_size: f32,
     pub icon_spacing: f32,
     /// Optional effects, so theme files written before them still load.
+    /// A second color the background fades into from left to right. Same as `background` when
+    /// missing.
+    #[serde(default)]
+    pub background_end: Option<HexColor>,
     /// A sheen at the top of the dock that fades out halfway down, for a glass look.
     #[serde(default = "no_color")]
     pub highlight: HexColor,
@@ -156,9 +199,9 @@ pub fn load_theme(name: &str, settings_folder: &Path) -> Result<ThemeFile> {
     toml::from_str(&theme_text).with_context(|| format!("the theme \"{name}\" has a mistake"))
 }
 
-/// The names of every theme the user can pick: the built-in ones and their own, sorted, without repeats.
+/// The names of every theme the user can pick: the built-in ones, then their own sorted by name.
 pub fn available_theme_names(settings_folder: &Path) -> Vec<String> {
-    let mut names: Vec<String> = BUILT_IN_THEMES.iter().map(|(name, _)| name.to_string()).collect();
+    let mut names: Vec<String> = Vec::new();
     if let Ok(entries) = fs::read_dir(settings_folder.join("themes")) {
         for entry in entries.flatten() {
             let path = entry.path();
@@ -169,8 +212,13 @@ pub fn available_theme_names(settings_folder: &Path) -> Vec<String> {
         }
     }
     names.sort();
-    names.dedup();
-    names
+    // The built-in themes first, in their order (dark and light first), then the user's own.
+    let built_in = BUILT_IN_THEMES.iter().map(|(name, _)| name.to_string());
+    let own: Vec<String> = names
+        .into_iter()
+        .filter(|name| !BUILT_IN_THEMES.iter().any(|(built_in_name, _)| built_in_name == name))
+        .collect();
+    built_in.chain(own).collect()
 }
 
 /// The built-in dark theme, used until the user's settings are loaded.
@@ -195,6 +243,10 @@ impl ThemeFile {
             island_expanded_width: self.island.expanded_width,
             island_expanded_height: self.island.expanded_height,
             island_corner_radius: self.island.corner_radius,
+            island_border: self.island.border.0,
+            island_shadow: self.island.shadow.0,
+            island_shadow_blur: self.island.shadow_blur,
+            island_shadow_blur_collapsed: self.island.shadow_blur_collapsed,
 
             claude_logo: self.claude.logo.0,
             claude_working: self.claude.working.0,
@@ -202,6 +254,7 @@ impl ThemeFile {
             claude_finished: self.claude.finished.0,
 
             dock_background: self.dock.background.0,
+            dock_background_end: self.dock.background_end.unwrap_or(self.dock.background).0,
             dock_border: self.dock.border.0,
             dock_icon_background: self.dock.icon_background.0,
             dock_icon_text: self.dock.icon_text.0,
@@ -239,7 +292,7 @@ mod tests {
         let missing_folder = Path::new("this folder does not exist");
         assert_eq!(
             available_theme_names(missing_folder),
-            ["dark", "glass", "light", "neon"]
+            ["dark", "light", "glass", "ocean", "sunset", "mint", "rose"]
         );
     }
 

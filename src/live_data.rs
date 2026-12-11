@@ -6,7 +6,9 @@
 //! [`LiveDataWriter`] can be used from any thread: updates are queued on the user interface
 //! thread, which is the only one allowed to touch the windows.
 
-use std::path::PathBuf;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::sync::mpsc::Sender;
 
 use slint::{ComponentHandle, ModelRc, VecModel};
@@ -124,29 +126,33 @@ impl LiveDataWriter {
         });
     }
 
-    /// Shows the clipboard history, most recent first.
+    /// Shows the clipboard history, most recent first. Only the island shows it, and pictures
+    /// are kept as small thumbnails: a full screenshot would take 15 MB of memory each.
     pub fn show_clipboard(&self, clips: &[Clip]) {
-        // A text's line, or a picture's file (read in each window: pictures cannot cross threads).
-        let rows: Vec<(String, Option<PathBuf>)> = clips
+        let rows: Vec<(String, Option<Thumbnail>)> = clips
             .iter()
             .map(|clip| match clip {
                 Clip::Text(text) => (clipboard_history::preview(text), None),
-                Clip::Picture(file) => (String::new(), clipboard_history::picture_path(file)),
+                Clip::Picture(file) => (String::new(), clipboard_history::picture_path(file).and_then(thumbnail)),
             })
             .collect();
-        self.update(move |live_data| {
+        let island = self.island.clone();
+        // Ignoring the error is fine: it only fails when the app is closing.
+        let _ = slint::invoke_from_event_loop(move || {
+            let Some(island) = island.upgrade() else {
+                return;
+            };
             let items: Vec<ui::ClipboardItem> = rows
-                .iter()
+                .into_iter()
                 .map(|(text, picture)| ui::ClipboardItem {
                     text: text.as_str().into(),
                     is_picture: picture.is_some(),
-                    picture: picture
-                        .as_deref()
-                        .and_then(|path| slint::Image::load_from_path(path).ok())
-                        .unwrap_or_default(),
+                    picture: picture.map(slint::Image::from_rgba8).unwrap_or_default(),
                 })
                 .collect();
-            live_data.set_clipboard_items(ModelRc::new(VecModel::from(items)));
+            island
+                .global::<LiveData>()
+                .set_clipboard_items(ModelRc::new(VecModel::from(items)));
         });
     }
 
@@ -340,4 +346,40 @@ fn to_ui_activity(activity: ClaudeActivity) -> ui::ClaudeActivity {
         ClaudeActivity::WaitingForYou => ui::ClaudeActivity::WaitingForYou,
         ClaudeActivity::Finished => ui::ClaudeActivity::Finished,
     }
+}
+
+/// A small picture that can be handed to the user interface thread.
+type Thumbnail = slint::SharedPixelBuffer<slint::Rgba8Pixel>;
+
+/// The largest thumbnail of a copied picture, in pixels: the island shows it 52 points high,
+/// up to 240 wide, and screens with a scale of 2 need twice that.
+const THUMBNAIL_MAX_WIDTH: u32 = 480;
+const THUMBNAIL_MAX_HEIGHT: u32 = 104;
+
+/// The thumbnail of the picture at `path`, made once and remembered while the picture is in
+/// the history.
+fn thumbnail(path: PathBuf) -> Option<Thumbnail> {
+    static MADE: Mutex<Option<HashMap<PathBuf, Thumbnail>>> = Mutex::new(None);
+    let mut made = MADE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let made = made.get_or_insert_with(HashMap::new);
+    // Pictures that left the history are forgotten.
+    made.retain(|known, _| known.exists());
+    if let Some(known) = made.get(&path) {
+        return Some(known.clone());
+    }
+    let new = make_thumbnail(&path)?;
+    made.insert(path, new.clone());
+    Some(new)
+}
+
+fn make_thumbnail(path: &Path) -> Option<Thumbnail> {
+    let picture = image::open(path)
+        .ok()?
+        .thumbnail(THUMBNAIL_MAX_WIDTH, THUMBNAIL_MAX_HEIGHT)
+        .to_rgba8();
+    Some(Thumbnail::clone_from_slice(
+        picture.as_raw(),
+        picture.width(),
+        picture.height(),
+    ))
 }

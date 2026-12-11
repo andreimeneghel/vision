@@ -108,8 +108,29 @@ def main(font_path: str, names_path: str) -> None:
             record.string = f"{FAMILY_NAME} Regular"
         elif record.nameID == 6:
             record.string = "VisionIcons-Regular"
+    center_every_glyph(font)
     font.save(OUTPUT)
     print(f"Wrote {OUTPUT} with {len(source_codes)} symbols.")
+
+
+def center_every_glyph(font: TTFont) -> None:
+    """Moves each drawing to the middle of its width.
+
+    The source font relies on left side bearings that do not match its outlines, and saving the
+    subset moves every drawing against the left edge, so icons looked shifted to the left.
+    """
+    glyphs = font["glyf"]
+    metrics = font["hmtx"].metrics
+    for name in font.getGlyphOrder():
+        glyph = glyphs[name]
+        if glyph.numberOfContours <= 0:
+            continue
+        glyph.recalcBounds(glyphs)
+        advance, _ = metrics[name]
+        shift = round((advance - (glyph.xMax - glyph.xMin)) / 2 - glyph.xMin)
+        glyph.coordinates.translate((shift, 0))
+        glyph.recalcBounds(glyphs)
+        metrics[name] = (advance, glyph.xMin)
 
 
 if __name__ == "__main__":

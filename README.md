@@ -33,8 +33,8 @@ song playing, a timer or what Claude Code is doing.
 It takes the place of the Windows taskbar (or sits over the Ubuntu dock):
 
 - the system's real icons, open apps with a dot, icons that grow under the mouse;
-- a red badge with the number of notifications waiting on each app, and a bell that opens
-  the notification center (Windows);
+- the red badges apps put on their taskbar button (Slack's or Discord's unread messages), and
+  a bell with the notification center's count that opens it (Windows);
 - pin apps from a searchable list of everything installed (right-click > **Apps…**), or drag
   apps and files in; drag icons and widgets to arrange them; right-click to remove or add widgets;
 - widgets for music, calendar, weather (with a live sky), processor and memory, network,
@@ -54,8 +54,8 @@ A black pill at the top of the screen:
   recent copies, texts and pictures, still there after a restart (the trash button clears them);
 - can be pinned open, hide itself, or be turned off.
 
-**And also:** hides in full screen games and videos, a tray menu for every option, four
-themes (dark, light, see-through glass and a glowing neon), English, Portuguese, Spanish, French, German and Russian (more translations are welcome, see
+**And also:** hides in full screen games and videos, a tray menu for every option, seven
+themes (dark, light, glass, ocean, sunset, mint and rose), English, Portuguese, Spanish, French, German and Russian (more translations are welcome, see
 [`src/language.rs`](src/language.rs)), automatic updates, and an installer that sets everything up for you.
 
 <details>
@@ -77,7 +77,10 @@ themes (dark, light, see-through glass and a glowing neon), English, Portuguese,
 
 <img src="docs/screenshots/dock-light.png" alt="The dock with the light theme" width="100%">
 <img src="docs/screenshots/dock-glass.png" alt="The dock with the glass theme" width="100%">
-<img src="docs/screenshots/dock-neon.png" alt="The dock with the neon theme" width="100%">
+<img src="docs/screenshots/dock-ocean.png" alt="The dock with the ocean theme" width="100%">
+<img src="docs/screenshots/dock-sunset.png" alt="The dock with the sunset theme" width="100%">
+<img src="docs/screenshots/dock-mint.png" alt="The dock with the mint theme" width="100%">
+<img src="docs/screenshots/dock-rose.png" alt="The dock with the rose theme" width="100%">
 
 </details>
 
@@ -158,8 +161,8 @@ of each, is in [`config.example.toml`](config.example.toml) (on Linux,
 
 To make a theme, copy [`themes/dark.toml`](themes/dark.toml) to the `themes` folder next to it,
 change the colors and pick it in the menu. [`themes/glass.toml`](themes/glass.toml) and
-[`themes/neon.toml`](themes/neon.toml) show the optional effects: a sheen on the dock and a
-colored glow. Pull requests with new themes are welcome.
+[`themes/ocean.toml`](themes/ocean.toml) show the optional effects: a background that fades
+between two colors, a sheen, a colored shadow, and a line around the island. Pull requests with new themes are welcome.
 
 ## Privacy
 

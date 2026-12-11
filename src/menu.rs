@@ -11,10 +11,11 @@ use slint::{ComponentHandle, ModelRc, PhysicalPosition, VecModel};
 use crate::language;
 use crate::platform::screen;
 use crate::popup::{self, PopupState};
-use crate::ui::{LanguageChoice, MenuWindow, Theme, ThemeData};
+use crate::theme;
+use crate::ui::{LanguageChoice, MenuWindow, Theme, ThemeChoice, ThemeData};
 
-/// How many language chips fit on one row of the menu.
-const LANGUAGES_PER_ROW: usize = 3;
+/// How many language or theme chips fit on one row of the menu.
+const CHIPS_PER_ROW: usize = 3;
 
 /// The language choices ("Automatic", then each language), in rows that fit the menu.
 pub fn language_rows() -> ModelRc<ModelRc<LanguageChoice>> {
@@ -26,8 +27,24 @@ pub fn language_rows() -> ModelRc<ModelRc<LanguageChoice>> {
             index: index as i32,
         })
         .collect();
-    let rows: Vec<ModelRc<LanguageChoice>> = choices
-        .chunks(LANGUAGES_PER_ROW)
+    in_rows(&choices)
+}
+
+/// The themes `names`, each with the name shown for it, in rows that fit the menu.
+pub fn theme_rows(names: &[String]) -> ModelRc<ModelRc<ThemeChoice>> {
+    let choices: Vec<ThemeChoice> = names
+        .iter()
+        .map(|name| ThemeChoice {
+            id: name.as_str().into(),
+            name: theme::display_name(name).into(),
+        })
+        .collect();
+    in_rows(&choices)
+}
+
+fn in_rows<T: Clone + 'static>(choices: &[T]) -> ModelRc<ModelRc<T>> {
+    let rows: Vec<ModelRc<T>> = choices
+        .chunks(CHIPS_PER_ROW)
         .map(|row| ModelRc::new(VecModel::from(row.to_vec())))
         .collect();
     ModelRc::new(VecModel::from(rows))

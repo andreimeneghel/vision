@@ -10,7 +10,7 @@
 font_family = "Segoe UI Variable Display"
 
 [island]
-background = "#000000"
+background = "#1E1E23D9"
 text = "#FFFFFF"
 text_secondary = "#8E8E93"
 accent = "#0A84FF"
@@ -22,6 +22,10 @@ expanded_width = 580
 # Size of the panel with tabs, shown while the mouse is over the island.
 expanded_height = 330
 corner_radius = 22
+# Optional effects: a light edge, and the shadow under the island.
+border = "#FFFFFF40"
+shadow = "#00000059"
+shadow_blur = 24
 
 # Colors of the Claude Code status.
 [claude]
@@ -30,14 +34,15 @@ working = "#D97757"
 waiting_for_you = "#FFD60A"
 finished = "#30D158"
 
-# See-through, tinted glass: the wallpaper shows through, a sheen lights the top edge.
+# Tinted glass: the wallpaper shows through a little, a sheen lights the top edge. Dark enough
+# that text stays readable over busy windows.
 [dock]
-background = "#26262B66"
+background = "#202025B8"
 border = "#FFFFFF4D"
 icon_background = "#FFFFFF26"
 icon_text = "#FFFFFF"
 running_indicator = "#FFFFFFCC"
-widget_background = "#FFFFFF1F"
+widget_background = "#FFFFFF17"
 widget_text = "#FFFFFF"
 widget_text_secondary = "#FFFFFFA6"
 # Roundness of the dock; a big value (like 999) makes a pill, round at both ends.

@@ -39,8 +39,10 @@ export struct DockItem {
     letter: string,
     // True when the app has a window open (a dot is shown under it).
     running: bool,
-    // Notifications waiting for the app: a red badge with the number when above zero.
-    notifications: int,
+    // The badge the app put on its taskbar button (unread messages): a red badge with `badge`
+    // as its number, or a plain red dot when `badge` is empty.
+    has-badge: bool,
+    badge: string,
     // Width of the item when nothing is magnified, and the x of its center measured from the
     // left edge of the first item. Both are computed by Rust so widgets of any width line up.
     resting-width: length,
@@ -93,10 +95,10 @@ component AppIcon {
         background: Theme.data.dock-running-indicator;
     }
 
-    // Red badge with the number of notifications waiting, like on a phone.
-    if item.notifications > 0: Rectangle {
-        height: max(16px, root.size * 0.36);
-        width: max(self.height, badge-text.preferred-width + self.height * 0.5);
+    // Red badge with the app's number of unread things, like on a phone.
+    if item.has-badge: Rectangle {
+        height: item.badge == "" ? max(10px, root.size * 0.22) : max(16px, root.size * 0.36);
+        width: item.badge == "" ? self.height : max(self.height, badge-text.preferred-width + self.height * 0.5);
         x: parent.width - self.width * 0.75;
         y: -self.height * 0.25;
         border-radius: self.height / 2;
@@ -105,7 +107,7 @@ component AppIcon {
         border-width: 1.5px;
 
         badge-text := Text {
-            text: item.notifications > 99 ? "99+" : item.notifications;
+            text: item.badge;
             color: white;
             font-size: parent.height * 0.62;
             font-weight: 700;
@@ -226,7 +228,7 @@ export component DockWindow inherits Window {
         height: resting-dock-height;
         x: (root.width - self.width) / 2;
         y: root.height - self.height - bottom-gap + slide-offset;
-        background: Theme.data.dock-background;
+        background: @linear-gradient(90deg, Theme.data.dock-background 0%, Theme.data.dock-background-end 100%);
         border-color: Theme.data.dock-border;
         border-width: 1px;
         border-radius: root.corner-radius;

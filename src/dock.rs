@@ -19,11 +19,11 @@ use crate::auto_hide::{AutoHide, Surroundings};
 use crate::dock_menu::{DockMenu, DockMenuChoice, DockMenuGroup};
 use crate::language::tr;
 use crate::overlay::{InteractiveArea, Overlay, ScreenEdge};
+use crate::platform::app_badges::{AppBadges, Badge};
 use crate::platform::apps::InstalledApp;
 use crate::platform::file_drop::{self, FileDrop};
 #[cfg(windows)]
 use crate::platform::keyboard;
-use crate::platform::notifications::WaitingNotifications;
 use crate::platform::running_apps::{self, RunningApp};
 use crate::platform::{cursor, icons, screen, shell, system};
 use crate::settings::{self, DockItemSettings};
@@ -101,8 +101,8 @@ pub struct Dock {
 struct DockState {
     configured_items: Vec<DockItemSettings>,
     running_apps: Vec<RunningApp>,
-    /// Notifications waiting in the system's notification center, for the red badges.
-    notifications: WaitingNotifications,
+    /// The badges apps put on their taskbar buttons (unread messages), shown on their icons.
+    badges: AppBadges,
     /// True when the tray widget holds a battery and the notification bell side by side, so it
     /// needs more room.
     wide_tray: bool,
@@ -227,12 +227,12 @@ impl Dock {
         self.rebuild();
     }
 
-    /// Shows the notifications waiting for each app as red badges on their icons.
-    pub fn show_notifications(&self, notifications: WaitingNotifications) {
-        if self.state.borrow().notifications == notifications {
+    /// Shows the badges apps put on their taskbar buttons as red badges on their icons.
+    pub fn show_badges(&self, badges: AppBadges) {
+        if self.state.borrow().badges == badges {
             return;
         }
-        self.state.borrow_mut().notifications = notifications;
+        self.state.borrow_mut().badges = badges;
         self.rebuild();
     }
 
@@ -646,13 +646,11 @@ impl DockState {
         for (settings_index, configured_item) in self.configured_items.clone().into_iter().enumerate() {
             match configured_item {
                 DockItemSettings::App { label, target } => {
-                    let pinned = running_apps::pinned_program(&target);
-                    let running = pinned
-                        .as_ref()
-                        .and_then(|pinned| self.running_apps.iter().find(|app| app.is(pinned)).cloned());
-                    let notifications = self.notifications.count_for(pinned.as_ref(), running.as_ref());
+                    let running = running_apps::pinned_program(&target)
+                        .and_then(|pinned| self.running_apps.iter().find(|app| app.is(&pinned)).cloned());
+                    let badge = running.as_ref().and_then(|app| self.badges.badge_of(app));
                     let icon = self.cached_icon(&target);
-                    items.push(app_row(&label, icon, running.is_some(), notifications));
+                    items.push(app_row(&label, icon, running.is_some(), badge));
                     row_infos.push(RowInfo {
                         action: ClickAction::OpenOrActivate { target, running },
                         settings_index,
@@ -664,12 +662,9 @@ impl DockState {
                         if pinned_programs.iter().any(|pinned| app.is(pinned)) {
                             continue;
                         }
-                        let pin_target = app.pin_target();
-                        let notifications = self
-                            .notifications
-                            .count_for(running_apps::pinned_program(&pin_target).as_ref(), Some(&app));
-                        let icon = self.cached_icon(&pin_target);
-                        items.push(app_row(&app.name, icon, true, notifications));
+                        let badge = self.badges.badge_of(&app);
+                        let icon = self.cached_icon(&app.pin_target());
+                        items.push(app_row(&app.name, icon, true, badge));
                         row_infos.push(RowInfo {
                             action: ClickAction::Activate(app),
                             settings_index,
@@ -710,7 +705,7 @@ impl DockState {
     }
 }
 
-fn app_row(label: &str, icon: Option<slint::Image>, running: bool, notifications: u32) -> DockItem {
+fn app_row(label: &str, icon: Option<slint::Image>, running: bool, badge: Option<Badge>) -> DockItem {
     DockItem {
         kind: DockItemKind::App,
         label: label.into(),
@@ -718,8 +713,18 @@ fn app_row(label: &str, icon: Option<slint::Image>, running: bool, notifications
         icon: icon.unwrap_or_default(),
         letter: first_letter_uppercase(label).into(),
         running,
-        notifications: i32::try_from(notifications).unwrap_or(i32::MAX),
+        has_badge: badge.is_some(),
+        badge: badge_text(badge).into(),
         ..Default::default()
+    }
+}
+
+/// The text of a badge: its number ("99+" past 99), or nothing for a plain dot.
+fn badge_text(badge: Option<Badge>) -> String {
+    match badge {
+        Some(Badge::Count(count)) if count > 99 => "99+".to_string(),
+        Some(Badge::Count(count)) => count.to_string(),
+        Some(Badge::Dot) | None => String::new(),
     }
 }
 

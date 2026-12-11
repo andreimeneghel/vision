@@ -1,4 +1,4 @@
-# Vision theme: Neon
+# Vision theme: Rose
 #
 # To make your own theme, copy this file to the "themes" folder inside your settings
 # folder (tray icon > "Open settings folder"), rename it, change the values, and set
@@ -6,14 +6,16 @@
 #
 # Colors are "#RRGGBB" or "#RRGGBBAA" (AA = transparency: 00 invisible, FF solid).
 # Sizes are in logical pixels.
+#
+# Light and soft: blush pink with a raspberry accent.
 
 font_family = "Segoe UI Variable Display"
 
 [island]
-background = "#000000"
+background = "#2A1520"
 text = "#FFFFFF"
-text_secondary = "#8E8E93"
-accent = "#00E5FF"
+text_secondary = "#C9A3B3"
+accent = "#E0567F"
 collapsed_width = 190
 collapsed_height = 34
 # Width of the small island while it shows something (music, Claude).
@@ -22,6 +24,8 @@ expanded_width = 580
 # Size of the panel with tabs, shown while the mouse is over the island.
 expanded_height = 330
 corner_radius = 22
+# Optional effect: a thin line around the island.
+border = "#E0567F33"
 
 # Colors of the Claude Code status.
 [claude]
@@ -30,25 +34,26 @@ working = "#D97757"
 waiting_for_you = "#FFD60A"
 finished = "#30D158"
 
-# Near-black with a cyan edge that glows.
 [dock]
-background = "#0A0A14EB"
-border = "#00E5FFB3"
-icon_background = "#1A1A2E"
-icon_text = "#00E5FF"
-running_indicator = "#00E5FF"
-widget_background = "#14142A"
-widget_text = "#FFFFFF"
-widget_text_secondary = "#8C8CB4"
+background = "#FBEFF3E6"
+border = "#E0567F2E"
+icon_background = "#FFFFFF"
+icon_text = "#4A1F30"
+running_indicator = "#4A1F3099"
+widget_background = "#FFFFFFB3"
+widget_text = "#4A1F30"
+widget_text_secondary = "#8A5A6C"
 # Roundness of the dock; a big value (like 999) makes a pill, round at both ends.
 corner_radius = 999
 icon_size = 48
 icon_magnified_size = 76
 icon_spacing = 8
-# Optional effects: a faint sheen, and a cyan glow instead of a shadow.
-highlight = "#00E5FF14"
-shadow = "#00E5FFB3"
-shadow_blur = 30
+# Optional effects: the background fades into a second color from left to right, a sheen
+# lights the top, and the shadow takes the theme's color.
+background_end = "#F6DDE6E6"
+highlight = "#FFFFFF66"
+shadow = "#4A1F3033"
+shadow_blur = 18
 
 [animation]
 duration_ms = 320

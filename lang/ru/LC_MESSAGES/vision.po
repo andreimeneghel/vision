@@ -436,3 +436,19 @@ msgstr "Приложения не найдены"
 
 msgid "Pin to Vision Dock"
 msgstr "Закрепить в Vision Dock"
+
+# Names of the other built-in themes ("Dark" and "Light" are above).
+msgid "Glass"
+msgstr "Стекло"
+
+msgid "Ocean"
+msgstr "Океан"
+
+msgid "Sunset"
+msgstr "Закат"
+
+msgid "Mint"
+msgstr "Мята"
+
+msgid "Rose"
+msgstr "Розовая"

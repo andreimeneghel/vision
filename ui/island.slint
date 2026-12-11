@@ -1049,8 +1049,10 @@ export component IslandWindow inherits Window {
         // Square top corners make the pill look attached to the top of the screen, like a notch.
         border-bottom-left-radius: min(Theme.data.island-corner-radius, self.height / 2);
         border-bottom-right-radius: min(Theme.data.island-corner-radius, self.height / 2);
-        drop-shadow-color: #00000066;
-        drop-shadow-blur: expanded ? 20px : 0px;
+        border-color: Theme.data.island-border;
+        border-width: 1px;
+        drop-shadow-color: Theme.data.island-shadow;
+        drop-shadow-blur: expanded ? Theme.data.island-shadow-blur : Theme.data.island-shadow-blur-collapsed;
         drop-shadow-offset-y: 4px;
         clip: true;
 

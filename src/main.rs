@@ -61,7 +61,7 @@ use std::sync::mpsc::{self, Sender};
 use std::time::Duration;
 
 use anyhow::Result;
-use slint::{ComponentHandle, ModelRc, Timer, TimerMode, VecModel};
+use slint::{ComponentHandle, Timer, TimerMode};
 
 use crate::dock::Dock;
 use crate::flyout::Flyout;
@@ -69,7 +69,7 @@ use crate::island::Island;
 use crate::language::tr;
 use crate::live_data::LiveDataWriter;
 use crate::menu::Menu;
-use crate::platform::{clock, cursor, notifications, screen, shell, single_instance, startup, taskbar};
+use crate::platform::{app_badges, clock, cursor, notifications, screen, shell, single_instance, startup, taskbar};
 use crate::settings::WeatherSettings;
 use crate::system_monitor::SystemMonitor;
 use crate::tools::Tools;
@@ -157,11 +157,13 @@ fn main() -> Result<()> {
     let default_panic_handler = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |panic_info| {
         taskbar::show_taskbar();
+        app_badges::stop_receiving();
         default_panic_handler(panic_info);
     }));
 
     let result = run_app();
     taskbar::show_taskbar();
+    app_badges::stop_receiving();
     result
 }
 
@@ -239,14 +241,15 @@ fn run_app() -> Result<()> {
         });
     });
 
-    // The dock lives on this thread: the counts wait in a channel until the status timer reads them.
+    // The bell shows the notification center's total; the dock shows the apps' own badges.
     live_data.show_notification_count(0);
     let live_data_for_notifications = live_data.clone();
-    let (notifications_sender, notifications_receiver) = mpsc::channel();
-    notifications::start_watching(move |waiting| {
-        live_data_for_notifications.show_notification_count(waiting.total());
+    notifications::start_watching(move |total| live_data_for_notifications.show_notification_count(total));
+    // The dock lives on this thread: the badges wait in a channel until the status timer reads them.
+    let (badges_sender, badges_receiver) = mpsc::channel();
+    app_badges::start_watching(move |badges| {
         // Ignoring the error is fine: it only fails when the app is closing.
-        let _ = notifications_sender.send(waiting);
+        let _ = badges_sender.send(badges);
     });
 
     let tools = Tools::new(live_data.clone());
@@ -340,8 +343,8 @@ fn run_app() -> Result<()> {
         live_data.show_system(system_monitor.read());
         app_for_status.dock.update_running_apps();
         app_for_status.dock.pin_requested_files();
-        if let Some(waiting) = notifications_receiver.try_iter().last() {
-            app_for_status.dock.show_notifications(waiting);
+        if let Some(badges) = badges_receiver.try_iter().last() {
+            app_for_status.dock.show_badges(badges);
         }
     };
     let status_timer = Timer::default();
@@ -470,14 +473,10 @@ impl App {
     fn fill_menu(&self, window: &MenuWindow) {
         // If the settings file has a mistake, show the defaults; the island already shows the error.
         let current_settings = settings::load_settings().unwrap_or_else(|_| settings::example_settings());
-        let theme_names: Vec<slint::SharedString> = settings::settings_folder()
+        let theme_names = settings::settings_folder()
             .map(|folder| theme::available_theme_names(&folder))
-            .unwrap_or_default()
-            .iter()
-            .map(|name| name.as_str().into())
-            .collect();
-
-        window.set_themes(ModelRc::new(VecModel::from(theme_names)));
+            .unwrap_or_default();
+        window.set_theme_rows(menu::theme_rows(&theme_names));
         window.set_current_theme(current_settings.theme.as_str().into());
         window.set_language_rows(menu::language_rows());
         window.set_dock_size(

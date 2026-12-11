@@ -66,7 +66,6 @@ pub fn save_screenshots(folder: &Path, language: &str) -> Result<()> {
     let dark_theme = theme::default_theme().to_ui_theme();
     let light_theme = theme::load_theme("light", Path::new(""))?.to_ui_theme();
     let glass_theme = theme::load_theme("glass", Path::new(""))?.to_ui_theme();
-    let neon_theme = theme::load_theme("neon", Path::new(""))?.to_ui_theme();
 
     // ---- Island ----
     let island = IslandWindow::new()?;
@@ -102,12 +101,18 @@ pub fn save_screenshots(folder: &Path, language: &str) -> Result<()> {
     }
 
     // ---- Dock, in each built-in theme ----
-    for (dock_theme, file_name) in [
-        (&dark_theme, "dock-dark.png"),
-        (&light_theme, "dock-light.png"),
-        (&glass_theme, "dock-glass.png"),
-        (&neon_theme, "dock-neon.png"),
-    ] {
+    let other_themes = ["ocean", "sunset", "mint", "rose"].map(|name| {
+        theme::load_theme(name, Path::new("")).map(|theme| (theme.to_ui_theme(), format!("dock-{name}.png")))
+    });
+    let mut dock_themes = vec![
+        (dark_theme.clone(), "dock-dark.png".to_string()),
+        (light_theme.clone(), "dock-light.png".to_string()),
+        (glass_theme, "dock-glass.png".to_string()),
+    ];
+    for other in other_themes {
+        dock_themes.push(other?);
+    }
+    for (dock_theme, file_name) in &dock_themes {
         let dock = DockWindow::new()?;
         let dock_window = camera.window_of_last_component()?;
         dock.global::<Theme>().set_data(dock_theme.clone());
@@ -136,12 +141,10 @@ pub fn save_screenshots(folder: &Path, language: &str) -> Result<()> {
     let menu_window = camera.window_of_last_component()?;
     menu.global::<Theme>().set_data(dark_theme.clone());
     fill_live_data(&menu.global::<LiveData>());
-    menu.set_themes(ModelRc::new(VecModel::from(vec![
-        "dark".into(),
-        "glass".into(),
-        "light".into(),
-        "neon".into(),
-    ])));
+    let theme_names: Vec<String> = ["dark", "light", "glass", "ocean", "sunset", "mint", "rose"]
+        .map(String::from)
+        .to_vec();
+    menu.set_theme_rows(crate::menu::theme_rows(&theme_names));
     menu.set_current_theme("dark".into());
     menu.set_language_rows(crate::menu::language_rows());
     menu.set_current_language(crate::language::choice_for_setting(crate::language::AUTOMATIC) as i32);
@@ -444,9 +447,10 @@ fn fill_dock(dock: &DockWindow, dock_theme: &ThemeData) -> f32 {
     for row in rows.iter_mut().filter(|row| row.kind == ui::DockItemKind::App).take(3) {
         row.running = true;
     }
-    // And a notification badge on one of them.
+    // And an unread badge on one of them.
     if let Some(row) = rows.iter_mut().filter(|row| row.kind == ui::DockItemKind::App).nth(1) {
-        row.notifications = 3;
+        row.has_badge = true;
+        row.badge = "3".into();
     }
     dock.set_items(ModelRc::new(VecModel::from(rows)));
     dock.set_items_width(items_width);
