@@ -168,6 +168,10 @@ export global LiveData {
     in property <TimerInfo> timer;
     // The last things the user copied, most recent first.
     in property <[ClipboardItem]> clipboard-items;
+    // Notifications waiting in the notification center; the dock's bell shows it when
+    // `has-notification-center` is true (Windows).
+    in property <bool> has-notification-center;
+    in property <int> notification-count;
 
     // Buttons that any widget can press. Rust connects them to the right action.
     callback media-play-pause();

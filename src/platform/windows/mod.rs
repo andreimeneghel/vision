@@ -14,6 +14,7 @@ pub mod icons;
 pub mod install;
 pub mod keyboard;
 pub mod media;
+pub mod notifications;
 pub mod running_apps;
 pub mod screen;
 pub mod session;

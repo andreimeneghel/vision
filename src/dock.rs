@@ -23,8 +23,9 @@ use crate::platform::apps::InstalledApp;
 use crate::platform::file_drop::{self, FileDrop};
 #[cfg(windows)]
 use crate::platform::keyboard;
+use crate::platform::notifications::WaitingNotifications;
 use crate::platform::running_apps::{self, RunningApp};
-use crate::platform::{cursor, icons, screen, shell};
+use crate::platform::{cursor, icons, screen, shell, system};
 use crate::settings::{self, DockItemSettings};
 use crate::ui::{self, DockItem, DockItemKind, DockWindow, Theme, ThemeData};
 use crate::window_previews::{Hover, WindowPreviews};
@@ -100,6 +101,11 @@ pub struct Dock {
 struct DockState {
     configured_items: Vec<DockItemSettings>,
     running_apps: Vec<RunningApp>,
+    /// Notifications waiting in the system's notification center, for the red badges.
+    notifications: WaitingNotifications,
+    /// True when the tray widget holds a battery and the notification bell side by side, so it
+    /// needs more room.
+    wide_tray: bool,
     /// One entry per row, in the same order as the rows.
     row_infos: Vec<RowInfo>,
     icon_size: f32,
@@ -122,7 +128,10 @@ impl Dock {
             menu: DockMenu::new()?,
             previews: WindowPreviews::new()?,
             app_list: AppList::new()?,
-            state: RefCell::default(),
+            state: RefCell::new(DockState {
+                wide_tray: cfg!(windows) && system::battery().is_some(),
+                ..Default::default()
+            }),
             rows,
             files_dragged_over: std::cell::Cell::new(false),
             auto_hide: RefCell::new(AutoHide::new(Instant::now())),
@@ -215,6 +224,15 @@ impl Dock {
             return;
         }
         self.state.borrow_mut().running_apps = running_apps;
+        self.rebuild();
+    }
+
+    /// Shows the notifications waiting for each app as red badges on their icons.
+    pub fn show_notifications(&self, notifications: WaitingNotifications) {
+        if self.state.borrow().notifications == notifications {
+            return;
+        }
+        self.state.borrow_mut().notifications = notifications;
         self.rebuild();
     }
 
@@ -628,10 +646,13 @@ impl DockState {
         for (settings_index, configured_item) in self.configured_items.clone().into_iter().enumerate() {
             match configured_item {
                 DockItemSettings::App { label, target } => {
-                    let running = running_apps::pinned_program(&target)
-                        .and_then(|pinned| self.running_apps.iter().find(|app| app.is(&pinned)).cloned());
+                    let pinned = running_apps::pinned_program(&target);
+                    let running = pinned
+                        .as_ref()
+                        .and_then(|pinned| self.running_apps.iter().find(|app| app.is(pinned)).cloned());
+                    let notifications = self.notifications.count_for(pinned.as_ref(), running.as_ref());
                     let icon = self.cached_icon(&target);
-                    items.push(app_row(&label, icon, running.is_some()));
+                    items.push(app_row(&label, icon, running.is_some(), notifications));
                     row_infos.push(RowInfo {
                         action: ClickAction::OpenOrActivate { target, running },
                         settings_index,
@@ -643,8 +664,12 @@ impl DockState {
                         if pinned_programs.iter().any(|pinned| app.is(pinned)) {
                             continue;
                         }
-                        let icon = self.cached_icon(&app.pin_target());
-                        items.push(app_row(&app.name, icon, true));
+                        let pin_target = app.pin_target();
+                        let notifications = self
+                            .notifications
+                            .count_for(running_apps::pinned_program(&pin_target).as_ref(), Some(&app));
+                        let icon = self.cached_icon(&pin_target);
+                        items.push(app_row(&app.name, icon, true, notifications));
                         row_infos.push(RowInfo {
                             action: ClickAction::Activate(app),
                             settings_index,
@@ -666,7 +691,7 @@ impl DockState {
         // Lay the items out side by side, as the user interface will when nothing is magnified.
         let mut next_left = 0.0;
         for item in &mut items {
-            item.resting_width = resting_width(item.kind, self.icon_size);
+            item.resting_width = resting_width(item.kind, self.icon_size, self.wide_tray);
             item.resting_center_x = next_left + item.resting_width / 2.0;
             next_left += item.resting_width + self.icon_spacing;
         }
@@ -685,7 +710,7 @@ impl DockState {
     }
 }
 
-fn app_row(label: &str, icon: Option<slint::Image>, running: bool) -> DockItem {
+fn app_row(label: &str, icon: Option<slint::Image>, running: bool, notifications: u32) -> DockItem {
     DockItem {
         kind: DockItemKind::App,
         label: label.into(),
@@ -693,6 +718,7 @@ fn app_row(label: &str, icon: Option<slint::Image>, running: bool) -> DockItem {
         icon: icon.unwrap_or_default(),
         letter: first_letter_uppercase(label).into(),
         running,
+        notifications: i32::try_from(notifications).unwrap_or(i32::MAX),
         ..Default::default()
     }
 }
@@ -721,7 +747,7 @@ fn widget_kind(item: &DockItemSettings) -> DockItemKind {
 }
 
 /// How wide each kind of item is, as a multiple of the icon size.
-fn resting_width(kind: DockItemKind, icon_size: f32) -> f32 {
+fn resting_width(kind: DockItemKind, icon_size: f32, wide_tray: bool) -> f32 {
     let icons_wide = match kind {
         DockItemKind::App | DockItemKind::StartButton | DockItemKind::Calendar => 1.0,
         DockItemKind::Separator => 0.25,
@@ -730,6 +756,7 @@ fn resting_width(kind: DockItemKind, icon_size: f32) -> f32 {
         DockItemKind::Weather => 2.6,
         DockItemKind::System | DockItemKind::Claude => 2.0,
         DockItemKind::Network => 1.9,
+        DockItemKind::Tray if wide_tray => 1.8,
         DockItemKind::Tray => 1.3,
     };
     icon_size * icons_wide
@@ -741,6 +768,8 @@ pub fn rows_for(items: &[DockItemSettings], icon_size: f32, icon_spacing: f32) -
         configured_items: items.to_vec(),
         icon_size,
         icon_spacing,
+        // The sample data has a battery, and Windows shows the notification bell.
+        wide_tray: cfg!(windows),
         ..Default::default()
     };
     let (rows, _, items_width) = state.build_rows();

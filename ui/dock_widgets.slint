@@ -382,7 +382,8 @@ export component ClaudeWidget inherits WidgetTile {
     }
 }
 
-// The notification area: battery, network and volume, plus the button that opens hidden icons.
+// The notification area: battery, network, notifications and volume, plus the button that opens
+// hidden icons.
 export component TrayWidget {
     private property <color> icon-color: Theme.data.dock-widget-text;
 
@@ -428,6 +429,40 @@ export component TrayWidget {
                 glyph-size: 13px;
                 color: LiveData.system.connection == NetworkConnection.offline ? Theme.data.dock-widget-text-secondary : icon-color;
                 clicked => { LiveData.open-quick-settings(); }
+            }
+
+            if LiveData.has-notification-center: Rectangle {
+                width: 26px;
+                height: 22px;
+
+                IconButton {
+                    width: parent.width;
+                    height: parent.height;
+                    // "Ringer": a bell. Windows + N opens the notification center.
+                    glyph: "\u{EA8F}";
+                    glyph-size: 13px;
+                    color: icon-color;
+                    clicked => { LiveData.open-calendar(); }
+                }
+
+                // Red dot with the number of notifications waiting.
+                if LiveData.notification-count > 0: Rectangle {
+                    height: 12px;
+                    width: max(self.height, bell-count.preferred-width + 6px);
+                    x: parent.width - self.width - 1px;
+                    y: 0;
+                    border-radius: self.height / 2;
+                    background: #FF3B30;
+
+                    bell-count := Text {
+                        text: LiveData.notification-count > 99 ? "99+" : LiveData.notification-count;
+                        color: white;
+                        font-size: 8px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
             }
         }
 

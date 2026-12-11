@@ -33,6 +33,8 @@ música tocando, um timer ou o que o Claude Code está fazendo.
 Ele fica no lugar da barra de tarefas do Windows (ou por cima do dock do Ubuntu):
 
 - os ícones reais do sistema, pontinho nos apps abertos, ícones que crescem sob o mouse;
+- bolinha vermelha com o número de notificações em cada app, e um sino que abre a central
+  de notificações (Windows);
 - fixe apps por uma lista com busca de tudo que está instalado (botão direito > **Apps…**), ou
   arraste apps e arquivos; arraste ícones e widgets para organizar; clique com o botão direito
   para remover ou adicionar widgets;
@@ -109,8 +111,8 @@ para ver todos os apps.
 
 O botão de apps do dock abre a lista de todos os apps instalados. Quando sai uma versão nova, o
 menu avisa: **Install update** pede a sua senha e instala. O que ainda não tem no
-Linux: a imagem ao vivo das janelas (a lista de janelas abre igual) e os painéis da bandeja do
-Windows (os botões da bandeja abrem as Configurações).
+Linux: a imagem ao vivo das janelas (a lista de janelas abre igual), as bolinhas de notificação
+e os painéis da bandeja do Windows (os botões da bandeja abrem as Configurações).
 
 ## Claude Code
 

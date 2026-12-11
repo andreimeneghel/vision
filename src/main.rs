@@ -57,7 +57,7 @@ mod window_previews;
 use std::cell::Cell;
 use std::io::Read;
 use std::rc::Rc;
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::{self, Sender};
 use std::time::Duration;
 
 use anyhow::Result;
@@ -69,7 +69,7 @@ use crate::island::Island;
 use crate::language::tr;
 use crate::live_data::LiveDataWriter;
 use crate::menu::Menu;
-use crate::platform::{clock, cursor, screen, shell, single_instance, startup, taskbar};
+use crate::platform::{clock, cursor, notifications, screen, shell, single_instance, startup, taskbar};
 use crate::settings::WeatherSettings;
 use crate::system_monitor::SystemMonitor;
 use crate::tools::Tools;
@@ -239,6 +239,16 @@ fn run_app() -> Result<()> {
         });
     });
 
+    // The dock lives on this thread: the counts wait in a channel until the status timer reads them.
+    live_data.show_notification_count(0);
+    let live_data_for_notifications = live_data.clone();
+    let (notifications_sender, notifications_receiver) = mpsc::channel();
+    notifications::start_watching(move |waiting| {
+        live_data_for_notifications.show_notification_count(waiting.total());
+        // Ignoring the error is fine: it only fails when the app is closing.
+        let _ = notifications_sender.send(waiting);
+    });
+
     let tools = Tools::new(live_data.clone());
     for window_live_data in [
         island.window().global::<LiveData>(),
@@ -330,6 +340,9 @@ fn run_app() -> Result<()> {
         live_data.show_system(system_monitor.read());
         app_for_status.dock.update_running_apps();
         app_for_status.dock.pin_requested_files();
+        if let Some(waiting) = notifications_receiver.try_iter().last() {
+            app_for_status.dock.show_notifications(waiting);
+        }
     };
     let status_timer = Timer::default();
     status_timer.start(TimerMode::Repeated, STATUS_UPDATE_INTERVAL, update_status);

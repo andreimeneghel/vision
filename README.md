@@ -33,6 +33,8 @@ song playing, a timer or what Claude Code is doing.
 It takes the place of the Windows taskbar (or sits over the Ubuntu dock):
 
 - the system's real icons, open apps with a dot, icons that grow under the mouse;
+- a red badge with the number of notifications waiting on each app, and a bell that opens
+  the notification center (Windows);
 - pin apps from a searchable list of everything installed (right-click > **Apps…**), or drag
   apps and files in; drag icons and widgets to arrange them; right-click to remove or add widgets;
 - widgets for music, calendar, weather (with a live sky), processor and memory, network,
@@ -107,8 +109,8 @@ On Ubuntu 24.04 you can pick **Ubuntu on Xorg** on the login screen (the gear) t
 
 The dock's Apps button opens the list of every installed app. When a new version comes out,
 the menu offers it: **Install update** asks for your password and installs it. What is not on
-Linux yet: live window previews (the list of windows still opens) and the Windows tray flyouts
-(the tray buttons open Settings).
+Linux yet: live window previews (the list of windows still opens), notification badges, and
+the Windows tray flyouts (the tray buttons open Settings).
 
 ## Claude Code
 

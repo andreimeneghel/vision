@@ -100,6 +100,14 @@ impl LiveDataWriter {
         });
     }
 
+    /// Shows the number of notifications waiting on the dock's bell (Windows only).
+    pub fn show_notification_count(&self, total: u32) {
+        self.update(move |live_data| {
+            live_data.set_has_notification_center(cfg!(windows));
+            live_data.set_notification_count(i32::try_from(total).unwrap_or(i32::MAX));
+        });
+    }
+
     pub fn show_timer(&self, timer: TimerDisplay) {
         self.update(move |live_data| {
             live_data.set_timer(ui::TimerInfo {

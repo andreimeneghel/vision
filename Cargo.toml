@@ -1,6 +1,6 @@
 [package]
 name = "vision"
-version = "0.10.3"
+version = "0.11.0"
 edition = "2024"
 description = "A macOS-style dock for Windows and Linux, with a Dynamic Island on top. Written in Rust."
 license = "MIT"
@@ -30,10 +30,12 @@ ureq = { version = "3", features = ["json"] }
 # Lets Vision write its own Windows interfaces (the drop target in platform/windows/file_drop.rs).
 windows-core = "0.101.0"
 windows = { version = "0.101.0", features = [
+    "ApplicationModel",
     "Foundation",
     "Graphics_Imaging",
     "Media_Control",
     "Storage_Streams",
+    "UI_Notifications_Management",
     "Win32_Foundation",
     "Win32_Globalization",
     "Win32_Graphics_Dwm",

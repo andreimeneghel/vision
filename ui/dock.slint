@@ -39,6 +39,8 @@ export struct DockItem {
     letter: string,
     // True when the app has a window open (a dot is shown under it).
     running: bool,
+    // Notifications waiting for the app: a red badge with the number when above zero.
+    notifications: int,
     // Width of the item when nothing is magnified, and the x of its center measured from the
     // left edge of the first item. Both are computed by Rust so widgets of any width line up.
     resting-width: length,
@@ -89,6 +91,27 @@ component AppIcon {
         y: parent.height + 3px;
         border-radius: 2px;
         background: Theme.data.dock-running-indicator;
+    }
+
+    // Red badge with the number of notifications waiting, like on a phone.
+    if item.notifications > 0: Rectangle {
+        height: max(16px, root.size * 0.36);
+        width: max(self.height, badge-text.preferred-width + self.height * 0.5);
+        x: parent.width - self.width * 0.75;
+        y: -self.height * 0.25;
+        border-radius: self.height / 2;
+        background: #FF3B30;
+        border-color: Theme.data.dock-background;
+        border-width: 1.5px;
+
+        badge-text := Text {
+            text: item.notifications > 99 ? "99+" : item.notifications;
+            color: white;
+            font-size: parent.height * 0.62;
+            font-weight: 700;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
     }
 
     touch := DockItemTouchArea {

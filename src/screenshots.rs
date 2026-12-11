@@ -400,6 +400,8 @@ fn fill_live_data(live_data: &LiveData) {
         },
     );
     live_data.set_clipboard_items(ModelRc::new(VecModel::from(items)));
+    live_data.set_has_notification_center(cfg!(windows));
+    live_data.set_notification_count(5);
 }
 
 /// Fills the dock with the example settings, using icons every Windows has. Returns its width.
@@ -429,6 +431,10 @@ fn fill_dock(dock: &DockWindow, dock_theme: &ThemeData) -> f32 {
     // Show the "open" dot under a few apps.
     for row in rows.iter_mut().filter(|row| row.kind == ui::DockItemKind::App).take(3) {
         row.running = true;
+    }
+    // And a notification badge on one of them.
+    if let Some(row) = rows.iter_mut().filter(|row| row.kind == ui::DockItemKind::App).nth(1) {
+        row.notifications = 3;
     }
     dock.set_items(ModelRc::new(VecModel::from(rows)));
     dock.set_items_width(items_width);

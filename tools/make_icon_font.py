@@ -67,6 +67,8 @@ SYMBOLS = {
     0xE74D: "delete",
     # Pictures in the clipboard history.
     0xEB9F: "image",
+    # The dock's notification bell.
+    0xEA8F: "alert",
 }
 
 FAMILY_NAME = "Vision Icons"
