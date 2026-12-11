@@ -239,6 +239,9 @@ msgstr "Apps abertos"
 msgid "Start button"
 msgstr "Botão Iniciar"
 
+msgid "Apps button"
+msgstr "Botão de apps"
+
 msgid "Separator"
 msgstr "Separador"
 

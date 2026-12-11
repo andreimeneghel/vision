@@ -109,6 +109,7 @@ impl Dock {
         let window = DockWindow::new()?;
         let rows: Rc<VecModel<DockItem>> = Rc::default();
         window.set_items(rows.clone().into());
+        window.set_start_button_is_app_grid(cfg!(target_os = "linux"));
 
         let dock = Rc::new(Self {
             window,
@@ -735,6 +736,8 @@ fn widget_name(item: &DockItemSettings) -> &'static str {
         // Each name is also in the translation files (see `language.rs`).
         DockItemSettings::App { .. } => "App",
         DockItemSettings::RunningApps => "Open apps",
+        // On Linux it opens GNOME's "Show Apps", so it is not called Start there.
+        DockItemSettings::StartButton if cfg!(target_os = "linux") => "Apps button",
         DockItemSettings::StartButton => "Start button",
         DockItemSettings::Separator => "Separator",
         DockItemSettings::Music => "Music",

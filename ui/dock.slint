@@ -128,6 +128,8 @@ export component DockWindow inherits Window {
     private property <length> label-space: 40px;
 
     in property <[DockItem]> items;
+    // The Start button looks like GNOME's "Show Apps" grid instead of the Windows logo (on Linux).
+    in property <bool> start-button-is-app-grid;
     // Width of all items plus the spacing between them, when nothing is magnified. Computed by Rust.
     in property <length> items-width;
     // Horizontal mouse position in this window. Rust sets a far away value when the mouse is elsewhere.
@@ -229,6 +231,7 @@ export component DockWindow inherits Window {
                 drag-ended => { root.item-drag-ended(index); }
             }
             if item.kind == DockItemKind.start-button: StartButtonWidget {
+                app-grid: root.start-button-is-app-grid;
                 width: magnified-size(item.resting-center-x);
                 height: self.width;
                 clicked => { LiveData.open-start-menu(); }

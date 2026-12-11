@@ -49,6 +49,7 @@ struct Monitor {
 /// see `src/platform/linux/mod.rs`. Call it before the first window, while Vision has only one
 /// thread.
 pub fn use_x11() {
+    x11::remember_if_through_xwayland(std::env::var_os("WAYLAND_DISPLAY").is_some());
     // SAFETY: Vision has started no other thread yet, so nothing reads the variables meanwhile.
     unsafe { std::env::remove_var("WAYLAND_DISPLAY") };
 }

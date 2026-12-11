@@ -70,17 +70,41 @@ component WidgetTile inherits Rectangle {
     @children
 }
 
+// The button that opens the list of all apps. It looks like the system's own button: the
+// Windows logo on Windows, GNOME's "Show Apps" grid of dots on Linux.
 export component StartButtonWidget {
+    in property <bool> app-grid;
     callback clicked();
 
     // The Windows logo: four squares with a small gap.
-    for square in [0, 1, 2, 3]: Rectangle {
-        width: parent.width * 0.32;
-        height: self.width;
-        x: parent.width * (mod(square, 2) == 0 ? 0.16 : 0.52);
-        y: parent.height * (square < 2 ? 0.16 : 0.52);
-        border-radius: 1px;
-        background: #4CC2FF;
+    if !app-grid: Rectangle {
+        for square in [0, 1, 2, 3]: Rectangle {
+            width: root.width * 0.32;
+            height: self.width;
+            x: root.width * (mod(square, 2) == 0 ? 0.16 : 0.52);
+            y: root.height * (square < 2 ? 0.16 : 0.52);
+            border-radius: 1px;
+            background: #4CC2FF;
+        }
+    }
+
+    // GNOME's "Show Apps": three rows of three dots on a rounded tile.
+    if app-grid: Rectangle {
+        x: root.width * 0.08;
+        y: root.height * 0.08;
+        width: root.width * 0.84;
+        height: root.height * 0.84;
+        border-radius: self.width * 0.24;
+        background: Theme.data.dock-widget-background;
+
+        for dot in [0, 1, 2, 3, 4, 5, 6, 7, 8]: Rectangle {
+            width: parent.width * 0.14;
+            height: self.width;
+            x: parent.width * (0.2 + mod(dot, 3) * 0.23);
+            y: parent.height * (0.2 + floor(dot / 3) * 0.23);
+            border-radius: self.width / 2;
+            background: Theme.data.dock-widget-text;
+        }
     }
 
     TouchArea {

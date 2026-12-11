@@ -3,6 +3,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::{Atom, AtomEnum, ClientMessageEvent, ConnectionExt, EventMask, Window};
@@ -16,6 +17,19 @@ pub struct Display {
 
 thread_local! {
     static DISPLAY: Option<Display> = connect();
+}
+
+/// Whether Vision runs in a Wayland session, through XWayland (see `screen::use_x11`).
+static THROUGH_XWAYLAND: AtomicBool = AtomicBool::new(false);
+
+pub fn remember_if_through_xwayland(through_xwayland: bool) {
+    THROUGH_XWAYLAND.store(through_xwayland, Ordering::Relaxed);
+}
+
+/// In a Wayland session, XWayland only knows where the mouse is while it is over an X11
+/// window; elsewhere it keeps reporting the last place it saw it.
+pub fn runs_through_xwayland() -> bool {
+    THROUGH_XWAYLAND.load(Ordering::Relaxed)
 }
 
 fn connect() -> Option<Display> {

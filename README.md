@@ -92,9 +92,10 @@ updates itself when a new version comes out.
 3. Open **Vision** from the app list. In its menu you can make it start with the desktop and
    turn Ubuntu's own dock off while Vision is open.
 
-Vision needs an X11 session to place its windows and see the other apps' windows. On the
-login screen, click the gear and choose **Ubuntu on Xorg**. In the default Wayland session
-Vision still works, but the dock only sees apps that run through XWayland.
+Vision runs as an X11 app, which works in both kinds of Ubuntu session. In a Wayland session
+(the default) the dock lists only the open apps that also run as X11 apps; apps made for Wayland,
+like Files and Firefox, are still pinned and opened from the dock, but do not show their dot.
+On Ubuntu 24.04 you can pick **Ubuntu on Xorg** on the login screen (the gear) to see every app.
 
 When a new version comes out, the menu offers it and opens the download page. What is not on
 Linux yet: live window previews (the list of windows still opens) and the Windows tray flyouts

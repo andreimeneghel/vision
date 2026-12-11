@@ -92,9 +92,11 @@ guardadas). O Vision se atualiza sozinho quando sai uma versão nova.
 3. Abra o **Vision** pela lista de apps. No menu dele dá para abrir junto com o sistema e
    desligar o dock do Ubuntu enquanto o Vision está aberto.
 
-O Vision precisa de uma sessão X11 para posicionar as janelas e ver as janelas dos outros apps.
-Na tela de login, clique na engrenagem e escolha **Ubuntu on Xorg**. Na sessão Wayland, que é a
-padrão, o Vision funciona, mas o dock só enxerga os apps que rodam pelo XWayland.
+O Vision roda como app X11, o que funciona nos dois tipos de sessão do Ubuntu. Na sessão Wayland
+(a padrão), o dock lista só os apps abertos que também rodam como X11; os apps feitos para
+Wayland, como Arquivos e Firefox, continuam fixados e abrem pelo dock, mas não mostram o
+pontinho. No Ubuntu 24.04 dá para escolher **Ubuntu on Xorg** na tela de login (a engrenagem)
+para ver todos os apps.
 
 Quando sai uma versão nova, o menu avisa e abre a página de download. O que ainda não tem no
 Linux: a imagem ao vivo das janelas (a lista de janelas abre igual) e os painéis da bandeja do

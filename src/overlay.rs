@@ -1,19 +1,33 @@
 //! Behavior shared by Vision's two windows (the island and the dock), called "overlays".
 //!
 //! An overlay is a transparent window that floats above every other window. Only part of
-//! it is visible (the pill, the dock bar); the rest must not block the mouse. Windows has
-//! no "click through the transparent pixels" option for this kind of window, so we:
+//! it is visible (the pill, the dock bar); the rest must not block the mouse.
+//!
+//! On Windows there is no "click through the transparent pixels" option for this kind of
+//! window, so we:
 //!
 //! 1. ask Windows for the cursor position about 60 times per second,
 //! 2. compare it with the visible part of the overlay (the "interactive area"),
 //! 3. let the window receive the mouse only while the cursor is inside that area.
+//!
+//! On Linux, X11 lets a window receive the mouse only in some areas, so we give it the
+//! interactive area plus a thin strip along its screen edge. The strip matters in a Wayland
+//! session: there Vision only knows where the mouse is while it is over one of its own areas,
+//! and the strip is how a hidden overlay notices the mouse touching the screen edge.
 
+#[cfg(windows)]
 use std::cell::Cell;
 
+#[cfg(windows)]
 use slint::winit_030::WinitWindowAccessor;
 use slint::{LogicalPosition, PhysicalPosition};
 
 use crate::platform::{cursor, screen};
+
+/// Height of the strip along the screen edge that always receives the mouse on Linux (see the
+/// top of this file), in logical pixels.
+#[cfg(target_os = "linux")]
+const EDGE_STRIP: f32 = 3.0;
 
 /// Which edge of the screen an overlay sticks to. It is always centered horizontally.
 #[derive(Clone, Copy, Debug)]
@@ -42,7 +56,11 @@ pub struct Overlay {
     edge: ScreenEdge,
     /// Whether the window currently receives mouse input. Remembered so that we only
     /// call Windows when it changes.
+    #[cfg(windows)]
     receives_mouse: Cell<bool>,
+    /// Where the window receives the mouse now. Remembered so that we only tell X11 when it changes.
+    #[cfg(target_os = "linux")]
+    mouse_areas: std::cell::RefCell<Vec<cursor::MouseArea>>,
 }
 
 impl Overlay {
@@ -50,7 +68,10 @@ impl Overlay {
         Self {
             edge,
             // Windows start by receiving the mouse; the first `refresh` corrects it.
+            #[cfg(windows)]
             receives_mouse: Cell::new(true),
+            #[cfg(target_os = "linux")]
+            mouse_areas: std::cell::RefCell::default(),
         }
     }
 
@@ -61,6 +82,8 @@ impl Overlay {
     /// when the cursor is inside `interactive_area`; otherwise `None`.
     pub fn refresh(&self, window: &slint::Window, interactive_area: InteractiveArea) -> Option<LogicalPosition> {
         self.keep_at_screen_edge(window);
+        #[cfg(target_os = "linux")]
+        self.receive_mouse_in(window, interactive_area);
 
         let cursor_position = cursor::cursor_position()?;
         let window_position = window.position();
@@ -71,6 +94,7 @@ impl Overlay {
         );
 
         let cursor_is_inside = interactive_area.contains(cursor_in_window);
+        #[cfg(windows)]
         self.set_receives_mouse(window, cursor_is_inside);
 
         cursor_is_inside.then_some(cursor_in_window)
@@ -103,6 +127,7 @@ impl Overlay {
         }
     }
 
+    #[cfg(windows)]
     fn set_receives_mouse(&self, window: &slint::Window, receives_mouse: bool) {
         if self.receives_mouse.get() == receives_mouse {
             return;
@@ -114,6 +139,35 @@ impl Overlay {
             .unwrap_or(false);
         if changed {
             self.receives_mouse.set(receives_mouse);
+        }
+    }
+
+    /// Lets the window receive the mouse in `interactive_area` and in the strip along its
+    /// screen edge (see the top of this file).
+    #[cfg(target_os = "linux")]
+    fn receive_mouse_in(&self, window: &slint::Window, interactive_area: InteractiveArea) {
+        let scale_factor = window.scale_factor();
+        let size = window.size();
+        let strip_height = (EDGE_STRIP * scale_factor).ceil() as i32;
+        let strip = cursor::MouseArea {
+            x: 0,
+            y: match self.edge {
+                ScreenEdge::Top => 0,
+                ScreenEdge::Bottom => size.height as i32 - strip_height,
+            },
+            width: size.width as i32,
+            height: strip_height,
+        };
+        let interactive = cursor::MouseArea {
+            x: (interactive_area.x * scale_factor).round() as i32,
+            y: (interactive_area.y * scale_factor).round() as i32,
+            width: (interactive_area.width * scale_factor).round() as i32,
+            height: (interactive_area.height * scale_factor).round() as i32,
+        };
+        let areas = vec![interactive, strip];
+        // If the native window does not exist yet, we try again on the next refresh.
+        if *self.mouse_areas.borrow() != areas && cursor::receive_mouse_only_in(window, &areas) {
+            *self.mouse_areas.borrow_mut() = areas;
         }
     }
 }
