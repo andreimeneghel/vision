@@ -1,7 +1,7 @@
 //! Opens apps, files, folders and websites, like clicking them on the desktop.
 
 use std::path::Path;
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Stdio};
 
 use anyhow::{Context, Result};
 
@@ -83,13 +83,17 @@ pub fn expand_environment_variables(text: &str) -> Result<String> {
     Ok(expanded)
 }
 
-/// Runs a command without showing anything and returns what it printed.
-pub fn command_output(program: &str, arguments: &[&str]) -> std::io::Result<Output> {
-    Command::new(program)
-        .args(arguments)
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
+/// A command that runs `program` (found in the user's `PATH`).
+pub fn hidden_command(program: &str, arguments: &[&str]) -> Command {
+    let mut command = Command::new(program);
+    command.args(arguments);
+    command
+}
+
+/// Whether `program` (like "claude") is in one of the folders of the user's `PATH`.
+pub fn program_exists(program: &str) -> bool {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    std::env::split_paths(&path).any(|folder| folder.join(program).is_file())
 }
 
 /// Opens a terminal window in the user's home folder running `command`. The window closes when

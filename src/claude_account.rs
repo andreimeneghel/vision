@@ -5,9 +5,10 @@
 //! (`claude auth status --json`) and, to sign in, opens a terminal running `claude auth login`,
 //! which opens the browser like Claude Code always does.
 
+use std::process::Stdio;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 
@@ -15,6 +16,9 @@ use crate::platform::shell;
 
 /// How often the account is checked again (signing in or out from a terminal is noticed then).
 const CHECK_EVERY: Duration = Duration::from_secs(10 * 60);
+/// How long `claude auth status` may take. It normally answers in a second or two, but it can
+/// hang (no network, an update in progress), and the button must not wait for it forever.
+const STATUS_TIMEOUT: Duration = Duration::from_secs(20);
 /// Where people get Claude Code when it is not installed.
 const INSTALL_PAGE: &str = "https://code.claude.com/docs/en/setup";
 
@@ -41,15 +45,23 @@ pub fn start_watching(report: impl Fn(AccountState) + Send + 'static) -> Sender<
 }
 
 fn watch(clicks: &Receiver<ButtonClicked>, report: &dyn Fn(AccountState)) {
-    let mut state = read_state();
+    let mut state = read_state(None);
     report(state.clone());
     loop {
         match clicks.recv_timeout(CHECK_EVERY) {
-            Ok(ButtonClicked) => press_button(&state),
+            Ok(ButtonClicked) => {
+                // Claude Code may have been installed since the last check: look again before
+                // sending the user to the install page.
+                if state == AccountState::NotInstalled {
+                    state = read_state(None);
+                    report(state.clone());
+                }
+                press_button(&state);
+            }
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return,
         }
-        state = read_state();
+        state = read_state(Some(&state));
         report(state.clone());
     }
 }
@@ -70,11 +82,55 @@ fn press_button(state: &AccountState) {
     }
 }
 
-fn read_state() -> AccountState {
-    match shell::command_output("claude", &["auth", "status", "--json"]) {
-        Ok(output) => state_from_status(&String::from_utf8_lossy(&output.stdout)),
-        Err(_) => AccountState::NotInstalled,
+/// Asks `claude auth status`. Only a missing `claude` command means "not installed": when it
+/// is slow or answers something unexpected, the state stays as it was (or, the first time,
+/// installed and signed in, so the button opens Claude Code, which asks to sign in if needed).
+fn read_state(previous: Option<&AccountState>) -> AccountState {
+    if !shell::program_exists("claude") {
+        return AccountState::NotInstalled;
     }
+    let unknown = || {
+        previous
+            .cloned()
+            .unwrap_or(AccountState::SignedIn { plan: String::new() })
+    };
+    match run_status_command() {
+        Ok(Some(output)) => state_from_status(&String::from_utf8_lossy(&output.stdout)).unwrap_or_else(unknown),
+        Ok(None) | Err(_) => unknown(),
+    }
+}
+
+/// Runs `claude auth status --json`. Returns `None` when it takes longer than [`STATUS_TIMEOUT`].
+fn run_status_command() -> std::io::Result<Option<std::process::Output>> {
+    let mut child = shell::hidden_command("claude", &["auth", "status", "--json"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()?;
+    // Read what it prints on another thread, so a full pipe cannot block it while we wait.
+    let mut stdout = child.stdout.take().expect("stdout was piped above");
+    let printed = thread::spawn(move || {
+        let mut text = Vec::new();
+        let _ = std::io::Read::read_to_end(&mut stdout, &mut text);
+        text
+    });
+    let started = Instant::now();
+    let status = loop {
+        if let Some(status) = child.try_wait()? {
+            break status;
+        }
+        if started.elapsed() > STATUS_TIMEOUT {
+            let _ = child.kill();
+            return Ok(None);
+        }
+        thread::sleep(Duration::from_millis(100));
+    };
+    let stdout = printed.join().unwrap_or_default();
+    Ok(Some(std::process::Output {
+        status,
+        stdout,
+        stderr: Vec::new(),
+    }))
 }
 
 /// The fields of `claude auth status --json` that Vision uses.
@@ -88,21 +144,20 @@ struct Status {
     subscription_type: Option<String>,
 }
 
-/// Turns the output of `claude auth status --json` into a state. Anything that is not that
-/// JSON means the command did not run, so Claude Code is not installed.
-fn state_from_status(json: &str) -> AccountState {
-    let Ok(status) = serde_json::from_str::<Status>(json.trim()) else {
-        return AccountState::NotInstalled;
-    };
+/// Turns the output of `claude auth status --json` into a state, or `None` when it has no
+/// such JSON. Lines printed around the JSON (an update notice, a warning) are skipped.
+fn state_from_status(output: &str) -> Option<AccountState> {
+    let json = &output[output.find('{')?..=output.rfind('}')?];
+    let status = serde_json::from_str::<Status>(json).ok()?;
     if !status.logged_in {
-        return AccountState::SignedOut;
+        return Some(AccountState::SignedOut);
     }
     let plan = match status.subscription_type.as_deref() {
         Some(subscription) if !subscription.is_empty() => capitalized(subscription),
         _ if status.auth_method.contains("console") || status.auth_method.contains("api") => "API".to_owned(),
         _ => String::new(),
     };
-    AccountState::SignedIn { plan }
+    Some(AccountState::SignedIn { plan })
 }
 
 fn capitalized(word: &str) -> String {
@@ -122,7 +177,7 @@ mod tests {
         let json = r#"{"loggedIn":true,"authMethod":"claude.ai","subscriptionType":"pro","email":"x"}"#;
         assert_eq!(
             state_from_status(json),
-            AccountState::SignedIn { plan: "Pro".to_owned() }
+            Some(AccountState::SignedIn { plan: "Pro".to_owned() })
         );
     }
 
@@ -131,19 +186,28 @@ mod tests {
         let json = r#"{"loggedIn":true,"authMethod":"console"}"#;
         assert_eq!(
             state_from_status(json),
-            AccountState::SignedIn { plan: "API".to_owned() }
+            Some(AccountState::SignedIn { plan: "API".to_owned() })
         );
     }
 
     #[test]
     fn signed_out() {
-        assert_eq!(state_from_status(r#"{"loggedIn":false}"#), AccountState::SignedOut);
+        assert_eq!(
+            state_from_status(r#"{"loggedIn":false}"#),
+            Some(AccountState::SignedOut)
+        );
     }
 
     #[test]
-    fn anything_else_means_not_installed() {
-        let message = "'claude' is not recognized as an internal or external command";
-        assert_eq!(state_from_status(message), AccountState::NotInstalled);
-        assert_eq!(state_from_status(""), AccountState::NotInstalled);
+    fn notices_around_the_json_are_skipped() {
+        let output = "Update available: 2.1.0\n{\"loggedIn\":false}\n";
+        assert_eq!(state_from_status(output), Some(AccountState::SignedOut));
+    }
+
+    #[test]
+    fn output_without_the_json_is_unknown() {
+        // Not "not installed": that is only decided by the program missing (see `read_state`).
+        assert_eq!(state_from_status("Error: network timeout"), None);
+        assert_eq!(state_from_status(""), None);
     }
 }

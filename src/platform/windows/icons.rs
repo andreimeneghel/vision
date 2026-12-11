@@ -70,7 +70,7 @@ fn program_that_opens_protocol(protocol: &str) -> Option<String> {
     String::from_utf16(&buffer[..length as usize - 1]).ok()
 }
 
-fn find_program_in_search_path(program_name: &str) -> Option<String> {
+pub(super) fn find_program_in_search_path(program_name: &str) -> Option<String> {
     let name_text = HSTRING::from(program_name);
     let mut buffer = vec![0u16; 1024];
 

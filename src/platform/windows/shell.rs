@@ -84,19 +84,28 @@ pub fn expand_environment_variables(text: &str) -> Result<String> {
         .with_context(|| format!("\"{text}\" has characters that are not valid text"))
 }
 
-/// Runs a command without showing a window and returns what it printed. `cmd /c` finds the
-/// program whether it is an .exe or a script like the .cmd files npm installs.
-pub fn command_output(program: &str, arguments: &[&str]) -> std::io::Result<std::process::Output> {
+/// A command that runs `program` without showing a window. `cmd /c` finds the program
+/// whether it is an .exe or a script like the .cmd files npm installs.
+pub fn hidden_command(program: &str, arguments: &[&str]) -> std::process::Command {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    std::process::Command::new("cmd.exe")
+    let mut command = std::process::Command::new("cmd.exe");
+    command
         .arg("/c")
         .arg(program)
         .args(arguments)
-        .stdin(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
+        .creation_flags(CREATE_NO_WINDOW);
+    command
+}
+
+/// Whether `program` (a name without extension, like "claude") can be run from the command
+/// line: like `cmd`, tries each extension in `PATHEXT` (".exe", ".cmd"...) in the search path.
+pub fn program_exists(program: &str) -> bool {
+    let extensions = std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_owned());
+    extensions
+        .split(';')
+        .filter(|extension| !extension.is_empty())
+        .any(|extension| super::icons::find_program_in_search_path(&format!("{program}{extension}")).is_some())
 }
 
 /// Opens a console window in the user's folder running `command`. The window closes when the
