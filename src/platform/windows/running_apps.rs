@@ -4,6 +4,8 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Once;
+use std::sync::atomic::{AtomicIsize, Ordering};
 
 use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HWND, LPARAM, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
@@ -21,14 +23,16 @@ use windows::Win32::System::Threading::{
     OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, QueryFullProcessImageNameW,
     TerminateProcess,
 };
+use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook};
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::Shell::{
     FOLDERID_AppsFolder, IShellItem, KF_FLAG_DEFAULT, SHCreateItemInKnownFolder, SIGDN_NORMALDISPLAY,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GW_OWNER, GWL_EXSTYLE, GetForegroundWindow, GetWindow, GetWindowLongPtrW, GetWindowTextLengthW,
-    GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, PostMessageW, SW_MINIMIZE, SW_RESTORE,
-    SetForegroundWindow, ShowWindow, WM_CLOSE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
+    EVENT_SYSTEM_FOREGROUND, EnumWindows, GA_ROOTOWNER, GW_OWNER, GWL_EXSTYLE, GetAncestor, GetForegroundWindow,
+    GetWindow, GetWindowLongPtrW, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic,
+    IsWindowVisible, PostMessageW, SW_MINIMIZE, SW_RESTORE, SetForegroundWindow, ShowWindow, WINEVENT_OUTOFCONTEXT,
+    WINEVENT_SKIPOWNPROCESS, WM_CLOSE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
 };
 use windows::core::{BOOL, HSTRING, PWSTR};
 
@@ -337,6 +341,67 @@ pub fn running_apps() -> Vec<RunningApp> {
     apps
 }
 
+/// The last window of another program that was in front, as a number (0 for none yet).
+static LAST_FOREGROUND: AtomicIsize = AtomicIsize::new(0);
+
+/// Starts noting which window of another program is in front. Clicking the dock puts Vision's
+/// own window in front, so at click time the foreground window is the dock, not the app the
+/// user was looking at: this remembers the one before. Call once, on the thread that runs the
+/// windows' message loop (the hook's events arrive through it).
+pub fn track_foreground_window() {
+    static STARTED: Once = Once::new();
+    STARTED.call_once(|| {
+        // SAFETY: the callback is a plain function that lives for the whole program; reading
+        // the current foreground window is always allowed.
+        unsafe {
+            LAST_FOREGROUND.store(GetForegroundWindow().0 as isize, Ordering::Relaxed);
+            // Vision's own windows (the dock, the island) are skipped, so they never replace it.
+            let _ = SetWinEventHook(
+                EVENT_SYSTEM_FOREGROUND,
+                EVENT_SYSTEM_FOREGROUND,
+                None,
+                Some(note_foreground),
+                0,
+                0,
+                WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
+            );
+        }
+    });
+}
+
+unsafe extern "system" fn note_foreground(
+    _hook: HWINEVENTHOOK,
+    _event: u32,
+    window: HWND,
+    _object: i32,
+    _child: i32,
+    _thread: u32,
+    _time: u32,
+) {
+    if !window.is_invalid() {
+        LAST_FOREGROUND.store(window.0 as isize, Ordering::Relaxed);
+    }
+}
+
+/// The app window the user was looking at: the window in front, or, when that is Vision's dock
+/// (just clicked), the window that was in front before it. A dialog counts as its owner window.
+fn window_in_front(app: &RunningApp) -> Option<AppWindow> {
+    // SAFETY: these calls accept any window handle.
+    unsafe {
+        let mut front = GetForegroundWindow();
+        let mut process_id = 0;
+        GetWindowThreadProcessId(front, Some(&mut process_id));
+        if process_id == std::process::id() {
+            front = HWND(LAST_FOREGROUND.load(Ordering::Relaxed) as _);
+        }
+        let owner = GetAncestor(front, GA_ROOTOWNER);
+        app.windows
+            .iter()
+            .copied()
+            .find(|window| window.0 == front || window.0 == owner)
+    }
+}
+
 /// Clicking an app in the dock: brings its window to the front, or minimizes it if it already is.
 pub fn activate_or_minimize(app: &RunningApp) {
     let Some(AppWindow(main_window)) = app.windows.first().copied() else {
@@ -344,9 +409,11 @@ pub fn activate_or_minimize(app: &RunningApp) {
     };
     // SAFETY: these calls accept any window handle; a closed window simply makes them do nothing.
     unsafe {
-        let is_in_front = GetForegroundWindow() == main_window;
-        if is_in_front && !IsIconic(main_window).as_bool() {
-            let _ = ShowWindow(main_window, SW_MINIMIZE);
+        if let Some(AppWindow(front)) = window_in_front(app)
+            && IsWindowVisible(front).as_bool()
+            && !IsIconic(front).as_bool()
+        {
+            let _ = ShowWindow(front, SW_MINIMIZE);
         } else {
             if IsIconic(main_window).as_bool() {
                 let _ = ShowWindow(main_window, SW_RESTORE);

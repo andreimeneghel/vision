@@ -149,12 +149,20 @@ fn install(choices: &Choices, progress: &dyn Fn(&str)) -> Result<()> {
 
     progress(&tr("Closing Vision…"));
     stop_running_vision();
+    let result = copy_and_start(&folder, &program, choices, progress);
+    if result.is_err() {
+        // The closed Vision left apps' badges for the new copy, which is not coming.
+        app_badges::stop_receiving();
+    }
+    result
+}
 
+fn copy_and_start(folder: &Path, program: &Path, choices: &Choices, progress: &dyn Fn(&str)) -> Result<()> {
     progress(&tr("Copying Vision…"));
-    fs::create_dir_all(&folder).with_context(|| format!("could not create {}", folder.display()))?;
+    fs::create_dir_all(folder).with_context(|| format!("could not create {}", folder.display()))?;
     let this_program = std::env::current_exe().context("could not find the installer's own file")?;
     if this_program != program {
-        copy_with_retries(&this_program, &program)?;
+        copy_with_retries(&this_program, program)?;
     }
 
     progress(&tr("Saving your choices…"));
@@ -164,7 +172,7 @@ fn install(choices: &Choices, progress: &dyn Fn(&str)) -> Result<()> {
     settings::save_setting("show_island", choices.show_island)?;
     settings::save_setting("theme", choices.theme)?;
     if choices.start_with_windows {
-        startup::enable_for(&program)?;
+        startup::enable_for(program)?;
     } else {
         startup::set_enabled(false)?;
     }
@@ -172,33 +180,33 @@ fn install(choices: &Choices, progress: &dyn Fn(&str)) -> Result<()> {
     progress(&tr("Adding Vision to the Start menu…"));
     install::create_shortcut(
         &start_menu_shortcut()?,
-        &program,
+        program,
         "A macOS-style dock with a Dynamic Island",
     )?;
-    let size_in_kilobytes = fs::metadata(&program).map_or(0, |metadata| (metadata.len() / 1024) as u32);
+    let size_in_kilobytes = fs::metadata(program).map_or(0, |metadata| (metadata.len() / 1024) as u32);
     install::register_installed_app(&InstalledApp {
         name: "Vision",
         version: env!("CARGO_PKG_VERSION"),
         publisher: "Vision",
-        program: &program,
-        folder: &folder,
+        program,
+        folder,
         uninstall_command: &format!("\"{}\" uninstall", program.display()),
         size_in_kilobytes,
     })?;
 
-    install::register_pin_command(&program, &tr("Pin to Vision Dock"))?;
+    install::register_pin_command(program, &tr("Pin to Vision Dock"))?;
 
     if choices.connect_claude {
         progress(&tr("Connecting Claude Code…"));
-        claude_setup::connect(&program)?;
+        claude_setup::connect(program)?;
     }
 
     progress(&tr("Starting Vision…"));
-    Command::new(&program)
+    Command::new(program)
         // If the old copy is still finishing closing, the new one waits for it instead of
         // thinking Vision is already open and leaving.
         .arg(crate::updater::AFTER_UPDATE_FLAG)
-        .current_dir(&folder)
+        .current_dir(folder)
         .spawn()
         .with_context(|| format!("could not start {}", program.display()))?;
     Ok(())
@@ -222,6 +230,8 @@ pub fn uninstall() -> Result<()> {
     }
 
     stop_running_vision();
+    // A Vision asked to close leaves apps' badges for a next copy; there will be none.
+    app_badges::stop_receiving();
     if let Err(error) = startup::set_enabled(false) {
         eprintln!("{error:#}");
     }
