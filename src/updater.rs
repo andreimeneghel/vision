@@ -56,6 +56,10 @@ pub enum UpdateStatus {
     ReadyToRestart {
         version: String,
     },
+    /// The user asked for the update and it is installed: Vision restarts into it right away.
+    RestartNow {
+        version: String,
+    },
     /// Only for a check the user asked for: it started, found nothing newer, or failed.
     Checking,
     UpToDate,
@@ -118,6 +122,9 @@ fn watch(install_automatically: bool, on_status: &dyn Fn(UpdateStatus), commands
             on_status(UpdateStatus::Checking);
         }
         match check_and_install(&agent, install_now) {
+            Ok(Some(UpdateStatus::ReadyToRestart { version })) if asked_by_user => {
+                on_status(UpdateStatus::RestartNow { version });
+            }
             Ok(Some(status)) => on_status(status),
             Ok(None) if asked_by_user => on_status(UpdateStatus::UpToDate),
             Ok(None) => {}

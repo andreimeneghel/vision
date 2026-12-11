@@ -424,7 +424,7 @@ export component TrayWidget {
             IconButton {
                 width: 26px;
                 height: 22px;
-                glyph: LiveData.system.connection == NetworkConnection.ethernet ? "\u{E774}" : "\u{E701}";
+                glyph: LiveData.system.connection == NetworkConnection.ethernet ? "\u{E839}" : "\u{E701}";
                 glyph-size: 13px;
                 color: LiveData.system.connection == NetworkConnection.offline ? Theme.data.dock-widget-text-secondary : icon-color;
                 clicked => { LiveData.open-quick-settings(); }

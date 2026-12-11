@@ -226,6 +226,13 @@ fn run_app() -> Result<()> {
         let menu = menu_for_updates.clone();
         // Ignoring the error is fine: it only fails when the app is closing.
         let _ = slint::invoke_from_event_loop(move || {
+            if let UpdateStatus::RestartNow { version } = &status {
+                match updater::restart() {
+                    Ok(()) => return quit(),
+                    // The menu then offers "Restart" so the user can try again.
+                    Err(error) => eprintln!("Could not restart into Vision {version}: {error:#}"),
+                }
+            }
             if let Some(menu) = menu.upgrade() {
                 show_update_status(&menu, &status);
             }
@@ -642,7 +649,7 @@ fn show_update_status(menu: &MenuWindow, status: &UpdateStatus) {
             menu.set_update_ready(false);
             String::new()
         }
-        UpdateStatus::ReadyToRestart { version } => {
+        UpdateStatus::ReadyToRestart { version } | UpdateStatus::RestartNow { version } => {
             menu.set_update_version(version.as_str().into());
             menu.set_update_ready(true);
             String::new()
