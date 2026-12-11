@@ -18,6 +18,7 @@ Thanks for helping! This page explains how the code is organized and the few rul
 | `src/language.rs`, `lang/` | Languages: the `.po` translation files and how to add one |
 | `src/flyout.rs` | The weather and sound panels above the dock (`ui/flyout.slint`) |
 | `src/app_list.rs` | The list of installed apps above the dock, to open or pin them (`ui/app_list.slint`, `platform/*/apps.rs`) |
+| `src/app_reader.rs` | The helper process (`vision read-apps`) that reads the apps and their icons, so their memory goes away with it |
 | `assets/vision-icons.ttf` | The font of the small symbols, built by `tools/make_icon_font.py` from Microsoft's open Fluent UI System Icons (MIT, `assets/vision-icons-LICENSE.txt`) |
 | `src/installer.rs` | `Vision-Setup.exe`: the installer window (`ui/setup.slint`) and `vision.exe uninstall` |
 | `src/claude_setup.rs` | Adds or removes Vision in Claude Code's `settings.json` (hooks and status line) |

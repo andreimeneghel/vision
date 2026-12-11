@@ -451,3 +451,15 @@ msgstr "Menta"
 
 msgid "Rose"
 msgstr "Rosa"
+
+msgid "Kitty"
+msgstr "Gatito"
+
+msgid "Snow"
+msgstr "Nieve"
+
+msgid "Sakura"
+msgstr "Sakura"
+
+msgid "Starry night"
+msgstr "Noche estrellada"

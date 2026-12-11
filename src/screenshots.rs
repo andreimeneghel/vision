@@ -101,7 +101,7 @@ pub fn save_screenshots(folder: &Path, language: &str) -> Result<()> {
     }
 
     // ---- Dock, in each built-in theme ----
-    let other_themes = ["ocean", "sunset", "mint", "rose"].map(|name| {
+    let other_themes = ["ocean", "sunset", "mint", "rose", "kitty", "snow", "sakura", "starry"].map(|name| {
         theme::load_theme(name, Path::new("")).map(|theme| (theme.to_ui_theme(), format!("dock-{name}.png")))
     });
     let mut dock_themes = vec![
@@ -141,9 +141,11 @@ pub fn save_screenshots(folder: &Path, language: &str) -> Result<()> {
     let menu_window = camera.window_of_last_component()?;
     menu.global::<Theme>().set_data(dark_theme.clone());
     fill_live_data(&menu.global::<LiveData>());
-    let theme_names: Vec<String> = ["dark", "light", "glass", "ocean", "sunset", "mint", "rose"]
-        .map(String::from)
-        .to_vec();
+    let theme_names: Vec<String> = [
+        "dark", "light", "glass", "ocean", "sunset", "mint", "rose", "kitty", "snow", "sakura", "starry",
+    ]
+    .map(String::from)
+    .to_vec();
     menu.set_theme_rows(crate::menu::theme_rows(&theme_names));
     menu.set_current_theme("dark".into());
     menu.set_language_rows(crate::menu::language_rows());

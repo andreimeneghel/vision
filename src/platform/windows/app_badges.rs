@@ -5,6 +5,11 @@
 //! the window named in the "TaskbandHWND" property of the taskbar. Vision puts its own window
 //! there, writes the badge down, and hands every message on to the taskbar unchanged, so
 //! Windows keeps working as before. When Vision closes it puts the taskbar's window back.
+//!
+//! An app looks the window up once, when it first sets a badge, and keeps using it while it
+//! exists. So apps that set badges before Vision started keep sending them to the taskbar
+//! until they are restarted; and when Vision closes, its window disappears and apps go back
+//! to the taskbar's on their own.
 //! (The open source ManagedShell, used by RetroBar, receives these messages the same way.)
 
 use std::collections::HashMap;

@@ -1,0 +1,121 @@
+// Little animations a theme can put on the dock (`decoration` in its [dock] section): a cat
+// walking along the top, falling snow or petals, or twinkling stars. Drawn here with simple
+// shapes, so they cost no picture files.
+
+import { Theme } from "theme.slint";
+
+// A cat seen from the side, 40 x 28 pixels, walking with its legs taking turns.
+component Cat {
+    in property <bool> facing-left;
+    // Moves the legs; any number that keeps growing.
+    in property <float> step;
+    in property <color> color;
+
+    width: 40px;
+    height: 28px;
+
+    // `x` of a part `part-width` wide when the cat faces right, mirrored when it faces left.
+    pure function at(x: length, part-width: length) -> length {
+        return facing-left ? root.width - x - part-width : x;
+    }
+
+    // Tail, curling up behind the body.
+    Path {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        viewbox-width: 40;
+        viewbox-height: 28;
+        stroke: root.color;
+        stroke-width: 3px;
+        commands: facing-left ? "M 32 17 C 38 15 39 9 36 4" : "M 8 17 C 2 15 1 9 4 4";
+    }
+    // Body.
+    Rectangle {
+        x: at(6px, 24px);
+        y: 11px;
+        width: 24px;
+        height: 12px;
+        border-radius: 6px;
+        background: root.color;
+    }
+    // Head and ears.
+    Rectangle {
+        x: at(25px, 14px);
+        y: 4px;
+        width: 14px;
+        height: 13px;
+        border-radius: 6.5px;
+        background: root.color;
+    }
+    Path {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        viewbox-width: 40;
+        viewbox-height: 28;
+        fill: root.color;
+        commands: facing-left
+            ? "M 13 7 L 12 0 L 8 5 Z M 7 6 L 4 0 L 2 7 Z"
+            : "M 27 7 L 28 0 L 32 5 Z M 33 6 L 36 0 L 38 7 Z";
+    }
+    // Four legs: front and back pairs lift in turn.
+    for leg[index] in [9px, 13px, 23px, 27px]: Rectangle {
+        x: at(leg, 3px);
+        y: 21px;
+        width: 3px;
+        height: mod(index, 2) == mod(floor(root.step), 2) ? 5px : 7px;
+        border-radius: 1.5px;
+        background: root.color;
+    }
+}
+
+// Lays the theme's decoration over a dock of the given size. `active` is false while the dock
+// is hidden: the animation then stops, so it costs nothing.
+export component DockDecoration {
+    in property <bool> active;
+    // The top edge of the dock, inside this element: the cat walks on it.
+    in property <length> dock-top;
+    in property <length> dock-height;
+
+    private property <string> kind: Theme.data.dock-decoration;
+    private property <color> color: Theme.data.dock-decoration-color;
+    // Seconds since the program started; only read while active, so only then redrawn.
+    private property <float> seconds: active ? animation-tick() / 1s : 0;
+
+    // ---- A cat walking back and forth on top of the dock ----
+    private property <length> walk-length: max(0px, root.width - 40px - 24px);
+    // Pixels walked so far, going there and back.
+    private property <length> walked: mod(seconds * 26px, max(1px, walk-length * 2));
+    if active && kind == "cat": Cat {
+        x: 12px + (walked < walk-length ? walked : walk-length * 2 - walked);
+        y: dock-top - self.height + 3px;
+        facing-left: walked >= walk-length;
+        step: seconds * 5;
+        color: root.color;
+    }
+
+    // ---- Snow, petals or stars inside the dock ----
+    if active && (kind == "snow" || kind == "petals" || kind == "stars"): Rectangle {
+        y: dock-top;
+        height: dock-height;
+        clip: true;
+
+        for index in 22: Rectangle {
+            // Spread across the dock, each a little different, without randomness.
+            private property <float> spread: mod(index * 0.618, 1);
+            private property <length> fall: kind == "stars"
+                ? parent.height * mod(index * 0.37 + 0.1, 0.8)
+                : mod(seconds * (12px + spread * 10px) + index * 9px, parent.height + 10px) - 5px;
+            x: parent.width * spread + (kind == "stars" ? 0px : 6px * sin((seconds * 1.2 + index) * 1rad));
+            y: fall;
+            width: kind == "petals" ? 7px : kind == "stars" ? 3px : 4.5px;
+            height: kind == "petals" ? 5px : self.width;
+            border-radius: self.height / 2;
+            background: root.color;
+            opacity: kind == "stars" ? 0.35 + 0.65 * abs(sin((seconds * 1.5 + index * 1.7) * 1rad)) : 0.85;
+        }
+    }
+}

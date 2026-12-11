@@ -54,8 +54,9 @@ A black pill at the top of the screen:
   recent copies, texts and pictures, still there after a restart (the trash button clears them);
 - can be pinned open, hide itself, or be turned off.
 
-**And also:** hides in full screen games and videos, a tray menu for every option, seven
-themes (dark, light, glass, ocean, sunset, mint and rose), English, Portuguese, Spanish, French, German and Russian (more translations are welcome, see
+**And also:** hides in full screen games and videos, a tray menu for every option, eleven
+themes (dark, light, glass, ocean, sunset, mint, rose, and four with a little animation: a
+cat walking on the dock, snow, cherry petals and twinkling stars), English, Portuguese, Spanish, French, German and Russian (more translations are welcome, see
 [`src/language.rs`](src/language.rs)), automatic updates, and an installer that sets everything up for you.
 
 <details>
@@ -81,6 +82,10 @@ themes (dark, light, glass, ocean, sunset, mint and rose), English, Portuguese, 
 <img src="docs/screenshots/dock-sunset.png" alt="The dock with the sunset theme" width="100%">
 <img src="docs/screenshots/dock-mint.png" alt="The dock with the mint theme" width="100%">
 <img src="docs/screenshots/dock-rose.png" alt="The dock with the rose theme" width="100%">
+<img src="docs/screenshots/dock-kitty.png" alt="The dock with the kitty theme: a cat walks along its top" width="100%">
+<img src="docs/screenshots/dock-snow.png" alt="The dock with the snow theme" width="100%">
+<img src="docs/screenshots/dock-sakura.png" alt="The dock with the sakura theme" width="100%">
+<img src="docs/screenshots/dock-starry.png" alt="The dock with the starry night theme" width="100%">
 
 </details>
 
@@ -162,7 +167,8 @@ of each, is in [`config.example.toml`](config.example.toml) (on Linux,
 To make a theme, copy [`themes/dark.toml`](themes/dark.toml) to the `themes` folder next to it,
 change the colors and pick it in the menu. [`themes/glass.toml`](themes/glass.toml) and
 [`themes/ocean.toml`](themes/ocean.toml) show the optional effects: a background that fades
-between two colors, a sheen, a colored shadow, and a line around the island. Pull requests with new themes are welcome.
+between two colors, a sheen, a colored shadow, and a line around the island; [`themes/kitty.toml`](themes/kitty.toml)
+shows the animations (`decoration`). Pull requests with new themes are welcome.
 
 ## Privacy
 

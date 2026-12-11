@@ -22,6 +22,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app_list;
+mod app_reader;
 mod auto_hide;
 mod claude;
 mod claude_account;
@@ -60,7 +61,7 @@ use std::rc::Rc;
 use std::sync::mpsc::{self, Sender};
 use std::time::Duration;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use slint::{ComponentHandle, Timer, TimerMode};
 
 use crate::dock::Dock;
@@ -109,6 +110,13 @@ fn main() -> Result<()> {
         if std::env::args().nth(1).as_deref() == Some("uninstall") {
             return installer::uninstall();
         }
+    }
+
+    // `vision.exe read-apps <folder>` is the helper that reads the installed apps and their
+    // icons for the app list (see app_reader.rs).
+    if std::env::args().nth(1).as_deref() == Some(app_reader::COMMAND) {
+        let folder = std::env::args_os().nth(2).context("read-apps needs a folder")?;
+        return app_reader::write_apps(std::path::Path::new(&folder));
     }
 
     // `vision.exe pin <file>...` is "Pin to Vision Dock" in File Explorer's right-click menu:
@@ -195,6 +203,15 @@ fn add_pin_command() {
 }
 
 fn run_app() -> Result<()> {
+    // First of all: an app reads where to send its taskbar badges once, when it starts using
+    // them, so the earlier Vision is ready, the more apps that start with Windows it sees.
+    // The dock lives on this thread: the badges wait in a channel until the status timer reads them.
+    let (badges_sender, badges_receiver) = mpsc::channel();
+    app_badges::start_watching(move |badges| {
+        // Ignoring the error is fine: it only fails when the app is closing.
+        let _ = badges_sender.send(badges);
+    });
+
     configure_windows_before_creation()?;
 
     // Linux has no installer to connect Claude Code, so Vision does it (see claude_setup.rs).
@@ -245,13 +262,6 @@ fn run_app() -> Result<()> {
     live_data.show_notification_count(0);
     let live_data_for_notifications = live_data.clone();
     notifications::start_watching(move |total| live_data_for_notifications.show_notification_count(total));
-    // The dock lives on this thread: the badges wait in a channel until the status timer reads them.
-    let (badges_sender, badges_receiver) = mpsc::channel();
-    app_badges::start_watching(move |badges| {
-        // Ignoring the error is fine: it only fails when the app is closing.
-        let _ = badges_sender.send(badges);
-    });
-
     let tools = Tools::new(live_data.clone());
     for window_live_data in [
         island.window().global::<LiveData>(),

@@ -14,7 +14,7 @@ use crate::language::tr;
 use crate::ui::ThemeData;
 
 /// Themes compiled into the program, as (name, file contents).
-const BUILT_IN_THEMES: [(&str, &str); 7] = [
+const BUILT_IN_THEMES: [(&str, &str); 11] = [
     ("dark", include_str!("../themes/dark.toml")),
     ("light", include_str!("../themes/light.toml")),
     ("glass", include_str!("../themes/glass.toml")),
@@ -22,6 +22,10 @@ const BUILT_IN_THEMES: [(&str, &str); 7] = [
     ("sunset", include_str!("../themes/sunset.toml")),
     ("mint", include_str!("../themes/mint.toml")),
     ("rose", include_str!("../themes/rose.toml")),
+    ("kitty", include_str!("../themes/kitty.toml")),
+    ("snow", include_str!("../themes/snow.toml")),
+    ("sakura", include_str!("../themes/sakura.toml")),
+    ("starry", include_str!("../themes/starry.toml")),
 ];
 
 /// The name the menu shows for a theme: built-in themes in the user's language, the user's
@@ -35,6 +39,10 @@ pub fn display_name(theme: &str) -> String {
         "sunset" => tr("Sunset"),
         "mint" => tr("Mint"),
         "rose" => tr("Rose"),
+        "kitty" => tr("Kitty"),
+        "snow" => tr("Snow"),
+        "sakura" => tr("Sakura"),
+        "starry" => tr("Starry night"),
         own => own.to_string(),
     }
 }
@@ -122,6 +130,40 @@ pub struct DockTheme {
     pub shadow: HexColor,
     #[serde(default = "default_shadow_blur")]
     pub shadow_blur: f32,
+    /// A little animation on the dock: "cat", "snow", "petals", "stars", or none.
+    #[serde(default)]
+    pub decoration: Decoration,
+    #[serde(default = "white")]
+    pub decoration_color: HexColor,
+}
+
+/// The animations a theme can put on the dock (see `ui/dock_decorations.slint`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Decoration {
+    #[default]
+    None,
+    Cat,
+    Snow,
+    Petals,
+    Stars,
+}
+
+impl Decoration {
+    /// The name the user interface knows it by.
+    fn name(self) -> &'static str {
+        match self {
+            Decoration::None => "",
+            Decoration::Cat => "cat",
+            Decoration::Snow => "snow",
+            Decoration::Petals => "petals",
+            Decoration::Stars => "stars",
+        }
+    }
+}
+
+fn white() -> HexColor {
+    HexColor(slint::Color::from_rgb_u8(255, 255, 255))
 }
 
 fn no_color() -> HexColor {
@@ -269,6 +311,8 @@ impl ThemeFile {
             dock_highlight: self.dock.highlight.0,
             dock_shadow: self.dock.shadow.0,
             dock_shadow_blur: self.dock.shadow_blur,
+            dock_decoration: self.dock.decoration.name().into(),
+            dock_decoration_color: self.dock.decoration_color.0,
 
             animation_duration: i64::from(self.animation.duration_ms),
         }
@@ -292,7 +336,9 @@ mod tests {
         let missing_folder = Path::new("this folder does not exist");
         assert_eq!(
             available_theme_names(missing_folder),
-            ["dark", "light", "glass", "ocean", "sunset", "mint", "rose"]
+            [
+                "dark", "light", "glass", "ocean", "sunset", "mint", "rose", "kitty", "snow", "sakura", "starry"
+            ]
         );
     }
 

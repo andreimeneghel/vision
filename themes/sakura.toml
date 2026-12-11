@@ -1,0 +1,62 @@
+# Vision theme: Sakura
+#
+# To make your own theme, copy this file to the "themes" folder inside your settings
+# folder (tray icon > "Open settings folder"), rename it, change the values, and set
+# `theme = "<file name without .toml>"` in config.toml.
+#
+# Colors are "#RRGGBB" or "#RRGGBBAA" (AA = transparency: 00 invisible, FF solid).
+# Sizes are in logical pixels.
+#
+# Cherry blossom: almost white pink, with petals drifting down.
+
+font_family = "Segoe UI Variable Display"
+
+[island]
+background = "#2A1520"
+text = "#FFFFFF"
+text_secondary = "#D3A6B8"
+accent = "#E86A92"
+collapsed_width = 190
+collapsed_height = 34
+# Width of the small island while it shows something (music, Claude).
+activity_width = 300
+expanded_width = 580
+# Size of the panel with tabs, shown while the mouse is over the island.
+expanded_height = 330
+corner_radius = 22
+# Optional effect: a thin line around the island.
+border = "#E86A9233"
+
+# Colors of the Claude Code status.
+[claude]
+logo = "#D97757"
+working = "#D97757"
+waiting_for_you = "#FFD60A"
+finished = "#30D158"
+
+[dock]
+background = "#FFF5F8E6"
+border = "#E86A9233"
+icon_background = "#FFFFFF"
+icon_text = "#4A2535"
+running_indicator = "#4A253599"
+widget_background = "#FFFFFFB3"
+widget_text = "#4A2535"
+widget_text_secondary = "#8E5A6E"
+# Roundness of the dock; a big value (like 999) makes a pill, round at both ends.
+corner_radius = 999
+icon_size = 48
+icon_magnified_size = 76
+icon_spacing = 8
+# Optional effects: the background fades into a second color from left to right, a sheen
+# lights the top, and the shadow takes the theme's color.
+background_end = "#FFE4ECE6"
+highlight = "#FFFFFF73"
+shadow = "#4A253533"
+shadow_blur = 18
+# A little animation on the dock: "cat" (walks along the top), "snow", "petals" or "stars".
+decoration = "petals"
+decoration_color = "#F48FB1"
+
+[animation]
+duration_ms = 320

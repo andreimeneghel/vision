@@ -7,6 +7,7 @@
 // Apps can be dragged to a new place, like on the taskbar. Files and programs dragged from
 // File Explorer are pinned where they are dropped. Right-click an app for more choices.
 
+import { DockDecoration } from "dock_decorations.slint";
 import { Theme } from "theme.slint";
 import { LiveData } from "live_data.slint";
 import {
@@ -241,6 +242,17 @@ export component DockWindow inherits Window {
             border-radius: parent.border-radius;
             background: @linear-gradient(180deg, Theme.data.dock-highlight 0%, Theme.data.dock-highlight.with-alpha(0) 55%);
         }
+    }
+
+    // The theme's little animation, behind the icons.
+    DockDecoration {
+        x: background.x;
+        y: 0;
+        width: background.width;
+        height: root.height;
+        dock-top: background.y;
+        dock-height: background.height;
+        active: !root.slid-away;
     }
 
     item-row := HorizontalLayout {

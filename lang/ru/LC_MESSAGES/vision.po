@@ -452,3 +452,15 @@ msgstr "Мята"
 
 msgid "Rose"
 msgstr "Розовая"
+
+msgid "Kitty"
+msgstr "Котик"
+
+msgid "Snow"
+msgstr "Снег"
+
+msgid "Sakura"
+msgstr "Сакура"
+
+msgid "Starry night"
+msgstr "Звёздная ночь"

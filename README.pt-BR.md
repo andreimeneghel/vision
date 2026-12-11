@@ -56,7 +56,8 @@ Uma pílula preta no topo da tela:
 - pode ficar fixa aberta, se esconder sozinha ou ser desligada.
 
 **E também:** some em jogos e vídeos em tela cheia, um menu na bandeja com todas as opções,
-sete temas (escuro, claro, vidro, oceano, pôr do sol, menta e rosé), inglês, português, espanhol, francês, alemão e russo (mais traduções são bem-vindas, veja o
+onze temas (escuro, claro, vidro, oceano, pôr do sol, menta, rosé, e quatro com uma animação:
+um gatinho andando em cima do dock, neve, pétalas de cerejeira e estrelas piscando), inglês, português, espanhol, francês, alemão e russo (mais traduções são bem-vindas, veja o
 [`src/language.rs`](src/language.rs)), atualização automática e um instalador que já deixa tudo configurado.
 
 <details>
@@ -82,6 +83,10 @@ sete temas (escuro, claro, vidro, oceano, pôr do sol, menta e rosé), inglês, 
 <img src="docs/screenshots/pt-BR/dock-sunset.png" alt="O dock com o tema pôr do sol" width="100%">
 <img src="docs/screenshots/pt-BR/dock-mint.png" alt="O dock com o tema menta" width="100%">
 <img src="docs/screenshots/pt-BR/dock-rose.png" alt="O dock com o tema rosé" width="100%">
+<img src="docs/screenshots/pt-BR/dock-kitty.png" alt="O dock com o tema gatinho: um gato anda em cima dele" width="100%">
+<img src="docs/screenshots/pt-BR/dock-snow.png" alt="O dock com o tema neve" width="100%">
+<img src="docs/screenshots/pt-BR/dock-sakura.png" alt="O dock com o tema sakura" width="100%">
+<img src="docs/screenshots/pt-BR/dock-starry.png" alt="O dock com o tema noite estrelada" width="100%">
 
 </details>
 
@@ -164,7 +169,8 @@ em [`config.example.toml`](config.example.toml) (no Linux,
 Para fazer um tema, copie [`themes/dark.toml`](themes/dark.toml) para a pasta `themes` ao lado
 dela, mude as cores e escolha no menu. [`themes/glass.toml`](themes/glass.toml) e
 [`themes/ocean.toml`](themes/ocean.toml) mostram os efeitos opcionais: um fundo que passa de uma
-cor para outra, um brilho, uma sombra colorida e uma linha em volta da ilha. Pull requests com temas novos são bem-vindos.
+cor para outra, um brilho, uma sombra colorida e uma linha em volta da ilha; [`themes/kitty.toml`](themes/kitty.toml)
+mostra as animações (`decoration`). Pull requests com temas novos são bem-vindos.
 
 ## Privacidade
 

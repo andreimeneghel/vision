@@ -1,0 +1,62 @@
+# Vision theme: Kitty
+#
+# To make your own theme, copy this file to the "themes" folder inside your settings
+# folder (tray icon > "Open settings folder"), rename it, change the values, and set
+# `theme = "<file name without .toml>"` in config.toml.
+#
+# Colors are "#RRGGBB" or "#RRGGBBAA" (AA = transparency: 00 invisible, FF solid).
+# Sizes are in logical pixels.
+#
+# Pastel lavender and pink, with a little cat walking along the top of the dock.
+
+font_family = "Segoe UI Variable Display"
+
+[island]
+background = "#2B2140"
+text = "#FFFFFF"
+text_secondary = "#B9A9D6"
+accent = "#9B7BEA"
+collapsed_width = 190
+collapsed_height = 34
+# Width of the small island while it shows something (music, Claude).
+activity_width = 300
+expanded_width = 580
+# Size of the panel with tabs, shown while the mouse is over the island.
+expanded_height = 330
+corner_radius = 22
+# Optional effect: a thin line around the island.
+border = "#9B7BEA33"
+
+# Colors of the Claude Code status.
+[claude]
+logo = "#D97757"
+working = "#D97757"
+waiting_for_you = "#FFD60A"
+finished = "#30D158"
+
+[dock]
+background = "#F4EEFFE6"
+border = "#9B7BEA33"
+icon_background = "#FFFFFF"
+icon_text = "#3B2E5A"
+running_indicator = "#3B2E5A99"
+widget_background = "#FFFFFFB3"
+widget_text = "#3B2E5A"
+widget_text_secondary = "#7A6A9A"
+# Roundness of the dock; a big value (like 999) makes a pill, round at both ends.
+corner_radius = 999
+icon_size = 48
+icon_magnified_size = 76
+icon_spacing = 8
+# Optional effects: the background fades into a second color from left to right, a sheen
+# lights the top, and the shadow takes the theme's color.
+background_end = "#FDEBF4E6"
+highlight = "#FFFFFF73"
+shadow = "#3B2E5A33"
+shadow_blur = 18
+# A little animation on the dock: "cat" (walks along the top), "snow", "petals" or "stars".
+decoration = "cat"
+decoration_color = "#5B4A7A"
+
+[animation]
+duration_ms = 320

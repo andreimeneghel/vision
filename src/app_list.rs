@@ -3,10 +3,9 @@
 //! dock's right-click menu, on every system. It is how apps are added to the dock without
 //! dragging them: each app has a pin button.
 //!
-//! The look is in `ui/app_list.slint`. The apps come from `platform::apps`, read on a
-//! background thread when Vision starts and again each time the list opens (so new apps
-//! appear). Icons are read a few at a time after the list opens, so it opens at once even with
-//! hundreds of apps.
+//! The look is in `ui/app_list.slint`. The apps and their icons are read by a helper process
+//! (`src/app_reader.rs`, to keep Vision's memory low), on a background thread when Vision
+//! starts and again each time the list opens, so new apps appear.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -16,19 +15,16 @@ use std::thread;
 use std::time::Duration;
 
 use anyhow::Result;
-use slint::{ComponentHandle, Model, PhysicalPosition, PhysicalSize, Timer, TimerMode, VecModel};
+use slint::{ComponentHandle, PhysicalPosition, PhysicalSize, Timer, TimerMode, VecModel};
 
+use crate::app_reader::{self, AppWithIcon};
 use crate::platform::apps::{self, InstalledApp};
-use crate::platform::{cursor, icons, screen, shell};
+use crate::platform::{cursor, screen, shell};
 use crate::popup::{self, PopupState};
 use crate::ui::{self, AppListItem, AppListWindow, Theme, ThemeData};
 
 /// Space between the list and the top of the dock, in logical pixels.
 const SPACE_ABOVE_DOCK: f32 = 4.0;
-/// Size of the icons read for the list, in pixels (shown at 30 logical pixels).
-const ICON_PIXEL_SIZE: u32 = 64;
-/// How many icons are read each time the timer fires (about 60 times per second).
-const ICONS_PER_STEP: usize = 6;
 
 /// What the dock does when an app's pin button is pressed: the app, and whether to pin it
 /// (true) or take it out of the dock (false).
@@ -41,15 +37,16 @@ pub struct AppList {
     /// Every installed app.
     all_apps: RefCell<Vec<InstalledApp>>,
     /// The apps being read on a background thread, until they arrive.
-    apps_being_read: RefCell<Option<Receiver<Vec<InstalledApp>>>>,
+    apps_being_read: RefCell<Option<Receiver<Vec<AppWithIcon>>>>,
     /// The apps that match the search, in the order of `rows`.
     shown_apps: RefCell<Vec<InstalledApp>>,
     search: RefCell<String>,
     /// Targets of the apps pinned to the dock, in lowercase.
     pinned_targets: RefCell<Vec<String>>,
-    /// Icons already read, by target (`None`: the app has no icon).
-    icons: RefCell<HashMap<String, Option<slint::Image>>>,
-    icon_timer: Timer,
+    /// The apps' icons, by target (apps without an icon are missing).
+    icons: RefCell<HashMap<String, slint::Image>>,
+    /// While the list is open before the apps arrived: checks for them.
+    arrival_timer: Timer,
     on_pin_changed: RefCell<Option<PinChange>>,
     /// Where the list was opened: the x of the mouse and the top of the dock, in physical pixels.
     anchor: Cell<(i32, i32)>,
@@ -70,7 +67,7 @@ impl AppList {
             search: RefCell::default(),
             pinned_targets: RefCell::default(),
             icons: RefCell::default(),
-            icon_timer: Timer::default(),
+            arrival_timer: Timer::default(),
             on_pin_changed: RefCell::default(),
             anchor: Cell::new((0, 0)),
         });
@@ -126,9 +123,7 @@ impl AppList {
             self.close();
             return;
         }
-        // The first time, the apps may still be on their way: wait for them.
-        let still_reading = self.all_apps.borrow().is_empty();
-        self.take_apps_read(still_reading);
+        self.take_apps_read();
         let anchor_x = match (cursor::cursor_position(), screen::active_screen_work_area()) {
             (Some(cursor), _) => cursor.x,
             (None, Some(work_area)) => work_area.left + work_area.width() / 2,
@@ -139,41 +134,68 @@ impl AppList {
         self.set_pinned(pinned_targets);
         self.window.invoke_start();
         self.popup.open(self.window.window(), |size| self.place(size));
-        self.read_icons_in_the_background();
-        // Read again for next time, in case apps were installed or removed.
-        self.start_reading_apps();
+        if self.all_apps.borrow().is_empty() {
+            // The first time, the apps may still be on their way: show them when they arrive.
+            self.show_apps_when_they_arrive();
+        } else {
+            // Read again for next time, in case apps were installed or removed.
+            self.start_reading_apps();
+        }
     }
 
     fn start_reading_apps(&self) {
         let (sender, receiver) = mpsc::channel();
         thread::spawn(move || {
+            let apps = app_reader::read_apps().unwrap_or_else(|error| {
+                // Without the helper, the apps are still listed, with letters for icons.
+                eprintln!("Could not read the apps in a helper process: {error:#}");
+                apps::installed_apps()
+                    .into_iter()
+                    .map(|app| AppWithIcon { app, icon: None })
+                    .collect()
+            });
             // Ignoring the error is fine: it only fails if Vision is closing.
-            let _ = sender.send(apps::installed_apps());
+            let _ = sender.send(apps);
         });
         *self.apps_being_read.borrow_mut() = Some(receiver);
     }
 
-    /// Uses the apps read on the background thread, if they arrived (or, with `wait`, once they
-    /// arrive). Returns true when they arrived.
-    fn take_apps_read(&self, wait: bool) -> bool {
+    fn show_apps_when_they_arrive(self: &Rc<Self>) {
+        let weak = Rc::downgrade(self);
+        self.arrival_timer
+            .start(TimerMode::Repeated, Duration::from_millis(100), move || {
+                let Some(app_list) = weak.upgrade() else {
+                    return;
+                };
+                if app_list.take_apps_read() {
+                    app_list.arrival_timer.stop();
+                    app_list.show_matching_apps();
+                }
+            });
+    }
+
+    /// Uses the apps read on the background thread, if they arrived. Returns true when they did.
+    fn take_apps_read(&self) -> bool {
         let Some(receiver) = self.apps_being_read.borrow_mut().take() else {
             return false;
         };
-        let apps = if wait {
-            receiver.recv().ok()
-        } else {
-            receiver.try_recv().ok()
-        };
-        match apps {
+        match receiver.try_recv().ok() {
             Some(apps) => {
-                *self.all_apps.borrow_mut() = apps;
+                let mut icons = HashMap::new();
+                let mut all_apps = Vec::with_capacity(apps.len());
+                for AppWithIcon { app, icon } in apps {
+                    if let Some(pixels) = icon {
+                        icons.insert(app.target.clone(), ui::image_from_pixels(&pixels));
+                    }
+                    all_apps.push(app);
+                }
+                *self.icons.borrow_mut() = icons;
+                *self.all_apps.borrow_mut() = all_apps;
                 true
             }
             None => {
                 // Not there yet: keep waiting for them.
-                if !wait {
-                    *self.apps_being_read.borrow_mut() = Some(receiver);
-                }
+                *self.apps_being_read.borrow_mut() = Some(receiver);
                 false
             }
         }
@@ -190,7 +212,7 @@ impl AppList {
     }
 
     pub fn close(&self) {
-        self.icon_timer.stop();
+        self.arrival_timer.stop();
         self.popup.close(self.window.window());
     }
 
@@ -234,7 +256,7 @@ impl AppList {
     }
 
     fn row_for(&self, app: &InstalledApp) -> AppListItem {
-        let icon = self.icons.borrow().get(&app.target).cloned().flatten();
+        let icon = self.icons.borrow().get(&app.target).cloned();
         AppListItem {
             name: app.name.as_str().into(),
             has_icon: icon.is_some(),
@@ -247,45 +269,6 @@ impl AppList {
                 .unwrap_or_default()
                 .into(),
             pinned: self.is_pinned(app),
-        }
-    }
-
-    /// Reads the icons that are missing, a few at a time, and shows each as it arrives.
-    fn read_icons_in_the_background(self: &Rc<Self>) {
-        let weak = Rc::downgrade(self);
-        self.icon_timer
-            .start(TimerMode::Repeated, Duration::from_millis(16), move || {
-                let Some(app_list) = weak.upgrade() else {
-                    return;
-                };
-                let missing: Vec<String> = app_list
-                    .all_apps
-                    .borrow()
-                    .iter()
-                    .map(|app| app.target.clone())
-                    .filter(|target| !app_list.icons.borrow().contains_key(target))
-                    .take(ICONS_PER_STEP)
-                    .collect();
-                if missing.is_empty() {
-                    app_list.icon_timer.stop();
-                    return;
-                }
-                for target in missing {
-                    let icon = icons::icon_for(&target, ICON_PIXEL_SIZE).map(|pixels| ui::image_from_pixels(&pixels));
-                    app_list.icons.borrow_mut().insert(target, icon);
-                }
-                app_list.show_new_icons();
-            });
-    }
-
-    /// Updates the rows whose icon was just read (only those, so the list does not jump).
-    fn show_new_icons(&self) {
-        let shown = self.shown_apps.borrow();
-        for (index, app) in shown.iter().enumerate() {
-            let has_icon_now = self.icons.borrow().get(&app.target).is_some_and(Option::is_some);
-            if has_icon_now && self.rows.row_data(index).is_some_and(|row| !row.has_icon) {
-                self.rows.set_row_data(index, self.row_for(app));
-            }
         }
     }
 
