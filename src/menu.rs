@@ -8,9 +8,9 @@ use std::rc::Rc;
 use anyhow::Result;
 use slint::{ComponentHandle, PhysicalPosition};
 
+use crate::platform::screen;
 use crate::popup::{self, PopupState};
 use crate::ui::{MenuWindow, Theme, ThemeData};
-use crate::windows_api::screen;
 
 /// Space between the menu and the corner of the screen, in physical pixels.
 const SCREEN_MARGIN: i32 = 8;
@@ -88,13 +88,16 @@ impl Menu {
     }
 }
 
-/// The bottom-right corner of the screen, above the taskbar: where the tray icon is.
+/// The corner of the screen where the tray icon is: bottom-right above the taskbar on Windows,
+/// top-right below the top bar on Ubuntu.
 fn in_screen_corner(size: slint::PhysicalSize) -> PhysicalPosition {
     let Some(work_area) = screen::main_screen_work_area() else {
         return PhysicalPosition::default();
     };
-    PhysicalPosition::new(
-        work_area.right - size.width as i32 - SCREEN_MARGIN,
-        work_area.bottom - size.height as i32 - SCREEN_MARGIN,
-    )
+    let top = if cfg!(target_os = "linux") {
+        work_area.top + SCREEN_MARGIN
+    } else {
+        work_area.bottom - size.height as i32 - SCREEN_MARGIN
+    };
+    PhysicalPosition::new(work_area.right - size.width as i32 - SCREEN_MARGIN, top)
 }

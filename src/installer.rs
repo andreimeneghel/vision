@@ -29,10 +29,10 @@ use slint::winit_030::WinitWindowAccessor;
 
 use crate::claude_setup;
 use crate::language::{self, tr};
+use crate::platform::install::{self, InstalledApp};
+use crate::platform::{single_instance, startup, taskbar};
 use crate::settings;
 use crate::ui::{SetupStep, SetupWindow};
-use crate::windows_api::install::{self, InstalledApp};
-use crate::windows_api::{single_instance, startup, taskbar};
 
 const PROGRAM_FILE_NAME: &str = "vision.exe";
 /// How long a running Vision gets to close by itself before it is stopped.
@@ -121,7 +121,7 @@ pub fn run() -> Result<()> {
     });
 
     window.show()?;
-    crate::windows_api::screen::place_in_middle(window.window());
+    crate::platform::screen::place_in_middle(window.window());
     slint::run_event_loop_until_quit()?;
     Ok(())
 }

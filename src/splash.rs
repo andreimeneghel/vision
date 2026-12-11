@@ -8,8 +8,8 @@ use std::time::Duration;
 use anyhow::Result;
 use slint::{ComponentHandle, Timer};
 
+use crate::platform::screen;
 use crate::ui::SplashWindow;
-use crate::windows_api::screen;
 
 /// How long the card shows its loading bar.
 const LOADING_TIME: Duration = Duration::from_millis(1300);

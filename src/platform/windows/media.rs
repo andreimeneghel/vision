@@ -16,7 +16,7 @@ use windows::Media::Control::{
 };
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 
-use crate::windows_api::ImagePixels;
+use crate::platform::ImagePixels;
 
 /// What is playing right now.
 #[derive(Clone, Debug, PartialEq)]

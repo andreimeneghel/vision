@@ -13,10 +13,10 @@ use std::time::{Duration, Instant};
 use anyhow::Result;
 use slint::{ComponentHandle, ModelRc, PhysicalPosition, VecModel};
 
+use crate::platform::running_apps::{AppWindow, RunningApp};
+use crate::platform::thumbnails::{self, Area, LiveThumbnail};
+use crate::platform::{cursor, screen};
 use crate::ui::{PreviewWindow, WindowPreview};
-use crate::windows_api::running_apps::{AppWindow, RunningApp};
-use crate::windows_api::thumbnails::{self, Area, LiveThumbnail};
-use crate::windows_api::{cursor, screen};
 
 /// How long the mouse rests on an app before its previews open.
 const OPEN_AFTER: Duration = Duration::from_millis(450);

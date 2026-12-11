@@ -1,7 +1,9 @@
 ### Download
 
-**[Vision-Setup.exe](https://github.com/andreimeneghel/vision/releases/latest/download/Vision-Setup.exe)** installs Vision. Open it and press Install.
+**Windows:** **[Vision-Setup.exe](https://github.com/andreimeneghel/vision/releases/latest/download/Vision-Setup.exe)** installs Vision. Open it and press Install.
 
-`vision.exe` is the same program, used by copies of Vision 0.2.0 to update themselves. You do not need to download it.
+**Linux (Ubuntu):** **[Vision-linux-amd64.deb](https://github.com/andreimeneghel/vision/releases/latest/download/Vision-linux-amd64.deb)**. Open it to install, or run `sudo apt install ./Vision-linux-amd64.deb`, then open Vision from the app list. Works best in the "Ubuntu on Xorg" session (see the README).
 
-**Português:** baixe o **Vision-Setup.exe** para instalar. O `vision.exe` é só para as cópias da versão 0.2.0 se atualizarem sozinhas; você não precisa baixar.
+`vision.exe` is the same program as the Setup, used by copies of Vision 0.2.0 to update themselves. You do not need to download it.
+
+**Português:** no Windows, baixe o **Vision-Setup.exe**. No Ubuntu, baixe o **Vision-linux-amd64.deb** e abra para instalar. O `vision.exe` é só para as cópias da versão 0.2.0 se atualizarem sozinhas; você não precisa baixar.

@@ -17,6 +17,7 @@ use slint::platform::{Platform, WindowAdapter, WindowEvent};
 use slint::{ComponentHandle, Model, ModelRc, PhysicalSize, SharedPixelBuffer, VecModel};
 
 use crate::dock;
+use crate::platform::icons;
 use crate::settings::{self, DockItemSettings};
 use crate::theme;
 use crate::ui::{
@@ -25,7 +26,6 @@ use crate::ui::{
     ShelfFile, SplashWindow, SystemInfo, Theme, ThemeData, TimerInfo, TimerState, WeatherCondition, WeatherDay,
     WeatherHour, WeatherInfo,
 };
-use crate::windows_api::icons;
 
 /// Pictures are drawn at twice the normal size, so they stay sharp on high-resolution screens.
 const SCALE: f32 = 2.0;

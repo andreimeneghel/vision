@@ -3,7 +3,7 @@
 
 slint::include_modules!();
 
-use crate::windows_api::ImagePixels;
+use crate::platform::ImagePixels;
 
 /// Turns pixels read from Windows (icons, album art) into an image the user interface can show.
 pub fn image_from_pixels(pixels: &ImagePixels) -> slint::Image {

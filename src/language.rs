@@ -35,7 +35,7 @@ pub const LANGUAGES: [Language; 2] = [
     },
 ];
 
-/// The `language` setting meaning "the language Windows is in".
+/// The `language` setting meaning "the language the system is in".
 pub const AUTOMATIC: &str = "auto";
 
 /// Index in [`LANGUAGES`] of the language in use.
@@ -44,7 +44,7 @@ static CURRENT: AtomicUsize = AtomicUsize::new(0);
 /// Switches every window and [`tr`] to the language of the `language` setting: a code from
 /// [`LANGUAGES`], or [`AUTOMATIC`]. Must be called after the first window was created.
 pub fn apply(setting: &str) {
-    let index = index_for_setting(setting, &windows_language());
+    let index = index_for_setting(setting, &crate::platform::clock::user_language());
     CURRENT.store(index, Ordering::Relaxed);
     if let Err(error) = slint::select_bundled_translation(LANGUAGES[index].code) {
         eprintln!("Could not switch the language: {error}");
@@ -88,12 +88,8 @@ pub fn tr(english: &str) -> String {
         .unwrap_or_else(|| english.to_owned())
 }
 
-fn index_for_setting(setting: &str, windows_language: &str) -> usize {
-    let wanted = if setting == AUTOMATIC {
-        windows_language
-    } else {
-        setting
-    };
+fn index_for_setting(setting: &str, system_language: &str) -> usize {
+    let wanted = if setting == AUTOMATIC { system_language } else { setting };
     let base = |code: &str| code.split(['-', '_']).next().unwrap_or_default().to_lowercase();
     LANGUAGES
         .iter()
@@ -105,18 +101,6 @@ fn index_for_setting(setting: &str, windows_language: &str) -> usize {
                 .position(|language| base(language.code) == base(wanted))
         })
         .unwrap_or(0)
-}
-
-/// The language Windows shows its own texts in, for example "pt-BR".
-fn windows_language() -> String {
-    use windows::Win32::Globalization::GetUserDefaultLocaleName;
-    let mut buffer = [0u16; 85];
-    // SAFETY: Windows writes at most `buffer.len()` characters, including the final null.
-    let length = unsafe { GetUserDefaultLocaleName(&mut buffer) };
-    if length <= 1 {
-        return String::new();
-    }
-    String::from_utf16_lossy(&buffer[..length as usize - 1])
 }
 
 /// The translations of `LANGUAGES[index]`, read once.

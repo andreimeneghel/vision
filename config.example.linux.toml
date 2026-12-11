@@ -1,0 +1,126 @@
+# Vision settings.
+#
+# On the first run, Vision copies this file to ~/.config/vision/config.toml.
+# Edit that copy, then use the tray icon > "Reload settings and theme" to apply it.
+
+# Theme name: "dark", "light", or the name of a .toml file you put in ~/.config/vision/themes.
+theme = "dark"
+
+# Language: "auto" (the language the desktop is in), "en" (English) or "pt-BR" (Português).
+language = "auto"
+
+# Size of the dock's icons and widgets: "small", "medium" or "large".
+dock_size = "medium"
+
+# Turn Ubuntu's dock off while Vision is open. It comes back when Vision closes.
+# If it ever stays off, start Vision and quit it from the tray icon, or run
+# "gnome-extensions enable ubuntu-dock@ubuntu.com".
+hide_windows_taskbar = false
+
+# Slide the dock out of sight when the mouse leaves it, like on macOS. Touch the bottom of
+# the screen with the mouse to bring it back.
+auto_hide_dock = true
+
+# Show the Dynamic Island at the top of the screen.
+show_island = true
+
+# Slide the island up out of sight when the mouse leaves it. Touch the top of the screen to
+# bring it back. It also comes back by itself when Claude Code needs you.
+auto_hide_island = false
+
+# Tell you when a new version of Vision is published on GitHub. Vision asks GitHub for the
+# latest version number every few hours; nothing about you is sent. On Linux the menu then
+# opens the release page, where the new .deb package is downloaded.
+auto_update = true
+
+[weather]
+# City for the weather widget. Only the city name is sent to open-meteo.com (free, no account).
+# Remove this line to turn weather requests off.
+city = "London"
+# "celsius" or "fahrenheit".
+temperature_unit = "celsius"
+
+# Everything in the dock, from left to right. Each item has a `type`:
+#
+#   "start-button"   the list of all apps
+#   "app"            a pinned program, folder, file or website (needs `label` and `target`)
+#   "running-apps"   open apps that are not pinned appear here
+#   "separator"      a thin line
+#   "music"          what is playing, with buttons
+#   "calendar"       today's date
+#   "clock"          the time
+#   "weather"        temperature and sky (needs a city above)
+#   "system"         processor and memory usage
+#   "claude"         how much of the Claude 5-hour and weekly limits is used (see README)
+#   "network"        download and upload speed
+#   "tray"           battery, network, volume and the hidden tray icons
+#
+# `target` can be an app (the name of its .desktop file, like "org.gnome.Nautilus.desktop";
+# they are in /usr/share/applications), a folder, a file, a website address, or "trash:///".
+# "~" and "$HOME" are replaced by your home folder.
+
+[[dock.items]]
+type = "start-button"
+
+[[dock.items]]
+type = "app"
+label = "Files"
+target = "org.gnome.Nautilus.desktop"
+
+[[dock.items]]
+type = "app"
+label = "Terminal"
+target = "org.gnome.Ptyxis.desktop"
+
+[[dock.items]]
+type = "app"
+label = "Firefox"
+target = "firefox_firefox.desktop"
+
+[[dock.items]]
+type = "app"
+label = "Text Editor"
+target = "org.gnome.TextEditor.desktop"
+
+[[dock.items]]
+type = "running-apps"
+
+[[dock.items]]
+type = "separator"
+
+[[dock.items]]
+type = "music"
+
+[[dock.items]]
+type = "calendar"
+
+[[dock.items]]
+type = "weather"
+
+[[dock.items]]
+type = "clock"
+
+[[dock.items]]
+type = "system"
+
+[[dock.items]]
+type = "claude"
+
+[[dock.items]]
+type = "separator"
+
+[[dock.items]]
+type = "app"
+label = "Downloads"
+target = "~/Downloads"
+
+[[dock.items]]
+type = "app"
+label = "Trash"
+target = "trash:///"
+
+[[dock.items]]
+type = "separator"
+
+[[dock.items]]
+type = "tray"

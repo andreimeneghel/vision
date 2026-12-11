@@ -16,12 +16,12 @@ use crate::clipboard_history;
 use crate::countdown::{CountdownState, format_remaining};
 use crate::language::{self, tr};
 use crate::media::{MediaCommand, MediaUpdate};
+use crate::platform::clock::{self, Today};
+use crate::platform::system::Connection;
+use crate::platform::{audio, keyboard, session, shell, shell_flyouts};
 use crate::system_monitor::{SystemReading, format_speed};
 use crate::ui::{self, DockWindow, FlyoutWindow, IslandWindow, LiveData, MenuWindow};
 use crate::weather::{Condition, WeatherReport, format_temperature};
-use crate::windows_api::clock::{self, Today};
-use crate::windows_api::system::Connection;
-use crate::windows_api::{audio, keyboard, session, shell, shell_flyouts};
 
 #[derive(Clone)]
 pub struct LiveDataWriter {

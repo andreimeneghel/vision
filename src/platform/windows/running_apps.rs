@@ -1,7 +1,7 @@
 //! Lists the apps that have a window open (the ones the Windows taskbar would show),
 //! and brings them to the front or minimizes them.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
@@ -51,9 +51,35 @@ impl AppWindow {
 #[derive(Clone, Debug, PartialEq)]
 pub struct RunningApp {
     pub program_path: PathBuf,
-    /// Title of the front-most window, for example "Calculator".
-    pub title: String,
+    /// The name the dock shows, for example "Code" for "C:\...\Code.exe".
+    pub name: String,
     pub windows: Vec<AppWindow>,
+}
+
+/// Program of the window that hosts Windows Store apps (Settings, Calculator...). All those
+/// apps share it, so they are named after their window and cannot be pinned by program.
+const STORE_APP_HOST: &str = "applicationframehost.exe";
+
+/// Whether the app can be pinned to the dock (Store apps cannot: see [`STORE_APP_HOST`]).
+pub fn can_be_pinned(app: &RunningApp) -> bool {
+    !is_store_app(&app.program_path)
+}
+
+fn is_store_app(program_path: &Path) -> bool {
+    program_path
+        .file_name()
+        .is_some_and(|name| name.to_string_lossy().eq_ignore_ascii_case(STORE_APP_HOST))
+}
+
+/// "C:\...\Code.exe" -> "Code". Store apps are named after their window instead.
+fn app_name(program_path: &Path, window_title: String) -> String {
+    if is_store_app(program_path) {
+        return window_title;
+    }
+    program_path
+        .file_stem()
+        .map(|stem| stem.to_string_lossy().into_owned())
+        .unwrap_or(window_title)
 }
 
 /// Lists the open apps, in the order Windows keeps their windows (front-most first).
@@ -76,8 +102,8 @@ pub fn running_apps() -> Vec<RunningApp> {
         match apps.iter_mut().find(|app| app.program_path == program_path) {
             Some(app) => app.windows.push(AppWindow(window)),
             None => apps.push(RunningApp {
+                name: app_name(&program_path, window_title(window)),
                 program_path,
-                title: window_title(window),
                 windows: vec![AppWindow(window)],
             }),
         }
@@ -119,7 +145,7 @@ pub fn can_end_task(app: &RunningApp) -> bool {
         .file_name()
         .map(|name| name.to_string_lossy().to_lowercase())
         .unwrap_or_default();
-    !program.is_empty() && !["explorer.exe", "applicationframehost.exe"].contains(&program.as_str())
+    !program.is_empty() && program != "explorer.exe" && program != STORE_APP_HOST
 }
 
 /// Ends the app at once, like "End task" on the taskbar: its processes stop without asking to
@@ -210,4 +236,24 @@ pub(super) fn program_of_window(window: HWND) -> Option<(u32, PathBuf)> {
         process_id,
         PathBuf::from(String::from_utf16_lossy(&buffer[..length as usize])),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn open_apps_are_named_after_their_program() {
+        assert_eq!(
+            app_name(Path::new("C:\\Apps\\Code.exe"), "main.rs - vision".into()),
+            "Code"
+        );
+    }
+
+    #[test]
+    fn store_apps_are_named_after_their_window() {
+        let host = Path::new("C:\\Windows\\System32\\ApplicationFrameHost.exe");
+        assert_eq!(app_name(host, "Calculator".into()), "Calculator");
+        assert!(is_store_app(host));
+    }
 }

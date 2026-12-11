@@ -5,23 +5,18 @@
 //! (`claude auth status --json`) and, to sign in, opens a terminal running `claude auth login`,
 //! which opens the browser like Claude Code always does.
 
-use std::os::windows::process::CommandExt;
-use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::Duration;
 
 use serde::Deserialize;
 
-use crate::windows_api::shell;
+use crate::platform::shell;
 
 /// How often the account is checked again (signing in or out from a terminal is noticed then).
 const CHECK_EVERY: Duration = Duration::from_secs(10 * 60);
 /// Where people get Claude Code when it is not installed.
 const INSTALL_PAGE: &str = "https://code.claude.com/docs/en/setup";
-/// Windows process flags: run without showing a console window, or in a new console window.
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AccountState {
@@ -64,38 +59,19 @@ fn watch(clicks: &Receiver<ButtonClicked>, report: &dyn Fn(AccountState)) {
 fn press_button(state: &AccountState) {
     let result = match state {
         AccountState::NotInstalled => shell::open(INSTALL_PAGE),
-        AccountState::SignedOut => run_in_terminal("claude auth login").and_then(|mut terminal| {
+        AccountState::SignedOut => shell::run_in_terminal("claude auth login").and_then(|mut terminal| {
             terminal.wait()?;
             Ok(())
         }),
-        AccountState::SignedIn { .. } => run_in_terminal("claude").map(|_terminal| ()),
+        AccountState::SignedIn { .. } => shell::run_in_terminal("claude").map(|_terminal| ()),
     };
     if let Err(error) = result {
         eprintln!("Claude account button: {error:#}");
     }
 }
 
-/// Opens a terminal window in the user's home folder running `command`. The window closes when
-/// the command ends.
-fn run_in_terminal(command: &str) -> anyhow::Result<std::process::Child> {
-    let home = std::env::var_os("USERPROFILE").unwrap_or_default();
-    let terminal = Command::new("cmd.exe")
-        .args(["/c", command])
-        .current_dir(home)
-        .creation_flags(CREATE_NEW_CONSOLE)
-        .spawn()?;
-    Ok(terminal)
-}
-
 fn read_state() -> AccountState {
-    // `cmd /c` finds `claude` whether it was installed as claude.exe or as claude.cmd (npm).
-    let output = Command::new("cmd.exe")
-        .args(["/c", "claude", "auth", "status", "--json"])
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .creation_flags(CREATE_NO_WINDOW)
-        .output();
-    match output {
+    match shell::command_output("claude", &["auth", "status", "--json"]) {
         Ok(output) => state_from_status(&String::from_utf8_lossy(&output.stdout)),
         Err(_) => AccountState::NotInstalled,
     }

@@ -6,8 +6,8 @@
 
 use std::time::Instant;
 
-use crate::windows_api::audio::{self, Volume};
-use crate::windows_api::system::{self, Battery, Connection, NetworkCounters, ProcessorTimes};
+use crate::platform::audio::{self, Volume};
+use crate::platform::system::{self, Battery, Connection, NetworkCounters, ProcessorTimes};
 
 /// Everything the system widgets show, read at one moment.
 #[derive(Clone, Debug, Default, PartialEq)]

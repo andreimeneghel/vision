@@ -2,9 +2,9 @@
 //!
 //! The history lives only in memory: nothing is written to disk, and it is gone when Vision
 //! closes. Texts that password managers mark as private are never recorded (see
-//! `windows_api::clipboard::read_text`).
+//! `platform::clipboard::read_text`).
 
-use crate::windows_api::clipboard;
+use crate::platform::clipboard;
 
 /// How many texts are remembered.
 const HISTORY_LENGTH: usize = 12;

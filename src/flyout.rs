@@ -12,9 +12,9 @@ use std::time::Duration;
 use anyhow::Result;
 use slint::{ComponentHandle, PhysicalPosition, PhysicalSize};
 
+use crate::platform::{cursor, screen, shell};
 use crate::popup::{self, PopupState};
 use crate::ui::{FlyoutKind, FlyoutWindow, Theme, ThemeData};
-use crate::windows_api::{cursor, screen, shell};
 
 /// Space between the panel and the top of the dock, in logical pixels.
 const SPACE_ABOVE_DOCK: f32 = 4.0;

@@ -1,8 +1,8 @@
 //! Connects Vision to Claude Code (or disconnects it), by adding Vision's hooks and status line
-//! to Claude Code's settings file, `%USERPROFILE%\.claude\settings.json`.
+//! to Claude Code's settings file, `~/.claude/settings.json`.
 //!
-//! This is what the README asks people to do by hand; the installer does it when the user
-//! ticks "Show Claude Code status". Everything else in the file is kept as it is, and a copy
+//! The Windows installer does it when the user ticks "Show Claude Code status"; on any system,
+//! `vision connect-claude` and `vision disconnect-claude` do it too. Everything else in the file is kept as it is, and a copy
 //! of the original is saved next to it the first time.
 
 use std::fs;
@@ -34,8 +34,8 @@ pub fn disconnect() -> Result<()> {
 }
 
 fn claude_settings_path() -> Result<PathBuf> {
-    let home = std::env::var_os("USERPROFILE").context("could not find the user's folder")?;
-    Ok(Path::new(&home).join(".claude").join("settings.json"))
+    let home = crate::platform::folders::home().context("could not find the user's folder")?;
+    Ok(home.join(".claude").join("settings.json"))
 }
 
 fn read_or_empty(path: &Path) -> Result<String> {
@@ -150,7 +150,9 @@ fn group_runs_vision(group: &Value, subcommand: &str) -> bool {
 fn runs_vision(entry: &Value, subcommand: &str) -> bool {
     entry.get("command").and_then(Value::as_str).is_some_and(|command| {
         let command = command.to_lowercase();
-        command.contains("vision.exe") && command.contains(subcommand)
+        // "vision.exe" on Windows, "vision" on Linux.
+        let program = format!("vision{}", std::env::consts::EXE_SUFFIX);
+        command.contains(&program) && command.contains(subcommand)
     })
 }
 

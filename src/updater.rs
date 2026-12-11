@@ -13,19 +13,26 @@
 //!
 //! Copies built from source (inside a `target` folder) are never replaced automatically,
 //! so developers do not lose their own build; the menu offers the update instead.
+//!
+//! On Linux, Vision is installed by a `.deb` package in a system folder only the
+//! administrator can change, so the update is never installed here: "Install update" opens the
+//! release page, where the new package is downloaded.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::Duration;
 
-use anyhow::{Context, Result, bail};
+#[cfg(windows)]
+use anyhow::bail;
+use anyhow::{Context, Result};
 use serde::Deserialize;
 
 /// The GitHub repository whose releases are installed, as "owner/name".
 pub const REPOSITORY: &str = "andreimeneghel/vision";
 /// The files a release may contain with the program, in order of preference. Releases up to
 /// 0.2.0 also had a separate `vision.exe`; newer ones only have the installer.
+#[cfg(windows)]
 const RELEASE_FILE_NAMES: [&str; 2] = ["Vision-Setup.exe", "vision.exe"];
 /// This copy's version, from Cargo.toml.
 const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -34,6 +41,7 @@ const FIRST_CHECK_DELAY: Duration = Duration::from_secs(20);
 const CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
 /// A Vision program is a few megabytes; anything far bigger is not one.
+#[cfg(windows)]
 const MAX_DOWNLOAD_BYTES: u64 = 100 * 1024 * 1024;
 /// Command-line flag of a copy started by [`restart`]: it waits for the old copy to close.
 pub const AFTER_UPDATE_FLAG: &str = "--after-update";
@@ -46,7 +54,9 @@ pub enum UpdateStatus {
     Available {
         version: String,
     },
-    /// A newer version is installed and starts at the next restart.
+    /// A newer version is installed and starts at the next restart (only on Windows: see the
+    /// top of this file).
+    #[cfg_attr(not(windows), allow(dead_code))]
     ReadyToRestart {
         version: String,
     },
@@ -75,7 +85,9 @@ struct Release {
 #[derive(Debug, Deserialize)]
 struct ReleaseFile {
     name: String,
+    #[cfg_attr(not(windows), allow(dead_code))]
     browser_download_url: String,
+    #[cfg_attr(not(windows), allow(dead_code))]
     size: u64,
 }
 
@@ -94,7 +106,7 @@ fn watch(install_automatically: bool, on_status: &dyn Fn(UpdateStatus), commands
         .timeout_global(Some(REQUEST_TIMEOUT))
         .build()
         .into();
-    let may_replace_this_copy = install_automatically && !is_built_from_source();
+    let may_replace_this_copy = cfg!(windows) && install_automatically && !is_built_from_source();
     let mut wait = FIRST_CHECK_DELAY;
 
     loop {
@@ -142,10 +154,7 @@ fn check_and_install(agent: &ureq::Agent, install: bool) -> Result<Option<Update
     if !is_newer(&latest_version, CURRENT_VERSION) {
         return Ok(None);
     }
-    let program_file = RELEASE_FILE_NAMES
-        .iter()
-        .find_map(|wanted| release.assets.iter().find(|file| file.name == *wanted));
-    let Some(program_file) = program_file else {
+    let Some(program_file) = program_file_of(&release) else {
         // A release without the program (for example, still being built): try again later.
         return Ok(None);
     };
@@ -154,7 +163,16 @@ fn check_and_install(agent: &ureq::Agent, install: bool) -> Result<Option<Update
             version: latest_version,
         }));
     }
+    install_release(agent, program_file, latest_version)
+}
 
+/// Downloads the release and puts it in place of this program.
+#[cfg(windows)]
+fn install_release(
+    agent: &ureq::Agent,
+    program_file: &ReleaseFile,
+    latest_version: String,
+) -> Result<Option<UpdateStatus>> {
     if program_file.size > MAX_DOWNLOAD_BYTES {
         bail!("the release file is unexpectedly large ({} bytes)", program_file.size);
     }
@@ -179,7 +197,31 @@ fn check_and_install(agent: &ureq::Agent, install: bool) -> Result<Option<Update
     }))
 }
 
+/// Opens the release page, where the new `.deb` package is downloaded (see the top of this file).
+#[cfg(target_os = "linux")]
+fn install_release(
+    _agent: &ureq::Agent,
+    _package: &ReleaseFile,
+    latest_version: String,
+) -> Result<Option<UpdateStatus>> {
+    crate::platform::shell::open(&format!("https://github.com/{REPOSITORY}/releases/latest"))?;
+    Ok(Some(UpdateStatus::Available {
+        version: latest_version,
+    }))
+}
+
+/// The release file for this system: the program on Windows, the `.deb` package on Linux.
+fn program_file_of(release: &Release) -> Option<&ReleaseFile> {
+    #[cfg(windows)]
+    return RELEASE_FILE_NAMES
+        .iter()
+        .find_map(|wanted| release.assets.iter().find(|file| file.name == *wanted));
+    #[cfg(target_os = "linux")]
+    return release.assets.iter().find(|file| file.name.ends_with(".deb"));
+}
+
 /// Puts `new_program` in place of `current_program`, keeping the old file as `.old` until the next start.
+#[cfg(windows)]
 fn replace_program(current_program: &Path, new_program: &[u8]) -> Result<()> {
     // Every Windows program starts with "MZ". Anything else is not a program and must not be run.
     if !new_program.starts_with(b"MZ") {
@@ -293,6 +335,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(windows)]
     fn a_file_that_is_not_a_program_is_refused() {
         let folder = std::env::temp_dir().join(format!("vision-update-test-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();

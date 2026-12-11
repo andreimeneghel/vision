@@ -67,6 +67,18 @@ fn short_weekday(date: &SYSTEMTIME, language: &str) -> String {
     weekday.trim_end_matches('.').to_uppercase()
 }
 
+/// The language Windows shows its own texts in, for example "pt-BR".
+pub fn user_language() -> String {
+    use windows::Win32::Globalization::GetUserDefaultLocaleName;
+    let mut buffer = [0u16; 85];
+    // SAFETY: Windows writes at most `buffer.len()` characters, including the final null.
+    let length = unsafe { GetUserDefaultLocaleName(&mut buffer) };
+    if length <= 1 {
+        return String::new();
+    }
+    String::from_utf16_lossy(&buffer[..length as usize - 1])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

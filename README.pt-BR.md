@@ -4,7 +4,7 @@
 
 # Vision
 
-**Uma Dynamic Island e um dock no estilo do macOS para o Windows.**
+**Uma Dynamic Island e um dock no estilo do macOS para Windows e Linux.**
 
 Música, clima, timer, área de transferência, arquivos à mão e o que o Claude Code está
 fazendo, tudo a um olhar de distância. Nativo, leve e de código aberto.
@@ -14,6 +14,7 @@ fazendo, tudo a um olhar de distância. Nativo, leve e de código aberto.
 [![Baixar](https://img.shields.io/github/v/release/andreimeneghel/vision?label=baixar&color=0A84FF)](https://github.com/andreimeneghel/vision/releases/latest)
 [![CI](https://github.com/andreimeneghel/vision/actions/workflows/ci.yml/badge.svg)](https://github.com/andreimeneghel/vision/actions/workflows/ci.yml)
 ![Windows 10 e 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
+![Ubuntu](https://img.shields.io/badge/Ubuntu-24.04%2B-E95420)
 [![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-lightgrey.svg)](LICENSE)
 
 <br>
@@ -36,7 +37,7 @@ fazendo, tudo a um olhar de distância. Nativo, leve e de código aberto.
 
 **O dock**, no lugar da barra de tarefas:
 
-- ícones reais do Windows, pontinho nos apps abertos, ícones que crescem sob o mouse;
+- os ícones reais do sistema, pontinho nos apps abertos, ícones que crescem sob o mouse;
 - arraste ícones e widgets para organizar, arraste apps ou arquivos para fixar, clique com o
   botão direito para remover ou adicionar widgets;
 - widgets de música, calendário, clima (com o céu animado), processador e memória, internet,
@@ -70,6 +71,8 @@ temas claro e escuro, inglês e português (traduções para outros idiomas são
 
 ## Instalar
 
+### Windows
+
 1. Baixe o **[Vision-Setup.exe](https://github.com/andreimeneghel/vision/releases/latest)**.
 2. Abra, confira as opções (já vêm do jeito que a maioria gosta) e aperte **Install**.
 3. O Vision abre. Clique no ícone dele na bandeja para o menu.
@@ -82,17 +85,34 @@ guardadas). O Vision se atualiza sozinho quando sai uma versão nova.
 > assinado. Escolha **Mais informações > Executar assim mesmo**, ou
 > [compile você mesmo](#compilar-você-mesmo).
 
+### Linux (Ubuntu)
+
+1. Baixe o **[Vision-linux-amd64.deb](https://github.com/andreimeneghel/vision/releases/latest/download/Vision-linux-amd64.deb)**.
+2. Abra para instalar, ou rode `sudo apt install ./Vision-linux-amd64.deb`.
+3. Abra o **Vision** pela lista de apps. No menu dele dá para abrir junto com o sistema e
+   desligar o dock do Ubuntu enquanto o Vision está aberto.
+
+O Vision precisa de uma sessão X11 para posicionar as janelas e ver as janelas dos outros apps.
+Na tela de login, clique na engrenagem e escolha **Ubuntu on Xorg**. Na sessão Wayland, que é a
+padrão, o Vision funciona, mas o dock só enxerga os apps que rodam pelo XWayland.
+
+Quando sai uma versão nova, o menu avisa e abre a página de download. O que ainda não tem no
+Linux: a imagem ao vivo das janelas (a lista de janelas abre igual) e os painéis da bandeja do
+Windows (os botões da bandeja abrem as Configurações).
+
 ## Claude Code
 
 O Vision mostra cada sessão do Claude Code (trabalhando, precisa de você, pronto), o quanto a
-conversa está cheia e seus limites de 5 horas e da semana. O instalador já faz a ligação; a aba
+conversa está cheia e seus limites de 5 horas e da semana. O instalador do Windows já faz a ligação;
+no Linux, rode `vision connect-claude` uma vez (e `vision disconnect-claude` para desfazer). A aba
 Claude da ilha tem um botão para entrar na conta ou abrir o Claude Code.
 
 <details>
 <summary>Ligar na mão</summary>
 <br>
 
-Adicione isto em `%USERPROFILE%\.claude\settings.json`, com o caminho do seu `vision.exe`:
+Adicione isto em `~/.claude/settings.json` (`%USERPROFILE%\.claude\settings.json` no Windows),
+com o caminho do seu `vision.exe` (no Linux, `/usr/bin/vision`):
 
 ```json
 {
@@ -117,11 +137,13 @@ informa os números de uso; o Vision guarda e mostra uma linha curta como
 ## Configurações e temas
 
 Dá para mudar tudo pelo menu do Vision. A lista completa de opções, cada uma explicada, está
-em [`config.example.toml`](config.example.toml); a sua cópia fica em
-`%APPDATA%\vision\config.toml` (**menu do Vision > Edit settings**).
+em [`config.example.toml`](config.example.toml) (no Linux,
+[`config.example.linux.toml`](config.example.linux.toml)); a sua cópia fica em
+`%APPDATA%\vision\config.toml` no Windows e em `~/.config/vision/config.toml` no Linux
+(**menu do Vision > Edit settings**).
 
-Para fazer um tema, copie [`themes/dark.toml`](themes/dark.toml) para
-`%APPDATA%\vision\themes\`, mude as cores e escolha no menu. Pull requests com temas novos são
+Para fazer um tema, copie [`themes/dark.toml`](themes/dark.toml) para a pasta `themes` ao lado
+dela, mude as cores e escolha no menu. Pull requests com temas novos são
 bem-vindos.
 
 ## Privacidade
@@ -129,12 +151,13 @@ bem-vindos.
 Nada sobre você sai do seu computador. O clima envia só a cidade configurada ao
 [Open-Meteo](https://open-meteo.com), e o atualizador pergunta ao GitHub o número da versão mais
 recente (desligue com `auto_update = false`). O histórico da área de transferência e a lista de
-arquivos ficam só na memória, e os dados do Claude Code ficam em pequenos arquivos em
-`%APPDATA%\vision`.
+arquivos ficam só na memória, e os dados do Claude Code ficam em pequenos arquivos na
+pasta de configurações do Vision.
 
 ## Compilar você mesmo
 
-Você precisa do [Rust](https://rustup.rs) no Windows 10 ou 11:
+Você precisa do [Rust](https://rustup.rs) no Windows 10 ou 11, ou no Linux com as bibliotecas
+do X11 e de fontes (no Ubuntu: `sudo apt install build-essential pkg-config libfontconfig1-dev libxkbcommon-dev`):
 
 ```sh
 git clone https://github.com/andreimeneghel/vision.git
@@ -145,7 +168,7 @@ cargo run --release
 O código foi escrito para ser lido: o [CONTRIBUTING.md](CONTRIBUTING.md) (em inglês) explica
 onde fica cada coisa, e se alguma parte for difícil de entender, isso é um bug, então abra uma
 issue. Para publicar uma versão, mude o `version` no `Cargo.toml` e envie para a `main`: o
-GitHub compila o `Vision-Setup.exe` e publica, e as cópias em uso se atualizam sozinhas.
+GitHub compila o `Vision-Setup.exe` e o `.deb` do Linux e publica, e as cópias em uso se atualizam sozinhas.
 
 As imagens daqui são desenhadas pelo `vision.exe screenshots docs/screenshots` com dados de
 exemplo.

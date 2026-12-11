@@ -20,11 +20,11 @@ use crate::auto_hide::{AutoHide, Surroundings};
 use crate::dock_menu::{DockMenu, DockMenuChoice, DockMenuGroup};
 use crate::language::tr;
 use crate::overlay::{InteractiveArea, Overlay, ScreenEdge};
+use crate::platform::running_apps::{self, RunningApp};
+use crate::platform::{cursor, icons, screen, shell};
 use crate::settings::{self, DockItemSettings};
 use crate::ui::{self, DockItem, DockItemKind, DockWindow, Theme, ThemeData};
 use crate::window_previews::{Hover, WindowPreviews};
-use crate::windows_api::running_apps::{self, RunningApp};
-use crate::windows_api::{cursor, icons, screen, shell};
 
 /// Value of `pointer-x` meaning "the mouse is not over the dock" (see `ui/dock.slint`).
 const POINTER_OUTSIDE: f32 = -10000.0;
@@ -33,12 +33,9 @@ const NO_DROP_INDICATOR: f32 = -1.0;
 /// How close to the bottom of the screen the mouse must be to bring a hidden dock back, in
 /// physical pixels. Small, so the dock does not pop up while using the bottom of other windows.
 const SCREEN_BOTTOM_EDGE: i32 = 2;
-/// Size of the icons we ask Windows for, in pixels. Bigger than the magnified icon so it stays
+/// Size of the icons we ask the system for, in pixels. Bigger than the magnified icon so it stays
 /// sharp on high-DPI screens.
 const ICON_PIXEL_SIZE: u32 = 128;
-/// Program of the window that hosts Windows Store apps (Settings, Calculator...).
-/// All those apps share it, so we name them by their window title instead.
-const STORE_APP_HOST: &str = "applicationframehost.exe";
 /// Distance between the mouse and the bottom of the right-click menu, in logical pixels.
 const MENU_SPACE_ABOVE_MOUSE: f32 = 44.0;
 
@@ -361,7 +358,7 @@ impl Dock {
             (_, RowSource::PinnedApp | RowSource::Widget) => {
                 self.change_items(|items| move_item(items, info.settings_index, target_index));
             }
-            (ClickAction::Activate(app), RowSource::OpenApp) if can_be_pinned(app) => {
+            (ClickAction::Activate(app), RowSource::OpenApp) if running_apps::can_be_pinned(app) => {
                 let pinned_app = pinned_app_for(app);
                 self.change_items(|items| pin_item(items, pinned_app, target_index));
             }
@@ -430,7 +427,7 @@ impl Dock {
                     dock.change_items(|items| remove_item(items, info.settings_index));
                 }
             }));
-        } else if let Some(app) = running_app.clone().filter(can_be_pinned) {
+        } else if let Some(app) = running_app.clone().filter(running_apps::can_be_pinned) {
             let dock = Rc::downgrade(self);
             let pinned_app = pinned_app_for(&app);
             // Pinned apps go just before the open ones, like on the taskbar.
@@ -566,7 +563,7 @@ impl DockState {
                             continue;
                         }
                         let icon = self.cached_icon(&program);
-                        items.push(app_row(&running_app_label(&app), icon, true));
+                        items.push(app_row(&app.name, icon, true));
                         row_infos.push(RowInfo {
                             action: ClickAction::Activate(app),
                             settings_index,
@@ -761,17 +758,9 @@ fn same_target(first: &DockItemSettings, second: &DockItemSettings) -> bool {
 }
 
 /// Store apps all run inside the same host program, so pinning that program would not open the app.
-fn can_be_pinned(app: &RunningApp) -> bool {
-    let file_name = app
-        .program_path
-        .file_name()
-        .map(|name| name.to_string_lossy().to_lowercase());
-    file_name.as_deref() != Some(STORE_APP_HOST)
-}
-
 fn pinned_app_for(app: &RunningApp) -> DockItemSettings {
     DockItemSettings::App {
-        label: running_app_label(app),
+        label: app.name.clone(),
         target: app.program_path.to_string_lossy().into_owned(),
     }
 }
@@ -779,21 +768,6 @@ fn pinned_app_for(app: &RunningApp) -> DockItemSettings {
 /// "C:\Program Files\App\App.EXE" and "c:\program files\app\app.exe" are the same file on Windows.
 fn comparable_path(path: &str) -> String {
     path.to_lowercase()
-}
-
-/// "C:\...\Code.exe" -> "Code". Windows Store apps are named after their window instead.
-fn running_app_label(app: &RunningApp) -> String {
-    let file_name = app
-        .program_path
-        .file_name()
-        .map(|name| name.to_string_lossy().to_lowercase());
-    if file_name.as_deref() == Some(STORE_APP_HOST) {
-        return app.title.clone();
-    }
-    app.program_path
-        .file_stem()
-        .map(|stem| stem.to_string_lossy().into_owned())
-        .unwrap_or_else(|| app.title.clone())
 }
 
 /// Replaces the rows that changed, adds new ones and removes extra ones. Rows that did not
@@ -822,33 +796,12 @@ fn first_letter_uppercase(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
 
     #[test]
     fn first_letter_is_uppercase() {
         assert_eq!(first_letter_uppercase("notepad"), "N");
         assert_eq!(first_letter_uppercase("ético"), "É");
         assert_eq!(first_letter_uppercase(""), "");
-    }
-
-    #[test]
-    fn open_apps_are_named_after_their_program() {
-        let app = RunningApp {
-            program_path: PathBuf::from("C:\\Apps\\Code.exe"),
-            title: "main.rs - vision".to_string(),
-            windows: Vec::new(),
-        };
-        assert_eq!(running_app_label(&app), "Code");
-    }
-
-    #[test]
-    fn store_apps_are_named_after_their_window() {
-        let app = RunningApp {
-            program_path: PathBuf::from("C:\\Windows\\System32\\ApplicationFrameHost.exe"),
-            title: "Calculator".to_string(),
-            windows: Vec::new(),
-        };
-        assert_eq!(running_app_label(&app), "Calculator");
     }
 
     #[test]

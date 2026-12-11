@@ -9,8 +9,8 @@ use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::Duration;
 
-use crate::windows_api::ImagePixels;
-use crate::windows_api::media::{MediaControls, NowPlaying};
+use crate::platform::ImagePixels;
+use crate::platform::media::{MediaControls, NowPlaying};
 
 /// How often we ask Windows what is playing.
 const CHECK_INTERVAL: Duration = Duration::from_secs(1);

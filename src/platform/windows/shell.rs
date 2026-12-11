@@ -83,3 +83,32 @@ pub fn expand_environment_variables(text: &str) -> Result<String> {
     String::from_utf16(&buffer[..text_length])
         .with_context(|| format!("\"{text}\" has characters that are not valid text"))
 }
+
+/// Runs a command without showing a window and returns what it printed. `cmd /c` finds the
+/// program whether it is an .exe or a script like the .cmd files npm installs.
+pub fn command_output(program: &str, arguments: &[&str]) -> std::io::Result<std::process::Output> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    std::process::Command::new("cmd.exe")
+        .arg("/c")
+        .arg(program)
+        .args(arguments)
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+}
+
+/// Opens a console window in the user's folder running `command`. The window closes when the
+/// command ends.
+pub fn run_in_terminal(command: &str) -> Result<std::process::Child> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
+    let home = std::env::var_os("USERPROFILE").unwrap_or_default();
+    let terminal = std::process::Command::new("cmd.exe")
+        .args(["/c", command])
+        .current_dir(home)
+        .creation_flags(CREATE_NEW_CONSOLE)
+        .spawn()?;
+    Ok(terminal)
+}

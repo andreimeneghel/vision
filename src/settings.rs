@@ -8,8 +8,12 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
-/// The settings file written on the first run. It is also the documentation of the format.
+/// The settings file written on the first run, with apps of the system Vision runs on. It is
+/// also the documentation of the format.
+#[cfg(windows)]
 const EXAMPLE_SETTINGS: &str = include_str!("../config.example.toml");
+#[cfg(target_os = "linux")]
+const EXAMPLE_SETTINGS: &str = include_str!("../config.example.linux.toml");
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -148,8 +152,8 @@ pub fn example_settings() -> Settings {
 
 /// The folder that holds `config.toml` and the user's own themes.
 pub fn settings_folder() -> Result<PathBuf> {
-    let app_data = std::env::var_os("APPDATA").context("the APPDATA environment variable is missing")?;
-    Ok(PathBuf::from(app_data).join("vision"))
+    let app_settings = crate::platform::folders::app_settings().context("could not find the settings folder")?;
+    Ok(app_settings.join("vision"))
 }
 
 pub fn settings_file_path() -> Result<PathBuf> {
@@ -251,10 +255,17 @@ mod tests {
 
     #[test]
     fn example_settings_are_valid() {
-        let settings = example_settings();
-        assert_eq!(settings.theme, "dark");
-        assert!(!settings.dock.items.is_empty());
-        assert!(!settings.hide_windows_taskbar);
+        // Both systems' examples, whichever system the tests run on.
+        for example in [
+            include_str!("../config.example.toml"),
+            include_str!("../config.example.linux.toml"),
+        ] {
+            let settings: Settings = toml::from_str(example).unwrap();
+            assert_eq!(settings.theme, "dark");
+            assert!(!settings.dock.items.is_empty());
+            assert!(!settings.hide_windows_taskbar);
+        }
+        assert!(!example_settings().dock.items.is_empty());
     }
 
     #[test]

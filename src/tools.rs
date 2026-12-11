@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 use crate::clipboard_history::ClipboardHistory;
 use crate::countdown::Countdown;
 use crate::live_data::{LiveDataWriter, TimerDisplay};
+use crate::platform::sound;
 use crate::ui::LiveData;
-use crate::windows_api::sound;
 
 pub struct Tools {
     countdown: RefCell<Countdown>,

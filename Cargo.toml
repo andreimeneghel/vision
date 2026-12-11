@@ -1,11 +1,11 @@
 [package]
 name = "vision"
-version = "0.6.2"
+version = "0.7.0"
 edition = "2024"
-description = "A Dynamic Island and a macOS-style dock for Windows, written in Rust."
+description = "A Dynamic Island and a macOS-style dock for Windows and Linux, written in Rust."
 license = "MIT"
 readme = "README.md"
-keywords = ["dock", "dynamic-island", "windows", "desktop", "slint"]
+keywords = ["dock", "dynamic-island", "windows", "linux", "slint"]
 categories = ["gui"]
 
 [dependencies]
@@ -16,12 +16,15 @@ serde_json = { version = "1", features = ["preserve_order"] }
 # click-through windows and for hiding them from the taskbar.
 # "software-renderer-systemfonts" lets `vision.exe screenshots` draw text with the Windows fonts.
 slint = { version = "1.19.1", features = ["unstable-winit-030", "software-renderer-systemfonts"] }
-# Saves the pictures made by `vision.exe screenshots` (already used by Slint, so it adds little).
-image = { version = "0.25", default-features = false, features = ["png"] }
+# Saves the pictures made by `vision.exe screenshots` and reads app icons and album art on
+# Linux (already used by Slint, so it adds little).
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 toml = "1.2.3"
 # Changes config.toml from the tray menu while keeping the user's comments and layout.
 toml_edit = "0.25"
 ureq = { version = "3", features = ["json"] }
+
+[target.'cfg(windows)'.dependencies]
 windows = { version = "0.101.0", features = [
     "Foundation",
     "Graphics_Imaging",
@@ -56,6 +59,32 @@ windows = { version = "0.101.0", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
+# Linux (see src/platform/linux/): X11 for windows and the screen, D-Bus for music players,
+# and small pure-Rust crates for the clipboard and for drawing SVG app icons.
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = { version = "0.13", features = ["randr"] }
+zbus = { version = "5", default-features = false, features = ["blocking-api", "async-io"] }
+arboard = { version = "3", default-features = false }
+resvg = { version = "0.45", default-features = false }
+libc = "0.2"
+
 [build-dependencies]
 winresource = "0.1"
 slint-build = "1.19.1"
+
+# The Linux package, built in CI with `cargo deb` (https://github.com/kornelski/cargo-deb).
+# It installs the program, its entry in the app list, and its icon.
+[package.metadata.deb]
+maintainer = "Vision contributors"
+section = "utils"
+extended-description = "Vision puts a Dynamic Island at the top of the screen and a macOS-style dock at the bottom, with widgets for music, weather, the clock and Claude Code."
+# `$auto` finds the libraries the program links to; the rest are opened while it runs (X11
+# windows, keyboard, fonts) or called by it (wpctl for the volume, xdg-open, gio).
+depends = "$auto, libx11-6, libx11-xcb1, libxcursor1, libxrandr2, libxi6, libxkbcommon-x11-0, libfontconfig1, xdg-utils"
+recommends = "wireplumber, gnome-shell-extension-appindicator"
+assets = [
+    ["target/release/vision", "usr/bin/", "755"],
+    ["packaging/linux/vision.desktop", "usr/share/applications/", "644"],
+    ["assets/logo.svg", "usr/share/icons/hicolor/scalable/apps/vision.svg", "644"],
+    ["README.md", "usr/share/doc/vision/README", "644"],
+]

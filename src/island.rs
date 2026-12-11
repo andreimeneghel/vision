@@ -17,8 +17,8 @@ use slint::{ComponentHandle, Image, ModelRc, VecModel};
 use crate::auto_hide::{AutoHide, Surroundings};
 use crate::file_shelf::{self, FileShelf};
 use crate::overlay::{InteractiveArea, Overlay, ScreenEdge};
+use crate::platform::{clipboard, cursor, icons, screen, shell};
 use crate::ui::{self, ClaudeActivity, IslandWindow, LiveData, ShelfFile, Theme, ThemeData};
-use crate::windows_api::{clipboard, cursor, icons, screen, shell};
 
 /// Size of the file icons in the Files tab, in pixels.
 const FILE_ICON_PIXEL_SIZE: u32 = 64;

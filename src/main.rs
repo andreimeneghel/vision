@@ -1,4 +1,4 @@
-//! Vision: a Dynamic Island and a macOS-style dock for Windows.
+//! Vision: a Dynamic Island and a macOS-style dock for Windows and Linux.
 //!
 //! How the program is organized:
 //! - `ui/*.slint`         what everything looks like (layout, animations)
@@ -16,7 +16,7 @@
 //! - `updater.rs`         installs new versions published on GitHub
 //! - `settings.rs`        the user's settings file
 //! - `theme.rs`           theme files (colors and sizes)
-//! - `windows_api/`       the only code that talks to Windows directly
+//! - `platform/`          the only code that talks to the system directly (`windows/` and `linux/`)
 
 // In release builds, do not open a console window next to the app.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -31,6 +31,7 @@ mod dock;
 mod dock_menu;
 mod file_shelf;
 mod flyout;
+#[cfg(windows)]
 mod installer;
 mod island;
 mod language;
@@ -38,6 +39,7 @@ mod live_data;
 mod media;
 mod menu;
 mod overlay;
+mod platform;
 mod popup;
 mod screenshots;
 mod settings;
@@ -49,7 +51,6 @@ mod ui;
 mod updater;
 mod weather;
 mod window_previews;
-mod windows_api;
 
 use std::cell::Cell;
 use std::io::Read;
@@ -66,12 +67,12 @@ use crate::island::Island;
 use crate::language::tr;
 use crate::live_data::LiveDataWriter;
 use crate::menu::Menu;
+use crate::platform::{clock, cursor, screen, shell, single_instance, startup, taskbar};
 use crate::settings::WeatherSettings;
 use crate::system_monitor::SystemMonitor;
 use crate::tools::Tools;
 use crate::ui::{FlyoutKind, LiveData, MenuWindow, ThemeData, VisionTray};
 use crate::updater::{UpdateCommand, UpdateStatus};
-use crate::windows_api::{clock, cursor, screen, shell, single_instance, startup, taskbar};
 
 /// How often we check where the mouse is. 16 ms is about 60 times per second,
 /// which makes the dock magnification feel smooth.
@@ -98,11 +99,30 @@ fn main() -> Result<()> {
 
     // `Vision-Setup.exe` (or `vision.exe install`) is the installer; Windows' Uninstall button
     // runs `vision.exe uninstall`. See installer.rs.
-    if installer::is_setup_program() || std::env::args().nth(1).as_deref() == Some("install") {
-        return installer::run();
+    #[cfg(windows)]
+    {
+        if installer::is_setup_program() || std::env::args().nth(1).as_deref() == Some("install") {
+            return installer::run();
+        }
+        if std::env::args().nth(1).as_deref() == Some("uninstall") {
+            return installer::uninstall();
+        }
     }
-    if std::env::args().nth(1).as_deref() == Some("uninstall") {
-        return installer::uninstall();
+
+    // `vision connect-claude` / `vision disconnect-claude` do what the Windows installer's
+    // "Show Claude Code status" box does (see claude_setup.rs); on Linux there is no installer.
+    match std::env::args().nth(1).as_deref() {
+        Some("connect-claude") => {
+            claude_setup::connect(&std::env::current_exe()?)?;
+            println!("Vision now shows Claude Code's status. Restart Claude Code to see it.");
+            return Ok(());
+        }
+        Some("disconnect-claude") => {
+            claude_setup::disconnect()?;
+            println!("Vision no longer shows Claude Code's status.");
+            return Ok(());
+        }
+        _ => {}
     }
 
     // `vision.exe screenshots <folder> [language]` draws the windows with sample data for the
@@ -279,6 +299,7 @@ fn run_app() -> Result<()> {
 }
 
 /// Options for the native windows that Slint cannot set by itself.
+#[cfg(windows)]
 fn configure_windows_before_creation() -> Result<()> {
     use slint::winit_030::winit::platform::windows::WindowAttributesExtWindows;
 
@@ -290,6 +311,26 @@ fn configure_windows_before_creation() -> Result<()> {
                 .with_skip_taskbar(true)
                 // Do not take the keyboard focus away from the app the user is working in.
                 .with_active(false)
+        })
+        .select()?;
+    Ok(())
+}
+
+/// Options for the native windows that Slint cannot set by itself.
+///
+/// Vision runs as an X11 app, also in a Wayland session (through XWayland): Wayland does not
+/// let an app place its own windows or see other apps' windows, which a dock needs.
+#[cfg(target_os = "linux")]
+fn configure_windows_before_creation() -> Result<()> {
+    use slint::winit_030::winit::platform::x11::{WindowAttributesExtX11, WindowType};
+
+    screen::use_x11();
+    slint::BackendSelector::new()
+        .backend_name("winit".into())
+        .with_winit_window_attributes_hook(|attributes| {
+            // A "dock" window is not an app: the desktop keeps it above the others, on every
+            // workspace, and out of the app switcher.
+            attributes.with_x11_window_type(vec![WindowType::Dock])
         })
         .select()?;
     Ok(())

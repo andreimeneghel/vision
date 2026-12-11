@@ -76,7 +76,9 @@ mod tests {
 
     #[test]
     fn display_name_is_the_file_name() {
-        assert_eq!(display_name(Path::new("C:\\Users\\me\\report.pdf")), "report.pdf");
-        assert_eq!(display_name(Path::new("C:\\")), "C:\\");
+        assert_eq!(display_name(&Path::new("documents").join("report.pdf")), "report.pdf");
+        // A drive or the root folder has no file name: it is shown as it is.
+        let root = if cfg!(windows) { "C:\\" } else { "/" };
+        assert_eq!(display_name(Path::new(root)), root);
     }
 }

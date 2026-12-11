@@ -16,7 +16,7 @@ use windows::Win32::UI::Shell::{
 };
 use windows::core::{HSTRING, PWSTR};
 
-use crate::windows_api::{ImagePixels, shell};
+use crate::platform::{ImagePixels, shell};
 
 /// Returns the icon for `target` (the same text accepted by [`shell::open`]),
 /// at about `size` x `size` pixels. Returns `None` when no icon can be found.

@@ -4,7 +4,7 @@
 
 # Vision
 
-**A Dynamic Island and a macOS-style dock for Windows.**
+**A Dynamic Island and a macOS-style dock for Windows and Linux.**
 
 Music, weather, a timer, your clipboard, files at hand and what Claude Code is doing,
 one glance away. Native, light and open source.
@@ -14,6 +14,7 @@ one glance away. Native, light and open source.
 [![Download](https://img.shields.io/github/v/release/andreimeneghel/vision?label=download&color=0A84FF)](https://github.com/andreimeneghel/vision/releases/latest)
 [![CI](https://github.com/andreimeneghel/vision/actions/workflows/ci.yml/badge.svg)](https://github.com/andreimeneghel/vision/actions/workflows/ci.yml)
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
+![Ubuntu](https://img.shields.io/badge/Ubuntu-24.04%2B-E95420)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey.svg)](LICENSE)
 
 <br>
@@ -36,7 +37,7 @@ one glance away. Native, light and open source.
 
 **The dock**, in place of the taskbar:
 
-- real Windows icons, open apps with a dot, icons that grow under the mouse;
+- the system's real icons, open apps with a dot, icons that grow under the mouse;
 - drag icons and widgets to arrange them, drag apps or files in to pin them, right-click to
   remove or add widgets;
 - widgets for music, calendar, weather (with a live sky), processor and memory, network,
@@ -70,6 +71,8 @@ dark themes, English and Portuguese (translations of other languages are welcome
 
 ## Install
 
+### Windows
+
 1. Download **[Vision-Setup.exe](https://github.com/andreimeneghel/vision/releases/latest)**.
 2. Open it, check the options (they already come set the way most people like) and press
    **Install**.
@@ -82,17 +85,34 @@ updates itself when a new version comes out.
 > Windows may warn about an unknown publisher the first time, because Vision is not signed.
 > Choose **More info > Run anyway**, or [build it yourself](#build-it-yourself).
 
+### Linux (Ubuntu)
+
+1. Download **[Vision-linux-amd64.deb](https://github.com/andreimeneghel/vision/releases/latest/download/Vision-linux-amd64.deb)**.
+2. Open it to install it, or run `sudo apt install ./Vision-linux-amd64.deb`.
+3. Open **Vision** from the app list. In its menu you can make it start with the desktop and
+   turn Ubuntu's own dock off while Vision is open.
+
+Vision needs an X11 session to place its windows and see the other apps' windows. On the
+login screen, click the gear and choose **Ubuntu on Xorg**. In the default Wayland session
+Vision still works, but the dock only sees apps that run through XWayland.
+
+When a new version comes out, the menu offers it and opens the download page. What is not on
+Linux yet: live window previews (the list of windows still opens) and the Windows tray flyouts
+(the tray buttons open Settings).
+
 ## Claude Code
 
 Vision shows each Claude Code session (working, needs you, done), how full its conversation
-is, and your 5-hour and weekly limits. The installer connects it for you; the Claude tab of
+is, and your 5-hour and weekly limits. The Windows installer connects it for you; on Linux,
+run `vision connect-claude` once (and `vision disconnect-claude` to undo it). The Claude tab of
 the island has a button to sign in or open Claude Code.
 
 <details>
 <summary>Connect it by hand</summary>
 <br>
 
-Add this to `%USERPROFILE%\.claude\settings.json`, with the path to your `vision.exe`:
+Add this to `~/.claude/settings.json` (`%USERPROFILE%\.claude\settings.json` on Windows), with
+the path to your `vision.exe` (on Linux, `/usr/bin/vision`):
 
 ```json
 {
@@ -117,10 +137,12 @@ usage numbers; Vision saves them and prints a short line like
 ## Settings and themes
 
 Everything can be changed from the Vision menu. The full list of options, with an explanation
-of each, is in [`config.example.toml`](config.example.toml); your copy lives in
-`%APPDATA%\vision\config.toml` (**Vision menu > Edit settings**).
+of each, is in [`config.example.toml`](config.example.toml) (on Linux,
+[`config.example.linux.toml`](config.example.linux.toml)); your copy lives in
+`%APPDATA%\vision\config.toml` on Windows and `~/.config/vision/config.toml` on Linux
+(**Vision menu > Edit settings**).
 
-To make a theme, copy [`themes/dark.toml`](themes/dark.toml) to `%APPDATA%\vision\themes\`,
+To make a theme, copy [`themes/dark.toml`](themes/dark.toml) to the `themes` folder next to it,
 change the colors and pick it in the menu. Pull requests with new themes are welcome.
 
 ## Privacy
@@ -128,11 +150,12 @@ change the colors and pick it in the menu. Pull requests with new themes are wel
 Nothing about you leaves your computer. The weather sends only the city you set to
 [Open-Meteo](https://open-meteo.com), and the updater asks GitHub for the latest version number
 (turn it off with `auto_update = false`). The clipboard history and the files list live in
-memory only, and Claude Code data stays in small files in `%APPDATA%\vision`.
+memory only, and Claude Code data stays in small files in Vision's settings folder.
 
 ## Build it yourself
 
-You need [Rust](https://rustup.rs) on Windows 10 or 11:
+You need [Rust](https://rustup.rs) on Windows 10 or 11, or on Linux with the X11 and font
+libraries (on Ubuntu: `sudo apt install build-essential pkg-config libfontconfig1-dev libxkbcommon-dev`):
 
 ```sh
 git clone https://github.com/andreimeneghel/vision.git
@@ -143,7 +166,7 @@ cargo run --release
 The code is written to be read: [CONTRIBUTING.md](CONTRIBUTING.md) explains where everything
 is, and if any part is hard to understand, that is a bug, so please open an issue. To publish
 a release, change `version` in `Cargo.toml` and push to `main`: GitHub builds
-`Vision-Setup.exe` and publishes it, and running copies update themselves.
+`Vision-Setup.exe` and the Linux `.deb` and publishes them, and running copies update themselves.
 
 The pictures here are drawn by `vision.exe screenshots docs/screenshots` with sample data.
 

@@ -13,7 +13,7 @@ use std::cell::Cell;
 use slint::winit_030::WinitWindowAccessor;
 use slint::{LogicalPosition, PhysicalPosition};
 
-use crate::windows_api::{cursor, screen};
+use crate::platform::{cursor, screen};
 
 /// Which edge of the screen an overlay sticks to. It is always centered horizontally.
 #[derive(Clone, Copy, Debug)]

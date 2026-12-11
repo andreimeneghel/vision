@@ -376,7 +376,8 @@ mod tests {
 
     #[test]
     fn project_name_is_the_last_folder() {
-        assert_eq!(project_name("C:\\Users\\me\\projects\\vision"), "vision");
+        let folder = Path::new("projects").join("vision");
+        assert_eq!(project_name(&folder.to_string_lossy()), "vision");
         assert_eq!(project_name(""), "Claude");
     }
 

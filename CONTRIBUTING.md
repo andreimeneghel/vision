@@ -14,7 +14,7 @@ Thanks for helping! This page explains how the code is organized and the few rul
 | `src/dock_menu.rs` | The right-click menu of dock icons (`ui/dock_menu.slint`) |
 | `src/auto_hide.rs` | Decides when the dock slides away and comes back |
 | `src/splash.rs` | The opening card with the logo (`ui/splash.slint`) |
-| `src/window_previews.rs` | Live pictures of an app's windows above the dock (`ui/preview.slint`, `windows_api/thumbnails.rs`) |
+| `src/window_previews.rs` | Live pictures of an app's windows above the dock (`ui/preview.slint`, `platform/windows/thumbnails.rs`) |
 | `src/language.rs`, `lang/` | Languages: the `.po` translation files and how to add one |
 | `src/flyout.rs` | The weather and sound panels above the dock (`ui/flyout.slint`) |
 | `src/installer.rs` | `Vision-Setup.exe`: the installer window (`ui/setup.slint`) and `vision.exe uninstall` |
@@ -24,7 +24,7 @@ Thanks for helping! This page explains how the code is organized and the few rul
 | `src/updater.rs` | Checks GitHub releases and installs new versions |
 | `src/screenshots.rs` | `vision.exe screenshots <folder>`: draws the README pictures with sample data |
 | `src/tools.rs` | The island's timer and clipboard history, and their buttons |
-| `src/countdown.rs` | Timer rules: start, pause, finish (no Windows code, fully tested) |
+| `src/countdown.rs` | Timer rules: start, pause, finish (no system code, fully tested) |
 | `src/clipboard_history.rs` | Clipboard history rules: newest first, no repeats, limited length |
 | `src/file_shelf.rs` | The files dropped on the island, for its Files tab |
 | `src/overlay.rs` | What both windows share: staying in place and letting clicks pass through |
@@ -35,7 +35,7 @@ Thanks for helping! This page explains how the code is organized and the few rul
 | `src/claude.rs` | Claude Code status and usage: written by `vision claude-hook` and `vision claude-statusline`, read by the island |
 | `src/settings.rs` | Reads `config.toml` |
 | `src/theme.rs` | Reads theme files |
-| `src/windows_api/` | The **only** code that calls Windows directly (all `unsafe` lives here) |
+| `src/platform/` | The **only** code that talks to the system directly (all `unsafe` lives here): `windows/` and `linux/` have the same modules and functions, and `platform/mod.rs` picks one |
 | `themes/*.toml` | Built-in themes |
 
 New to [Slint](https://slint.dev)? Its docs are short and good. The `.slint` files are compiled
@@ -54,7 +54,7 @@ into Rust types by `build.rs`; you use them through `src/ui.rs`.
 
 1. **Readable first.** Full names (`cursor_position`, not `cp`), short functions, and a comment
    whenever the *why* is not obvious. Every file starts with a comment saying what it is for.
-2. **`unsafe` only in `src/windows_api/`**, wrapped in a safe function, with a `// SAFETY:` comment
+2. **`unsafe` only in `src/platform/`**, wrapped in a safe function, with a `// SAFETY:` comment
    explaining why the call is correct.
 3. **Anything visual belongs in the theme.** If you add a color or size, add it to
    `ui/theme.slint`, `src/theme.rs` and every file in `themes/`.
