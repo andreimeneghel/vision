@@ -432,3 +432,6 @@ msgstr "Buscar apps"
 
 msgid "No apps found"
 msgstr "Nenhum app encontrado"
+
+msgid "Pin to Vision Dock"
+msgstr "Fixar no Vision Dock"

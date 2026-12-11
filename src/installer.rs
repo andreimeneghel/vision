@@ -186,6 +186,8 @@ fn install(choices: &Choices, progress: &dyn Fn(&str)) -> Result<()> {
         size_in_kilobytes,
     })?;
 
+    install::register_pin_command(&program, &tr("Pin to Vision Dock"))?;
+
     if choices.connect_claude {
         progress(&tr("Connecting Claude Code…"));
         claude_setup::connect(&program)?;
@@ -230,6 +232,7 @@ pub fn uninstall() -> Result<()> {
         eprintln!("Claude Code settings not changed: {error:#}");
     }
     install::unregister_installed_app();
+    install::unregister_pin_command();
     remove_folder_after_exit(&install_folder()?)?;
 
     install::tell("Vision", &tr("Vision was removed."));

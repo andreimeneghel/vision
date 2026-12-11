@@ -40,6 +40,7 @@ mod live_data;
 mod media;
 mod menu;
 mod overlay;
+mod pin_requests;
 mod platform;
 mod popup;
 mod screenshots;
@@ -110,6 +111,15 @@ fn main() -> Result<()> {
         }
     }
 
+    // `vision.exe pin <file>...` is "Pin to Vision Dock" in File Explorer's right-click menu:
+    // it hands the files to the running Vision (see pin_requests.rs).
+    if std::env::args().nth(1).as_deref() == Some("pin") {
+        for file in std::env::args_os().skip(2) {
+            pin_requests::request(std::path::Path::new(&file))?;
+        }
+        return Ok(());
+    }
+
     // `vision connect-claude` / `vision disconnect-claude` do what the Windows installer's
     // "Show Claude Code status" box does (see claude_setup.rs); on Linux there is no installer.
     match std::env::args().nth(1).as_deref() {
@@ -166,6 +176,19 @@ fn claim_single_instance(wait_for_previous_copy: bool) -> Option<single_instance
             return None;
         }
         std::thread::sleep(Duration::from_millis(200));
+    }
+}
+
+/// Adds "Pin to Vision Dock" to File Explorer, in the chosen language. Installs from before it
+/// existed get it this way. A copy built from source leaves the installed copy's command alone.
+fn add_pin_command() {
+    #[cfg(windows)]
+    if !updater::is_built_from_source()
+        && let Err(error) = std::env::current_exe()
+            .map_err(anyhow::Error::from)
+            .and_then(|program| platform::install::register_pin_command(&program, &tr("Pin to Vision Dock")))
+    {
+        eprintln!("Could not add \"Pin to Vision Dock\": {error:#}");
     }
 }
 
@@ -299,6 +322,7 @@ fn run_app() -> Result<()> {
         live_data.show_claude(claude::read_sessions(), claude::read_usage_limits());
         live_data.show_system(system_monitor.read());
         app_for_status.dock.update_running_apps();
+        app_for_status.dock.pin_requested_files();
     };
     let status_timer = Timer::default();
     status_timer.start(TimerMode::Repeated, STATUS_UPDATE_INTERVAL, update_status);
@@ -391,6 +415,7 @@ impl App {
                 ui_theme.dock_icon_spacing *= dock_scale;
                 self.apply_theme(&ui_theme);
                 language::apply(&user_settings.language);
+                add_pin_command();
                 self.dock.set_items(&user_settings.dock.items);
                 self.dock.set_auto_hide(user_settings.auto_hide_dock);
                 self.island_enabled.set(user_settings.show_island);

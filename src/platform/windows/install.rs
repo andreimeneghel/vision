@@ -1,5 +1,6 @@
 //! What the installer needs from Windows: a Start menu shortcut, the entry in
-//! Settings > Apps > Installed apps (with its Uninstall button), and simple message boxes.
+//! Settings > Apps > Installed apps (with its Uninstall button), "Pin to Vision Dock" in File
+//! Explorer's right-click menu, and simple message boxes.
 //! Everything is per user (no administrator rights needed).
 
 use std::path::Path;
@@ -93,6 +94,64 @@ pub fn register_installed_app(app: &InstalledApp) -> Result<()> {
     // SAFETY: `key` was opened above and is not used after this.
     let _ = unsafe { RegCloseKey(key) };
     result
+}
+
+/// The file types that get "Pin to Vision Dock": programs and shortcuts.
+const PIN_COMMAND_KEYS: [&str; 2] = [
+    "Software\\Classes\\exefile\\shell\\VisionPin",
+    "Software\\Classes\\lnkfile\\shell\\VisionPin",
+];
+
+/// Adds `label` ("Pin to Vision Dock") to the right-click menu of programs and shortcuts in
+/// File Explorer; it runs `vision.exe pin <file>`. Windows 11 lists it under "Show more options"
+/// (its short menu only takes Store-packaged apps' commands). The Start menu's own menu cannot
+/// be changed by apps.
+pub fn register_pin_command(program: &Path, label: &str) -> Result<()> {
+    let program = program.display().to_string();
+    for key_name in PIN_COMMAND_KEYS {
+        let key = create_key(key_name)?;
+        let result = set_text(key, PCWSTR::null(), label).and_then(|()| set_text(key, w!("Icon"), &program));
+        // SAFETY: `key` was opened by `create_key` and is not used after this.
+        let _ = unsafe { RegCloseKey(key) };
+        result?;
+
+        let key = create_key(&format!("{key_name}\\command"))?;
+        let result = set_text(key, PCWSTR::null(), &format!("\"{program}\" pin \"%1\""));
+        // SAFETY: as above.
+        let _ = unsafe { RegCloseKey(key) };
+        result?;
+    }
+    Ok(())
+}
+
+/// Removes "Pin to Vision Dock" from File Explorer.
+pub fn unregister_pin_command() {
+    for key_name in PIN_COMMAND_KEYS {
+        // SAFETY: the key name is an owned wide string. "Not found" is fine: already removed.
+        let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(key_name)) };
+    }
+}
+
+/// Opens (creating if needed) a key under HKEY_CURRENT_USER, to write; close it with RegCloseKey.
+fn create_key(name: &str) -> Result<HKEY> {
+    let mut key = HKEY::default();
+    // SAFETY: the key name is an owned wide string and `key` receives the opened key.
+    unsafe {
+        RegCreateKeyExW(
+            HKEY_CURRENT_USER,
+            &HSTRING::from(name),
+            None,
+            PCWSTR::null(),
+            REG_OPTION_NON_VOLATILE,
+            KEY_WRITE,
+            None,
+            &mut key,
+            None,
+        )
+    }
+    .ok()
+    .with_context(|| format!("could not open the registry key {name}"))?;
+    Ok(key)
 }
 
 /// Removes Vision from Settings > Apps > Installed apps.

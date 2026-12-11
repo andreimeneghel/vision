@@ -6,7 +6,6 @@
 //! them), and stay open while the mouse is on the app or on the previews.
 
 use std::cell::RefCell;
-use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -41,12 +40,12 @@ pub struct WindowPreviews {
 #[derive(Default)]
 struct State {
     /// The app whose previews are open, and its windows in the order of the cards.
-    shown_app: Option<PathBuf>,
+    shown_app: Option<String>,
     windows: Vec<AppWindow>,
     /// The live pictures; dropping them removes them.
     thumbnails: Vec<LiveThumbnail>,
     /// The app under the mouse and since when.
-    hovered_since: Option<(PathBuf, Instant)>,
+    hovered_since: Option<(String, Instant)>,
     /// When the mouse left both the app and the previews.
     left_at: Option<Instant>,
 }
@@ -106,7 +105,7 @@ impl WindowPreviews {
             return;
         };
 
-        let program = hover.app.program_path.clone();
+        let program = hover.app.pin_target();
         let (already_shown, same_windows, waited_enough, other_app_shown) = {
             let mut state = self.state.borrow_mut();
             state.left_at = None;
@@ -185,7 +184,7 @@ impl WindowPreviews {
             .collect();
 
         let mut state = self.state.borrow_mut();
-        state.shown_app = Some(hover.app.program_path.clone());
+        state.shown_app = Some(hover.app.pin_target());
         state.windows = hover.app.windows.clone();
         state.thumbnails = thumbnails;
     }

@@ -316,6 +316,33 @@ impl Dock {
         });
     }
 
+    /// Pins the files asked for with "Pin to Vision Dock" (see pin_requests.rs), after the
+    /// pinned apps. Files already in the dock stay where they are.
+    pub fn pin_requested_files(&self) {
+        let files = crate::pin_requests::take();
+        if files.is_empty() {
+            return;
+        }
+        self.change_items(|items| {
+            for file in files {
+                let app = InstalledApp {
+                    name: file
+                        .file_stem()
+                        .map_or_else(|| file.to_string_lossy(), |stem| stem.to_string_lossy())
+                        .into_owned(),
+                    target: file.to_string_lossy().into_owned(),
+                };
+                let already_pinned = items.iter().any(|item| {
+                    matches!(item, DockItemSettings::App { target, .. } if target.eq_ignore_ascii_case(&app.target))
+                });
+                if !already_pinned {
+                    pin_or_unpin(items, &app, true);
+                }
+            }
+        });
+        self.app_list.set_pinned(&self.pinned_targets());
+    }
+
     /// The top of the dock bar on the screen, in physical pixels (panels open above it).
     pub fn top(&self) -> i32 {
         let window = self.window.window();
@@ -616,8 +643,7 @@ impl DockState {
                         if pinned_programs.iter().any(|pinned| app.is(pinned)) {
                             continue;
                         }
-                        let program = app.program_path.to_string_lossy().into_owned();
-                        let icon = self.cached_icon(&program);
+                        let icon = self.cached_icon(&app.pin_target());
                         items.push(app_row(&app.name, icon, true));
                         row_infos.push(RowInfo {
                             action: ClickAction::Activate(app),

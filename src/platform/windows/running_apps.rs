@@ -1,20 +1,29 @@
 //! Lists the apps that have a window open (the ones the Windows taskbar would show),
 //! and brings them to the front or minimizes them.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HWND, LPARAM, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
+use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
 use windows::Win32::Storage::FileSystem::{
     CreateFileW, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE, FILE_SHARE_READ,
     FILE_SHARE_WRITE, OPEN_EXISTING,
 };
 use windows::Win32::Storage::Packaging::Appx::{APPLICATION_USER_MODEL_ID_MAX_LENGTH, GetApplicationUserModelId};
+use windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc;
+use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree};
 use windows::Win32::System::IO::DeviceIoControl;
 use windows::Win32::System::Ioctl::FSCTL_GET_REPARSE_POINT;
 use windows::Win32::System::Threading::{
     OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, QueryFullProcessImageNameW,
     TerminateProcess,
+};
+use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
+use windows::Win32::UI::Shell::{
+    FOLDERID_AppsFolder, IShellItem, KF_FLAG_DEFAULT, SHCreateItemInKnownFolder, SIGDN_NORMALDISPLAY,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GW_OWNER, GWL_EXSTYLE, GetForegroundWindow, GetWindow, GetWindowLongPtrW, GetWindowTextLengthW,
@@ -73,9 +82,18 @@ impl RunningApp {
     /// Whether this is the app a dock item pinned.
     pub fn is(&self, pinned: &PinnedProgram) -> bool {
         match pinned {
-            PinnedProgram::File(path) => self.program_path.to_string_lossy().to_lowercase() == *path,
+            // A web app runs the browser's program but is not the browser.
+            PinnedProgram::File(path) => {
+                !self.is_web_app() && self.program_path.to_string_lossy().to_lowercase() == *path
+            }
             PinnedProgram::PackagedApp(app_id) => self.app_id.as_ref().is_some_and(|own| own.to_lowercase() == *app_id),
         }
+    }
+
+    /// Whether this is a website installed as an app from Chrome, Edge or Brave: their app ids
+    /// look like "Chrome._crx_<id>" or "MSEdge._crx_<id>".
+    fn is_web_app(&self) -> bool {
+        self.app_id.as_ref().is_some_and(|app_id| app_id.contains("._crx_"))
     }
 
     /// What the dock pins for this app: the packaged app through Windows' Apps folder (its
@@ -173,6 +191,57 @@ fn app_id_in_command_data(data: &[u8]) -> Option<String> {
     Some(String::from_utf16_lossy(app_id)).filter(|app_id| !app_id.is_empty())
 }
 
+/// Starts COM on this thread (the shell calls below need it), once.
+fn start_com() {
+    thread_local! {
+        static STARTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+    if !STARTED.replace(true) {
+        // SAFETY: no reserved pointer is passed. If COM is already started on this thread (in
+        // any mode) the call fails harmlessly and COM stays usable.
+        let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+    }
+}
+
+/// The app id an app gave its window, if it gave one.
+fn app_id_of_window(window: HWND) -> Option<String> {
+    // SAFETY: any window handle is accepted; the text Windows allocates is copied, then freed.
+    unsafe {
+        let store: IPropertyStore = SHGetPropertyStoreForWindow(window).ok()?;
+        let value = store.GetValue(&PKEY_AppUserModel_ID).ok()?;
+        let text = PropVariantToStringAlloc(&value).ok()?;
+        let app_id = text.to_string().ok();
+        CoTaskMemFree(Some(text.0.cast()));
+        app_id.filter(|app_id| !app_id.is_empty())
+    }
+}
+
+/// The name Windows' Apps folder shows for an app, like "Nexus" or "Terminal". Remembered,
+/// since the open apps are listed every second.
+fn name_in_apps_folder(app_id: &str) -> Option<String> {
+    thread_local! {
+        static NAMES: RefCell<HashMap<String, Option<String>>> = RefCell::default();
+    }
+    NAMES.with_borrow_mut(|names| {
+        names
+            .entry(app_id.to_owned())
+            .or_insert_with(|| {
+                // SAFETY: the item name is an owned HSTRING; the text Windows allocates is
+                // copied, then freed.
+                unsafe {
+                    let item: IShellItem =
+                        SHCreateItemInKnownFolder(&FOLDERID_AppsFolder, KF_FLAG_DEFAULT, &HSTRING::from(app_id))
+                            .ok()?;
+                    let text = item.GetDisplayName(SIGDN_NORMALDISPLAY).ok()?;
+                    let name = text.to_string().ok();
+                    CoTaskMemFree(Some(text.0.cast()));
+                    name.filter(|name| !name.is_empty())
+                }
+            })
+            .clone()
+    })
+}
+
 /// The app id of a packaged process, like "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App".
 fn app_id_of_process(process_id: u32) -> Option<String> {
     // SAFETY: we only ask for the right to read the process's identity, and close the handle below.
@@ -195,9 +264,10 @@ fn app_id_of_process(process_id: u32) -> Option<String> {
 /// apps share it, so they are named after their window and cannot be pinned by program.
 const STORE_APP_HOST: &str = "applicationframehost.exe";
 
-/// Whether the app can be pinned to the dock (Store apps cannot: see [`STORE_APP_HOST`]).
+/// Whether the app can be pinned to the dock: Store apps only with their app id (see
+/// [`STORE_APP_HOST`]).
 pub fn can_be_pinned(app: &RunningApp) -> bool {
-    !is_store_app(&app.program_path)
+    !is_store_app(&app.program_path) || app.app_id.is_some()
 }
 
 fn is_store_app(program_path: &Path) -> bool {
@@ -225,6 +295,7 @@ pub fn running_apps() -> Vec<RunningApp> {
     // and EnumWindows returns before `windows` goes out of scope.
     let _ = unsafe { EnumWindows(Some(collect_window), LPARAM(&mut windows as *mut Vec<HWND> as isize)) };
 
+    start_com();
     let mut apps: Vec<RunningApp> = Vec::new();
     for window in windows.into_iter().filter(|window| belongs_on_taskbar(*window)) {
         let Some((process_id, program_path)) = program_of_window(window) else {
@@ -234,14 +305,25 @@ pub fn running_apps() -> Vec<RunningApp> {
         if process_id == std::process::id() {
             continue;
         }
-        match apps.iter_mut().find(|app| app.program_path == program_path) {
+        // Windows tells apart apps that share a program (Store apps, web apps installed from
+        // Chrome or Edge, like Nexus) by the app id of their windows; a packaged program has
+        // its own. The window host of Store apps is not one of them (see STORE_APP_HOST).
+        let app_id = app_id_of_window(window).or_else(|| {
+            (!is_store_app(&program_path))
+                .then(|| app_id_of_process(process_id))
+                .flatten()
+        });
+        match apps
+            .iter_mut()
+            .find(|app| app.program_path == program_path && app.app_id == app_id)
+        {
             Some(app) => app.windows.push(AppWindow(window)),
             None => apps.push(RunningApp {
-                name: app_name(&program_path, window_title(window)),
-                // The window host of Store apps is not one of them (see STORE_APP_HOST).
-                app_id: (!is_store_app(&program_path))
-                    .then(|| app_id_of_process(process_id))
-                    .flatten(),
+                name: app_id
+                    .as_deref()
+                    .and_then(name_in_apps_folder)
+                    .unwrap_or_else(|| app_name(&program_path, window_title(window))),
+                app_id,
                 program_path,
                 windows: vec![AppWindow(window)],
             }),
@@ -433,5 +515,27 @@ mod tests {
         assert!(terminal.is(&pinned));
         assert_eq!(pinned_program(&terminal.pin_target()), Some(pinned));
         assert!(!terminal.is(&PinnedProgram::File("c:\\windows\\notepad.exe".into())));
+    }
+
+    #[test]
+    fn a_web_app_is_not_its_browser() {
+        let browser = PathBuf::from("C:\\Chrome\\chrome.exe");
+        let nexus = RunningApp {
+            program_path: browser.clone(),
+            name: "Nexus".into(),
+            windows: Vec::new(),
+            app_id: Some("Chrome._crx_pmbbdlnbfapafgggibpfkpgaoc".into()),
+        };
+        let chrome = RunningApp {
+            app_id: Some("Chrome".into()),
+            name: "Google Chrome".into(),
+            ..nexus.clone()
+        };
+        let pinned_chrome = PinnedProgram::File("c:\\chrome\\chrome.exe".into());
+        assert!(chrome.is(&pinned_chrome));
+        assert!(!nexus.is(&pinned_chrome));
+        assert!(nexus.is(&PinnedProgram::PackagedApp(
+            "chrome._crx_pmbbdlnbfapafgggibpfkpgaoc".into()
+        )));
     }
 }

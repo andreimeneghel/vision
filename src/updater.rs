@@ -303,7 +303,7 @@ fn sibling_with_suffix(path: &Path, suffix: &str) -> PathBuf {
 }
 
 /// True for a copy built with `cargo build` (it lives in a `target` folder).
-fn is_built_from_source() -> bool {
+pub fn is_built_from_source() -> bool {
     std::env::current_exe().is_ok_and(|path| path.components().any(|part| part.as_os_str() == "target"))
 }
 
