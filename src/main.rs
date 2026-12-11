@@ -372,6 +372,10 @@ fn configure_windows_before_creation() -> Result<()> {
 
     slint::BackendSelector::new()
         .backend_name("winit".into())
+        // Drawn by the processor, not the graphics card: on Windows the OpenGL driver keeps
+        // about 80 MB per program for its first window, while these few small windows need a
+        // few megabytes drawn in software. Transparent corners work the same.
+        .renderer_name("software".into())
         .with_winit_window_attributes_hook(|attributes| {
             attributes
                 // The island and the dock are not apps: keep them out of the taskbar and Alt+Tab.
