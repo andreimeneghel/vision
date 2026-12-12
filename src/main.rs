@@ -11,7 +11,10 @@
 //! - `live_data.rs`       the information both windows show, and their buttons
 //! - `media.rs`           what is playing, watched on a background thread
 //! - `weather.rs`         the forecast, fetched on a background thread
+//! - `widget_gallery.rs`  the panel that adds, removes and orders the dock's widgets (`widget_catalog.rs`)
 //! - `system_monitor.rs`  processor, memory, network, battery and volume
+//! - `widgets_system.rs`  disk, uptime, year progress and moon phase (the slow numbers)
+//! - `claude_usage_stats.rs` tokens used, read from Claude Code's conversations
 //! - `claude.rs`          Claude Code status, written by `vision claude-hook`, read by the island
 //! - `updater.rs`         installs new versions published on GitHub
 //! - `settings.rs`        the user's settings file
@@ -27,6 +30,7 @@ mod auto_hide;
 mod claude;
 mod claude_account;
 mod claude_setup;
+mod claude_usage_stats;
 mod clipboard_history;
 mod countdown;
 mod dock;
@@ -53,6 +57,11 @@ mod tools;
 mod ui;
 mod updater;
 mod weather;
+mod widget_catalog;
+mod widget_gallery;
+mod widgets_shortcuts;
+mod widgets_system;
+mod widgets_time;
 mod window_previews;
 
 use std::cell::Cell;
@@ -244,6 +253,9 @@ fn run_app() -> Result<()> {
     let live_data_for_account = live_data.clone();
     let claude_account_clicks =
         claude_account::start_watching(move |account| live_data_for_account.show_claude_account(account));
+    let live_data_for_claude_stats = live_data.clone();
+    let claude_stats_refreshes =
+        claude_usage_stats::start_watching(move |stats| live_data_for_claude_stats.show_claude_stats(stats));
     let live_data_for_weather = live_data.clone();
     let weather_settings = weather::start_watching(move |report| live_data_for_weather.show_weather(report));
 
@@ -277,9 +289,16 @@ fn run_app() -> Result<()> {
         menu.window().global::<LiveData>(),
         flyout.window().global::<LiveData>(),
     ] {
-        live_data::connect_actions(&window_live_data, media_commands.clone(), claude_account_clicks.clone());
+        live_data::connect_actions(
+            &window_live_data,
+            media_commands.clone(),
+            claude_account_clicks.clone(),
+            claude_stats_refreshes.clone(),
+        );
         tools.connect(&window_live_data);
     }
+    // Recycle Bin, Downloads, Screenshot and Calculator shortcuts in the dock.
+    widgets_shortcuts::start(dock.window());
     // The weather and sound panels open above the dock's widgets.
     let dock_live_data = dock.window().global::<LiveData>();
     let (flyout_for_weather, dock_for_weather) = (Rc::clone(&flyout), Rc::clone(&dock));
@@ -356,10 +375,14 @@ fn run_app() -> Result<()> {
 
     let app_for_status = Rc::clone(&app);
     let mut system_monitor = SystemMonitor::default();
+    let mut extras_reader = widgets_system::ExtrasReader::default();
     let update_status = move || {
         live_data.show_date(clock::today(language::current().code));
         live_data.show_claude(claude::read_sessions(), claude::read_usage_limits());
         live_data.show_system(system_monitor.read());
+        if let Some(extras) = extras_reader.read_when_due() {
+            live_data.show_extras(extras);
+        }
         app_for_status.dock.update_running_apps();
         app_for_status.dock.pin_requested_files();
         if let Some(badges) = badges_receiver.try_iter().last() {
@@ -630,6 +653,14 @@ fn connect_menu(app: &Rc<App>) {
     window.on_island_pin_toggled(move || {
         app_for_pin.island.set_pinned(!app_for_pin.island.is_pinned());
         app_for_pin.fill_menu(app_for_pin.menu.window());
+    });
+
+    let app_for_widgets = Rc::clone(app);
+    window.on_open_widgets(move || {
+        app_for_widgets.menu.close();
+        // A moment later: the menu gives the focus away as it closes, and the gallery must keep it.
+        let app = Rc::clone(&app_for_widgets);
+        slint::Timer::single_shot(std::time::Duration::from_millis(60), move || app.dock.toggle_widget_gallery(true));
     });
 
     let app_for_edit = Rc::clone(app);

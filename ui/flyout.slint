@@ -82,6 +82,7 @@ component WeatherPanel inherits VerticalLayout {
                     height: 40px;
                     y: (parent.height - self.height) / 2;
                     condition: LiveData.weather.condition;
+                    is-day: LiveData.weather.is-day;
                 }
             }
             Text {

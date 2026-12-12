@@ -263,6 +263,24 @@ msgstr "Значки в трее"
 msgid "Claude usage"
 msgstr "Расход Claude"
 
+msgid "Recycle Bin"
+msgstr "Корзина"
+
+msgid "Downloads"
+msgstr "Загрузки"
+
+msgid "Screenshot"
+msgstr "Снимок экрана"
+
+msgid "Lock screen"
+msgstr "Блокировка экрана"
+
+msgid "Calculator"
+msgstr "Калькулятор"
+
+msgid "Empty Recycle Bin"
+msgstr "Очистить корзину"
+
 msgid "Update"
 msgstr "Обновить"
 
@@ -464,3 +482,243 @@ msgstr "Сакура"
 
 msgid "Starry night"
 msgstr "Звёздная ночь"
+
+msgid "Hide {}"
+msgstr "Скрыть: {}"
+
+msgid "Reading your conversations…"
+msgstr "Чтение ваших разговоров…"
+
+msgid "24 hours"
+msgstr "24 часа"
+
+msgid "7 days"
+msgstr "7 дней"
+
+msgid "Messages"
+msgstr "Сообщения"
+
+msgid "Tokens"
+msgstr "Токены"
+
+msgid "Input"
+msgstr "Ввод"
+
+msgid "Output"
+msgstr "Вывод"
+
+msgid "Cache"
+msgstr "Кэш"
+
+msgid "Models · 7 days"
+msgstr "Модели · 7 дней"
+
+msgid "{} tokens · {} messages"
+msgstr "{} токенов · {} сообщений"
+
+msgid "Widgets"
+msgstr "Виджеты"
+
+msgid "Widgets…"
+msgstr "Виджеты…"
+
+msgid "On your dock"
+msgstr "В вашем доке"
+
+msgid "Nothing here yet: add widgets from the list below."
+msgstr "Пока пусто: добавьте виджеты из списка ниже."
+
+msgid "Time & productivity"
+msgstr "Время и продуктивность"
+
+msgid "Shortcuts"
+msgstr "Ярлыки"
+
+msgid "Info"
+msgstr "Информация"
+
+msgid "Processor and memory use"
+msgstr "Загрузка процессора и памяти"
+
+msgid "Download and upload speed"
+msgstr "Скорость загрузки и отдачи"
+
+msgid "Battery, network, volume and hidden icons"
+msgstr "Батарея, сеть, громкость и скрытые значки"
+
+msgid "Open or empty the recycle bin"
+msgstr "Открыть или очистить корзину"
+
+msgid "The time, with a soft backdrop"
+msgstr "Время на мягком фоне"
+
+msgid "Today's date, opens the calendar"
+msgstr "Сегодняшняя дата, открывает календарь"
+
+msgid "The time in another city"
+msgstr "Время в другом городе"
+
+msgid "Count time up, with laps"
+msgstr "Отсчёт времени с кругами"
+
+msgid "Days left until a date"
+msgstr "Дней до выбранной даты"
+
+msgid "Focus and break cycles"
+msgstr "Циклы работы и отдыха"
+
+msgid "A quick note, always at hand"
+msgstr "Быстрая заметка всегда под рукой"
+
+msgid "Opens the Start menu"
+msgstr "Открывает меню «Пуск»"
+
+msgid "Opens your Downloads folder"
+msgstr "Открывает папку «Загрузки»"
+
+msgid "Takes a screenshot"
+msgstr "Делает снимок экрана"
+
+msgid "Locks the computer"
+msgstr "Блокирует компьютер"
+
+msgid "Opens the calculator"
+msgstr "Открывает калькулятор"
+
+msgid "What is playing, with controls"
+msgstr "Что играет, с кнопками управления"
+
+msgid "Temperature and sky where you are"
+msgstr "Температура и небо там, где вы находитесь"
+
+msgid "How much of your Claude limits is used"
+msgstr "Сколько лимитов Claude использовано"
+
+msgid "How long the computer has been on"
+msgstr "Сколько времени работает компьютер"
+
+msgid "The phase of the moon tonight"
+msgstr "Фаза луны сегодня вечером"
+
+msgid "Battery"
+msgstr "Батарея"
+
+msgid "Volume"
+msgstr "Громкость"
+
+msgid "Disk"
+msgstr "Диск"
+
+msgid "Uptime"
+msgstr "Время работы"
+
+msgid "Year progress"
+msgstr "Прогресс года"
+
+msgid "Moon phase"
+msgstr "Фаза луны"
+
+msgid "New moon"
+msgstr "Новолуние"
+
+msgid "Waxing crescent"
+msgstr "Растущий серп"
+
+msgid "First quarter"
+msgstr "Первая четверть"
+
+msgid "Waxing gibbous"
+msgstr "Растущая луна"
+
+msgid "Full moon"
+msgstr "Полнолуние"
+
+msgid "Waning gibbous"
+msgstr "Убывающая луна"
+
+msgid "Last quarter"
+msgstr "Последняя четверть"
+
+msgid "Waning crescent"
+msgstr "Убывающий серп"
+
+msgid "FREE"
+msgstr "СВОБОДНО"
+
+msgid "UPTIME"
+msgstr "РАБОТА"
+
+msgid "BATTERY"
+msgstr "БАТАРЕЯ"
+
+msgid "CHARGING"
+msgstr "ЗАРЯДКА"
+
+msgid "No battery"
+msgstr "Нет батареи"
+
+msgid "Day {} of {}"
+msgstr "День {} из {}"
+
+msgid "Battery charge, with a bolt while charging"
+msgstr "Заряд батареи, с молнией при зарядке"
+
+msgid "Click to mute, scroll to change the volume"
+msgstr "Клик — выключить звук, колесо — громкость"
+
+msgid "How full the system drive is"
+msgstr "Заполненность системного диска"
+
+msgid "The day of the year and how much has gone"
+msgstr "День года и какая часть прошла"
+
+msgid "Stopwatch"
+msgstr "Секундомер"
+
+msgid "Pomodoro"
+msgstr "Помодоро"
+
+msgid "Countdown"
+msgstr "Обратный отсчёт"
+
+msgid "World clock"
+msgstr "Мировое время"
+
+msgid "Note"
+msgstr "Заметка"
+
+msgid "Break"
+msgstr "Перерыв"
+
+msgid "Long break"
+msgstr "Длинный перерыв"
+
+msgid "same time"
+msgstr "то же время"
+
+msgid "Yesterday"
+msgstr "Вчера"
+
+msgid "Tomorrow"
+msgstr "Завтра"
+
+msgid "Unknown city"
+msgstr "Неизвестный город"
+
+msgid "Set a date"
+msgstr "Укажите дату"
+
+msgid "day left"
+msgstr "остался день"
+
+msgid "days left"
+msgstr "дн. осталось"
+
+msgid "day ago"
+msgstr "день назад"
+
+msgid "days ago"
+msgstr "дн. назад"
+
+msgid "Click to write a note"
+msgstr "Нажмите, чтобы написать заметку"

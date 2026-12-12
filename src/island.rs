@@ -223,6 +223,7 @@ impl Island {
             pointer_on_window: mouse_is_over_island,
             pointer_at_screen_edge: self.pointer_at_screen_top_above_island(),
             in_use: self.window.get_pinned()
+                || self.window.get_claude_details_open()
                 || self.window.get_file_drag_over()
                 || claude_needs_the_user
                 || announcing_track,
@@ -234,7 +235,11 @@ impl Island {
         }
 
         // While a new song is shown, the mouse over it uses its buttons instead of opening the panel.
-        let should_expand = in_view && (self.window.get_pinned() || (mouse_is_over_island && !announcing_track));
+        // The detailed Claude panel keeps the island open until it is closed.
+        let should_expand = in_view
+            && (self.window.get_pinned()
+                || self.window.get_claude_details_open()
+                || (mouse_is_over_island && !announcing_track));
         if self.window.get_expanded() != should_expand {
             self.window.set_expanded(should_expand);
         }

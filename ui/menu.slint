@@ -6,7 +6,7 @@
 
 import { Theme } from "theme.slint";
 import { LiveData } from "live_data.slint";
-import { Chip, FluentIcon, Slider, ToggleTile } from "components.slint";
+import { FluentIcon, Slider } from "components.slint";
 
 // One line of the list at the bottom: an icon and a label.
 component MenuRow {
@@ -17,31 +17,32 @@ component MenuRow {
     in property <color> color: Theme.data.dock-widget-text;
     callback clicked();
 
-    height: 34px;
+    height: 28px;
 
     Rectangle {
-        border-radius: 9px;
+        border-radius: 8px;
         background: touch.has-hover ? Theme.data.dock-widget-background : transparent;
         animate background { duration: 100ms; }
     }
 
     HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 10px;
-        spacing: 12px;
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 10px;
 
         FluentIcon {
             width: 16px;
             text: glyph;
-            font-size: 14px;
+            font-size: 13px;
             color: root.color;
         }
         Text {
             text: label;
             color: root.color;
-            font-size: 13px;
+            font-size: 12px;
             vertical-alignment: center;
             horizontal-stretch: 1;
+            overflow: elide;
         }
         if detail != "": Text {
             text: detail;
@@ -49,6 +50,100 @@ component MenuRow {
             font-size: 11px;
             vertical-alignment: center;
         }
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+// A smaller version of the switch tiles of `components.slint`, so the menu fits on a laptop screen.
+component MiniTile {
+    in property <string> glyph;
+    in property <string> label;
+    in property <string> detail;
+    in property <bool> on;
+    in property <color> background;
+    in property <color> text-color;
+    in property <color> secondary-text-color;
+    callback clicked();
+
+    height: 40px;
+
+    Rectangle {
+        border-radius: 12px;
+        background: touch.has-hover ? root.background.brighter(0.25) : root.background;
+        animate background { duration: 120ms; }
+    }
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 8px;
+
+        Rectangle {
+            width: 26px;
+            height: 26px;
+            y: (parent.height - self.height) / 2;
+            border-radius: self.width / 2;
+            background: on ? Theme.data.island-accent : #FFFFFF1F;
+            animate background { duration: 160ms; }
+
+            FluentIcon {
+                text: glyph;
+                font-size: 12px;
+                color: on ? white : root.text-color;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            Text {
+                text: label;
+                color: text-color;
+                font-size: 11px;
+                font-weight: 600;
+                overflow: elide;
+            }
+            Text {
+                text: detail;
+                color: secondary-text-color;
+                font-size: 10px;
+                overflow: elide;
+            }
+        }
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+// A smaller version of the chips of `components.slint`.
+component MiniChip {
+    in property <string> text;
+    in property <bool> selected;
+    in property <color> text-color;
+    in property <color> background;
+    callback clicked();
+
+    min-width: label.preferred-width + 18px;
+    height: 22px;
+
+    Rectangle {
+        border-radius: self.height / 2;
+        background: selected ? Theme.data.island-accent : touch.has-hover ? root.background.brighter(0.3) : root.background;
+        animate background { duration: 120ms; }
+    }
+
+    label := Text {
+        text: root.text;
+        color: selected ? white : text-color;
+        font-size: 11px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
     }
 
     touch := TouchArea {
@@ -70,7 +165,7 @@ export struct ThemeChoice {
 
 export component MenuWindow inherits Window {
     // Transparent space around the panel so its shadow is not cut off.
-    private property <length> shadow-space: 16px;
+    private property <length> shadow-space: 12px;
     private property <color> tile-background: Theme.data.dock-widget-background;
     private property <color> text-color: Theme.data.dock-widget-text;
     private property <color> secondary-text-color: Theme.data.dock-widget-text-secondary;
@@ -98,6 +193,9 @@ export component MenuWindow inherits Window {
     in property <string> update-check-result;
     callback check-for-updates();
 
+    // The tallest the window may be (the work area of the screen, set by Rust): a longer menu scrolls.
+    in property <length> screen-limit-height: 4000px;
+
     // This copy's version, always shown next to the name.
     in property <string> version;
     // The menu got taller or shorter (for example when a new version is announced): Rust moves
@@ -115,6 +213,7 @@ export component MenuWindow inherits Window {
     callback show-island-toggled();
     callback start-with-windows-toggled();
     callback island-pin-toggled();
+    callback open-widgets();
     callback edit-settings();
     callback open-settings-folder();
     callback reload-settings();
@@ -127,7 +226,7 @@ export component MenuWindow inherits Window {
     always-on-top: true;
     background: transparent;
     default-font-family: Theme.data.font-family;
-    width: 340px;
+    width: 312px;
     height: panel.height + 2 * shadow-space;
 
     FocusScope {
@@ -144,8 +243,9 @@ export component MenuWindow inherits Window {
         x: shadow-space;
         y: shadow-space;
         width: root.width - 2 * shadow-space;
-        height: content.preferred-height;
-        border-radius: 18px;
+        height: min(content.preferred-height, root.screen-limit-height - 2 * shadow-space);
+        border-radius: 16px;
+        clip: true;
         // Nearly solid: without a blur behind it, a see-through panel is hard to read.
         background: Theme.data.dock-background.with-alpha(0.97);
         border-width: 1px;
@@ -154,9 +254,13 @@ export component MenuWindow inherits Window {
         drop-shadow-blur: 16px;
         drop-shadow-offset-y: 4px;
 
+        Flickable {
+            content-height: content.preferred-height;
+            interactive: content.preferred-height > self.height;
+
         content := VerticalLayout {
-            padding: 14px;
-            spacing: 12px;
+            padding: 10px;
+            spacing: 8px;
 
             // ---- Header ----
             HorizontalLayout {
@@ -164,8 +268,8 @@ export component MenuWindow inherits Window {
 
                 Image {
                     source: @image-url("../assets/logo.svg");
-                    width: 32px;
-                    height: 32px;
+                    width: 28px;
+                    height: 28px;
                 }
                 VerticalLayout {
                     alignment: center;
@@ -177,7 +281,7 @@ export component MenuWindow inherits Window {
                         Text {
                             text: "Vision";
                             color: text-color;
-                            font-size: 15px;
+                            font-size: 14px;
                             font-weight: 700;
                         }
                         Text {
@@ -190,15 +294,15 @@ export component MenuWindow inherits Window {
                     Text {
                         text: LiveData.date.weekday + " " + LiveData.date.day + "  ·  " + LiveData.date.time;
                         color: secondary-text-color;
-                        font-size: 11px;
+                        font-size: 10px;
                     }
                 }
             }
 
             // ---- Update ----
             if update-version != "": Rectangle {
-                height: 44px;
-                border-radius: 12px;
+                height: 36px;
+                border-radius: 10px;
                 background: update-touch.has-hover ? Theme.data.island-accent.brighter(0.15) : Theme.data.island-accent;
 
                 update-touch := TouchArea {
@@ -237,10 +341,10 @@ export component MenuWindow inherits Window {
 
             // ---- Switches ----
             GridLayout {
-                spacing: 8px;
+                spacing: 6px;
 
                 Row {
-                    ToggleTile {
+                    MiniTile {
                         // "Full screen"
                         glyph: "\u{E740}";
                         label: @tr("Taskbar");
@@ -251,7 +355,7 @@ export component MenuWindow inherits Window {
                         secondary-text-color: secondary-text-color;
                         clicked => { root.hide-taskbar-toggled(); }
                     }
-                    ToggleTile {
+                    MiniTile {
                         // "View all"
                         glyph: "\u{E8A9}";
                         label: @tr("Dock");
@@ -264,7 +368,7 @@ export component MenuWindow inherits Window {
                     }
                 }
                 Row {
-                    ToggleTile {
+                    MiniTile {
                         // "TV monitor"
                         glyph: "\u{E7F4}";
                         label: @tr("Island");
@@ -275,7 +379,7 @@ export component MenuWindow inherits Window {
                         secondary-text-color: secondary-text-color;
                         clicked => { root.show-island-toggled(); }
                     }
-                    ToggleTile {
+                    MiniTile {
                         // "Pin"
                         glyph: "\u{E718}";
                         label: @tr("Pin island");
@@ -288,7 +392,7 @@ export component MenuWindow inherits Window {
                     }
                 }
                 Row {
-                    ToggleTile {
+                    MiniTile {
                         // "Power button"
                         glyph: "\u{E7E8}";
                         label: @tr("Autostart");
@@ -299,7 +403,7 @@ export component MenuWindow inherits Window {
                         secondary-text-color: secondary-text-color;
                         clicked => { root.start-with-windows-toggled(); }
                     }
-                    ToggleTile {
+                    MiniTile {
                         // @tr("Microphone")
                         glyph: "\u{E720}";
                         label: @tr("Microphone");
@@ -315,16 +419,16 @@ export component MenuWindow inherits Window {
 
             // ---- Volume ----
             if LiveData.system.has-speakers: Rectangle {
-                height: 52px;
-                border-radius: 14px;
+                height: 46px;
+                border-radius: 12px;
                 background: tile-background;
 
                 VerticalLayout {
                     padding-left: 12px;
                     padding-right: 12px;
-                    padding-top: 6px;
-                    padding-bottom: 8px;
-                    spacing: 4px;
+                    padding-top: 4px;
+                    padding-bottom: 6px;
+                    spacing: 2px;
 
                     Text {
                         text: @tr("Sound") + "  ·  " + (LiveData.system.muted ? @tr("Muted") : LiveData.system.volume-percent + "%");
@@ -336,7 +440,7 @@ export component MenuWindow inherits Window {
                         // "Volume" or "Mute"
                         glyph: LiveData.system.muted ? "\u{E74F}" : "\u{E767}";
                         value: LiveData.system.muted ? 0 : LiveData.system.volume-percent / 100;
-                        height: 22px;
+                        height: 20px;
                         track-color: Theme.data.dock-border;
                         changed(value) => { LiveData.set-volume(round(value * 100)); }
                     }
@@ -345,19 +449,19 @@ export component MenuWindow inherits Window {
 
             // ---- Theme ----
             VerticalLayout {
-                spacing: 6px;
+                spacing: 4px;
 
                 Text {
                     text: @tr("Theme");
                     color: secondary-text-color;
-                    font-size: 11px;
+                    font-size: 10px;
                     font-weight: 600;
                 }
                 for row in theme-rows: HorizontalLayout {
-                    spacing: 6px;
+                    spacing: 4px;
                     alignment: start;
 
-                    for theme in row: Chip {
+                    for theme in row: MiniChip {
                         text: theme.name;
                         selected: theme.id == current-theme;
                         text-color: text-color;
@@ -368,44 +472,41 @@ export component MenuWindow inherits Window {
             }
 
             // ---- Dock size ----
-            VerticalLayout {
-                spacing: 6px;
+            HorizontalLayout {
+                spacing: 4px;
 
                 Text {
                     text: @tr("Dock size");
                     color: secondary-text-color;
-                    font-size: 11px;
+                    font-size: 10px;
                     font-weight: 600;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
                 }
-                HorizontalLayout {
-                    spacing: 6px;
-                    alignment: start;
-
-                    for size-name[index] in [@tr("Small"), @tr("Medium"), @tr("Large")]: Chip {
-                        text: size-name;
-                        selected: index == dock-size;
-                        text-color: text-color;
-                        background: tile-background;
-                        clicked => { root.dock-size-chosen(index); }
-                    }
+                for size-name[index] in [@tr("Small"), @tr("Medium"), @tr("Large")]: MiniChip {
+                    text: size-name;
+                    selected: index == dock-size;
+                    text-color: text-color;
+                    background: tile-background;
+                    clicked => { root.dock-size-chosen(index); }
                 }
             }
 
             // ---- Language ----
             VerticalLayout {
-                spacing: 6px;
+                spacing: 4px;
 
                 Text {
                     text: @tr("Language");
                     color: secondary-text-color;
-                    font-size: 11px;
+                    font-size: 10px;
                     font-weight: 600;
                 }
                 for row in language-rows: HorizontalLayout {
-                    spacing: 6px;
+                    spacing: 4px;
                     alignment: start;
 
-                    for language in row: Chip {
+                    for language in row: MiniChip {
                         text: language.name;
                         selected: language.index == current-language;
                         text-color: text-color;
@@ -424,6 +525,12 @@ export component MenuWindow inherits Window {
             VerticalLayout {
                 spacing: 0px;
 
+                MenuRow {
+                    // "Grid"
+                    glyph: "\u{E8A9}";
+                    label: @tr("Widgets…");
+                    clicked => { root.open-widgets(); }
+                }
                 MenuRow {
                     // "Edit"
                     glyph: "\u{E70F}";
@@ -457,6 +564,7 @@ export component MenuWindow inherits Window {
                     clicked => { root.quit(); }
                 }
             }
+        }
         }
     }
 }

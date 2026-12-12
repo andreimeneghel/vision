@@ -10,10 +10,13 @@
 import { DockDecoration } from "dock_decorations.slint";
 import { Theme } from "theme.slint";
 import { LiveData } from "live_data.slint";
+import { CalculatorWidget, DownloadsWidget, LockScreenWidget, RecycleBinWidget, ScreenshotWidget } from "widgets_shortcuts.slint";
 import {
     CalendarWidget, ClaudeWidget, ClockWidget, DockItemTouchArea, MusicWidget, NetworkWidget, SeparatorWidget, StartButtonWidget,
     SystemWidget, TrayWidget, WeatherWidget,
 } from "dock_widgets.slint";
+import { CountdownWidget, NoteWidget, PomodoroWidget, StopwatchWidget, WorldClockWidget } from "widgets_time.slint";
+import { BatteryWidget, DiskWidget, MoonPhaseWidget, UptimeWidget, VolumeWidget, YearProgressWidget } from "widgets_system.slint";
 
 export enum DockItemKind {
     app,
@@ -27,6 +30,22 @@ export enum DockItemKind {
     network,
     tray,
     claude,
+    battery,
+    volume,
+    disk,
+    uptime,
+    year-progress,
+    moon-phase,
+    stopwatch,
+    pomodoro,
+    countdown,
+    world-clock,
+    note,
+    recycle-bin,
+    downloads,
+    screenshot,
+    lock-screen,
+    calculator,
 }
 
 export struct DockItem {
@@ -349,6 +368,152 @@ export component DockWindow inherits Window {
                 height: Theme.data.dock-icon-size;
             }
             if item.kind == DockItemKind.claude: ClaudeWidget {
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
+            }
+            if item.kind == DockItemKind.battery: BatteryWidget {
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
+            }
+            if item.kind == DockItemKind.volume: VolumeWidget {
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
+            }
+            if item.kind == DockItemKind.disk: DiskWidget {
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
+            }
+            if item.kind == DockItemKind.uptime: UptimeWidget {
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
+            }
+            if item.kind == DockItemKind.year-progress: YearProgressWidget {
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
+            }
+            if item.kind == DockItemKind.moon-phase: MoonPhaseWidget {
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
+            }
+            if item.kind == DockItemKind.stopwatch: StopwatchWidget {
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
+            }
+            if item.kind == DockItemKind.pomodoro: PomodoroWidget {
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
+            }
+            if item.kind == DockItemKind.countdown: CountdownWidget {
+                key: item.label;
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
+            }
+            if item.kind == DockItemKind.world-clock: WorldClockWidget {
+                key: item.label;
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
+            }
+            if item.kind == DockItemKind.note: NoteWidget {
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
+            }
+            if item.kind == DockItemKind.recycle-bin: RecycleBinWidget {
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
+            }
+            if item.kind == DockItemKind.downloads: DownloadsWidget {
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
+            }
+            if item.kind == DockItemKind.screenshot: ScreenshotWidget {
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
+            }
+            if item.kind == DockItemKind.lock-screen: LockScreenWidget {
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
+            }
+            if item.kind == DockItemKind.calculator: CalculatorWidget {
                 width: item.resting-width * widget-scale(item.resting-center-x);
                 height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
                 animate width, height { duration: 90ms; easing: ease-out; }

@@ -28,6 +28,8 @@ use crate::platform::running_apps::{self, RunningApp};
 use crate::platform::{cursor, icons, screen, shell, system};
 use crate::settings::{self, DockItemSettings};
 use crate::ui::{self, DockItem, DockItemKind, DockWindow, Theme, ThemeData};
+use crate::widget_catalog;
+use crate::widget_gallery::WidgetGallery;
 use crate::window_previews::{Hover, WindowPreviews};
 
 /// Value of `pointer-x` meaning "the mouse is not over the dock" (see `ui/dock.slint`).
@@ -85,6 +87,8 @@ pub struct Dock {
     previews: Rc<WindowPreviews>,
     /// Every installed app, to open one or pin it (see `app_list.rs`).
     app_list: Rc<AppList>,
+    /// Adds, removes and orders the widgets (see `widget_gallery.rs`).
+    widget_gallery: Rc<WidgetGallery>,
     state: RefCell<DockState>,
     /// The rows shown by the user interface. Updated in place so unchanged items keep their animations.
     rows: Rc<VecModel<DockItem>>,
@@ -128,6 +132,7 @@ impl Dock {
             menu: DockMenu::new()?,
             previews: WindowPreviews::new()?,
             app_list: AppList::new()?,
+            widget_gallery: WidgetGallery::new()?,
             state: RefCell::new(DockState {
                 wide_tray: cfg!(windows) && system::battery().is_some(),
                 ..Default::default()
@@ -140,6 +145,7 @@ impl Dock {
         });
         dock.connect_mouse_actions();
         dock.connect_app_list();
+        dock.connect_widget_gallery();
         // Clicking an open app's icon minimizes it when it was in front.
         #[cfg(windows)]
         running_apps::track_foreground_window();
@@ -207,6 +213,7 @@ impl Dock {
         self.menu.apply_theme(theme);
         self.previews.window().global::<Theme>().set_data(theme.clone());
         self.app_list.apply_theme(theme);
+        self.widget_gallery.apply_theme(theme);
         {
             let mut state = self.state.borrow_mut();
             state.icon_size = theme.dock_icon_size;
@@ -217,6 +224,8 @@ impl Dock {
 
     pub fn set_items(&self, items: &[DockItemSettings]) {
         self.state.borrow_mut().configured_items = items.to_vec();
+        self.widget_gallery.set_items(items);
+        crate::widgets_time::configure(&self.window, items);
         self.rebuild();
     }
 
@@ -294,11 +303,36 @@ impl Dock {
             || self.menu.is_open()
             || self.previews.is_open()
             || self.app_list.is_open()
+            || self.widget_gallery.is_open()
     }
 
     /// Opens (or closes) the list of installed apps above the dock.
     pub fn toggle_app_list(&self) {
         self.app_list.toggle(&self.pinned_targets(), self.top());
+    }
+
+    /// Opens (or closes) the widget gallery above the dock: at the mouse, or in the middle of
+    /// the screen when `centered` (asked for from the tray menu).
+    pub fn toggle_widget_gallery(&self, centered: bool) {
+        self.widget_gallery.toggle(self.top(), centered);
+    }
+
+    /// The gallery's buttons add, remove and move widgets in the dock.
+    fn connect_widget_gallery(self: &Rc<Self>) {
+        let dock = Rc::downgrade(self);
+        self.widget_gallery.on_toggle(move |widget| {
+            if let Some(dock) = dock.upgrade() {
+                dock.change_items(|items| widget_catalog::toggle_widget(items, widget));
+            }
+        });
+        let dock = Rc::downgrade(self);
+        self.widget_gallery.on_move(move |widget, to_the_right| {
+            if let Some(dock) = dock.upgrade() {
+                let visible: Vec<DockItemSettings> =
+                    widget_catalog::catalog().into_iter().map(|info| info.kind).collect();
+                dock.change_items(|items| widget_catalog::move_widget(items, widget, to_the_right, &visible));
+            }
+        });
     }
 
     /// The targets of the apps pinned to the dock.
@@ -346,10 +380,15 @@ impl Dock {
         }
         self.change_items(|items| {
             for file in files {
+                // A folder keeps its whole name ("My.Project"); a drive ("C:\") has none, so it
+                // is named by its path.
+                let name_part = if file.is_dir() { file.file_name() } else { file.file_stem() };
                 let app = InstalledApp {
-                    name: file
-                        .file_stem()
-                        .map_or_else(|| file.to_string_lossy(), |stem| stem.to_string_lossy())
+                    name: name_part
+                        .map_or_else(
+                            || std::borrow::Cow::Owned(file.to_string_lossy().trim_end_matches('\\').to_owned()),
+                            |name| name.to_string_lossy(),
+                        )
                         .into_owned(),
                     target: file.to_string_lossy().into_owned(),
                 };
@@ -516,8 +555,9 @@ impl Dock {
         if info.source != RowSource::OpenApp {
             let dock = Rc::downgrade(self);
             let (glyph, label) = if info.source == RowSource::Widget {
-                // "Remove"
-                ("\u{E738}", tr("Remove from dock"))
+                // "Remove": the widget comes back from "Add to the dock" in this same menu.
+                let name = settings_item.as_ref().map(|widget| tr(widget_name(widget))).unwrap_or_default();
+                ("\u{E738}", tr("Hide {}").replace("{}", &name))
             } else {
                 // "Unpin"
                 ("\u{E77A}", tr("Unpin from dock"))
@@ -527,6 +567,17 @@ impl Dock {
                     dock.change_items(|items| remove_item(items, info.settings_index));
                 }
             }));
+            // The Recycle Bin also empties itself from here.
+            if settings_item == Some(DockItemSettings::RecycleBin) {
+                // "Delete"
+                let mut empty = DockMenuChoice::new(
+                    "\u{E74D}",
+                    tr("Empty Recycle Bin"),
+                    crate::widgets_shortcuts::empty_recycle_bin,
+                );
+                empty.danger = true;
+                item_choices.push(empty);
+            }
         } else if let Some(app) = running_app.clone().filter(running_apps::can_be_pinned) {
             let dock = Rc::downgrade(self);
             let pinned_app = pinned_app_for(&app);
@@ -549,22 +600,14 @@ impl Dock {
                 dock.toggle_app_list();
             }
         })];
-        let current_items = self.state.borrow().configured_items.clone();
-        let widget_choices = ADDABLE_WIDGETS
-            .iter()
-            .filter(|widget| !current_items.contains(widget))
-            .map(|widget| {
-                let dock = Rc::downgrade(self);
-                let widget = widget.clone();
-                let position = info.settings_index + 1;
-                // "Add"
-                DockMenuChoice::new("\u{E710}", tr(widget_name(&widget)), move || {
-                    if let Some(dock) = dock.upgrade() {
-                        dock.change_items(|items| items.insert(position.min(items.len()), widget.clone()));
-                    }
-                })
-            });
-        add_choices.extend(widget_choices);
+        // Every widget is in the gallery, which also takes them out and puts them in order.
+        let dock = Rc::downgrade(self);
+        // "Grid"
+        add_choices.push(DockMenuChoice::new("\u{E8A9}", tr("Widgets…"), move || {
+            if let Some(dock) = dock.upgrade() {
+                dock.toggle_widget_gallery(false);
+            }
+        }));
 
         // Last group: the app's windows, like the taskbar's menu.
         let mut window_choices: Vec<DockMenuChoice> = Vec::new();
@@ -676,7 +719,12 @@ impl DockState {
                     }
                 }
                 widget => {
-                    items.push(widget_row(widget_kind(&widget)));
+                    let mut row = widget_row(widget_kind(&widget));
+                    // These widgets find their own text by this number (see `widgets_time.rs`).
+                    if matches!(widget, DockItemSettings::Countdown { .. } | DockItemSettings::WorldClock { .. }) {
+                        row.label = settings_index.to_string().into();
+                    }
+                    items.push(row);
                     row_infos.push(RowInfo {
                         action: ClickAction::Nothing,
                         settings_index,
@@ -751,6 +799,22 @@ fn widget_kind(item: &DockItemSettings) -> DockItemKind {
         DockItemSettings::Network => DockItemKind::Network,
         DockItemSettings::Tray => DockItemKind::Tray,
         DockItemSettings::Claude => DockItemKind::Claude,
+        DockItemSettings::Battery => DockItemKind::Battery,
+        DockItemSettings::Volume => DockItemKind::Volume,
+        DockItemSettings::Disk => DockItemKind::Disk,
+        DockItemSettings::Uptime => DockItemKind::Uptime,
+        DockItemSettings::YearProgress => DockItemKind::YearProgress,
+        DockItemSettings::MoonPhase => DockItemKind::MoonPhase,
+        DockItemSettings::RecycleBin => DockItemKind::RecycleBin,
+        DockItemSettings::Downloads => DockItemKind::Downloads,
+        DockItemSettings::Screenshot => DockItemKind::Screenshot,
+        DockItemSettings::LockScreen => DockItemKind::LockScreen,
+        DockItemSettings::Calculator => DockItemKind::Calculator,
+        DockItemSettings::Stopwatch => DockItemKind::Stopwatch,
+        DockItemSettings::Pomodoro => DockItemKind::Pomodoro,
+        DockItemSettings::Countdown { .. } => DockItemKind::Countdown,
+        DockItemSettings::WorldClock { .. } => DockItemKind::WorldClock,
+        DockItemSettings::Note => DockItemKind::Note,
     }
 }
 
@@ -758,14 +822,29 @@ fn widget_kind(item: &DockItemSettings) -> DockItemKind {
 fn resting_width(kind: DockItemKind, icon_size: f32, wide_tray: bool) -> f32 {
     let icons_wide = match kind {
         DockItemKind::App | DockItemKind::StartButton | DockItemKind::Calendar => 1.0,
+        // The shortcuts are as big as an app icon.
+        DockItemKind::RecycleBin
+        | DockItemKind::Downloads
+        | DockItemKind::Screenshot
+        | DockItemKind::LockScreen
+        | DockItemKind::Calculator => 1.0,
         DockItemKind::Separator => 0.25,
         DockItemKind::Music => 4.2,
         DockItemKind::Clock => 1.6,
         DockItemKind::Weather => 2.6,
         DockItemKind::System | DockItemKind::Claude => 2.0,
         DockItemKind::Network => 1.9,
+        DockItemKind::Battery => 1.9,
+        DockItemKind::Volume => 1.7,
+        DockItemKind::Disk => 2.3,
+        DockItemKind::Uptime => 1.5,
+        DockItemKind::YearProgress => 2.3,
+        DockItemKind::MoonPhase => 3.2,
         DockItemKind::Tray if wide_tray => 1.8,
         DockItemKind::Tray => 1.3,
+        DockItemKind::Stopwatch | DockItemKind::Countdown | DockItemKind::WorldClock => 1.9,
+        DockItemKind::Pomodoro => 2.2,
+        DockItemKind::Note => 2.4,
     };
     icon_size * icons_wide
 }
@@ -851,21 +930,8 @@ fn remove_item(items: &mut Vec<DockItemSettings>, index: usize) {
     }
 }
 
-/// Widgets the right-click menu offers to add when they are not in the dock.
-const ADDABLE_WIDGETS: [DockItemSettings; 9] = [
-    DockItemSettings::StartButton,
-    DockItemSettings::Music,
-    DockItemSettings::Calendar,
-    DockItemSettings::Clock,
-    DockItemSettings::Weather,
-    DockItemSettings::System,
-    DockItemSettings::Network,
-    DockItemSettings::Claude,
-    DockItemSettings::Tray,
-];
-
 /// The name of a widget in the right-click menu.
-fn widget_name(item: &DockItemSettings) -> &'static str {
+pub(crate) fn widget_name(item: &DockItemSettings) -> &'static str {
     match item {
         // Each name is also in the translation files (see `language.rs`).
         DockItemSettings::App { .. } => "App",
@@ -882,6 +948,22 @@ fn widget_name(item: &DockItemSettings) -> &'static str {
         DockItemSettings::Network => "Network speed",
         DockItemSettings::Tray => "Tray icons",
         DockItemSettings::Claude => "Claude usage",
+        DockItemSettings::Battery => "Battery",
+        DockItemSettings::Volume => "Volume",
+        DockItemSettings::Disk => "Disk",
+        DockItemSettings::Uptime => "Uptime",
+        DockItemSettings::YearProgress => "Year progress",
+        DockItemSettings::MoonPhase => "Moon phase",
+        DockItemSettings::RecycleBin => "Recycle Bin",
+        DockItemSettings::Downloads => "Downloads",
+        DockItemSettings::Screenshot => "Screenshot",
+        DockItemSettings::LockScreen => "Lock screen",
+        DockItemSettings::Calculator => "Calculator",
+        DockItemSettings::Stopwatch => "Stopwatch",
+        DockItemSettings::Pomodoro => "Pomodoro",
+        DockItemSettings::Countdown { .. } => "Countdown",
+        DockItemSettings::WorldClock { .. } => "World clock",
+        DockItemSettings::Note => "Note",
     }
 }
 

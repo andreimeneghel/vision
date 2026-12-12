@@ -15,6 +15,7 @@ use slint::{ComponentHandle, ModelRc, VecModel};
 
 use crate::claude::{self, ClaudeActivity, LimitWindow, SessionStatus, UsageLimits};
 use crate::claude_account::{AccountState, ButtonClicked};
+use crate::claude_usage_stats::{self, Refresh, Totals, UsageStats};
 use crate::clipboard_history::{self, Clip};
 use crate::countdown::{CountdownState, format_remaining};
 use crate::language::{self, tr};
@@ -25,6 +26,7 @@ use crate::platform::{audio, keyboard, session, shell, shell_flyouts};
 use crate::system_monitor::{SystemReading, format_speed};
 use crate::ui::{self, DockWindow, FlyoutWindow, IslandWindow, LiveData, MenuWindow};
 use crate::weather::{Condition, WeatherReport, format_temperature};
+use crate::widgets_system::Extras;
 
 #[derive(Clone)]
 pub struct LiveDataWriter {
@@ -74,6 +76,23 @@ impl LiveDataWriter {
         self.update(move |live_data| live_data.set_system(to_ui_system(&reading)));
     }
 
+    pub fn show_extras(&self, extras: Extras) {
+        self.update(move |live_data| {
+            live_data.set_extras(ui::ExtraInfo {
+                has_disk: extras.has_disk,
+                disk_used: extras.disk_used,
+                disk_free: extras.disk_free.as_str().into(),
+                uptime: extras.uptime.as_str().into(),
+                year_day: i32::try_from(extras.year_day).unwrap_or(0),
+                year_days: i32::try_from(extras.year_days).unwrap_or(365),
+                year_progress: extras.year_progress,
+                moon_name: extras.moon_name.as_str().into(),
+                moon_path: extras.moon_path.as_str().into(),
+                moon_light: extras.moon_light,
+            });
+        });
+    }
+
     pub fn show_claude(&self, sessions: Vec<SessionStatus>, usage: UsageLimits) {
         self.update(move |live_data| {
             live_data.set_claude_usage(ui::ClaudeUsage {
@@ -88,6 +107,10 @@ impl LiveDataWriter {
             let ui_sessions: Vec<ui::ClaudeSession> = sessions.iter().map(to_ui_session).collect();
             live_data.set_claude_sessions(ModelRc::new(VecModel::from(ui_sessions)));
         });
+    }
+
+    pub fn show_claude_stats(&self, stats: UsageStats) {
+        self.update(move |live_data| live_data.set_claude_stats(to_ui_stats(&stats)));
     }
 
     pub fn show_claude_account(&self, account: AccountState) {
@@ -187,6 +210,7 @@ pub fn connect_actions(
     live_data: &LiveData,
     media_commands: Sender<MediaCommand>,
     claude_account_clicks: Sender<ButtonClicked>,
+    claude_stats_refreshes: Sender<Refresh>,
 ) {
     // If the media thread stopped, the buttons simply do nothing: ignoring send errors is fine.
     let commands = media_commands.clone();
@@ -214,6 +238,10 @@ pub fn connect_actions(
     // If the account thread stopped, the button simply does nothing.
     live_data.on_claude_account_button(move || {
         let _ = claude_account_clicks.send(ButtonClicked);
+    });
+    // Same for the tokens read from the conversations.
+    live_data.on_claude_stats_refresh(move || {
+        let _ = claude_stats_refreshes.send(Refresh);
     });
 
     live_data.on_set_volume(|percent| audio::set_speaker_volume(u8::try_from(percent.clamp(0, 100)).unwrap_or(0)));
@@ -337,6 +365,37 @@ fn to_ui_limit(window: Option<&LimitWindow>) -> ui::ClaudeLimit {
         available: true,
         used: (window.used_percentage / 100.0).clamp(0.0, 1.0),
         resets_in: claude::time_until(window.resets_at).into(),
+    }
+}
+
+fn to_ui_stats(stats: &UsageStats) -> ui::ClaudeStats {
+    let busiest = stats.models.iter().map(|(_, totals)| totals.tokens()).max().unwrap_or(0).max(1);
+    ui::ClaudeStats {
+        available: true,
+        day: to_ui_totals(&stats.day),
+        week: to_ui_totals(&stats.week),
+        models: ModelRc::new(VecModel::from(
+            stats
+                .models
+                .iter()
+                .map(|(name, totals)| ui::ClaudeModelUsage {
+                    name: name.as_str().into(),
+                    tokens: claude_usage_stats::format_count(totals.tokens()).into(),
+                    messages: claude_usage_stats::format_count(totals.messages).into(),
+                    share: totals.tokens() as f32 / busiest as f32,
+                })
+                .collect::<Vec<_>>(),
+        )),
+    }
+}
+
+fn to_ui_totals(totals: &Totals) -> ui::ClaudeTotals {
+    ui::ClaudeTotals {
+        messages: claude_usage_stats::format_count(totals.messages).into(),
+        tokens: claude_usage_stats::format_count(totals.tokens()).into(),
+        input: claude_usage_stats::format_count(totals.input).into(),
+        output: claude_usage_stats::format_count(totals.output).into(),
+        cache: claude_usage_stats::format_count(totals.cache).into(),
     }
 }
 

@@ -55,6 +55,26 @@ temperature_unit = "celsius"
 #   "claude"         how much of the Claude 5-hour and weekly limits is used (see README)
 #   "network"        download and upload speed
 #   "tray"           battery, network, volume and the hidden tray icons
+#   "stopwatch"      click to start and pause; the arrow button starts over
+#   "pomodoro"       25 minutes of focus, 5 of rest (15 every fourth); click to start and pause
+#   "countdown"      days left until a date (needs `date`, and `label` if you like)
+#   "world-clock"    the time in another city (needs `city`)
+#   "note"           a sticky note; click it to write in note.txt, next to this file
+#
+# Countdown and world clock look like this (you can have several of each):
+#
+#   [[dock.items]]
+#   type = "countdown"
+#   label = "Vacation"
+#   date = "2027-01-15"          # year-month-day
+#
+#   [[dock.items]]
+#   type = "world-clock"
+#   city = "Tokyo"               # or an offset, like "UTC+5:30"
+#
+# Cities Vision knows: London, Lisbon, Paris, Berlin, Madrid, Rome, Moscow, Dubai, Mumbai,
+# Singapore, Shanghai, Tokyo, Sydney, Auckland, New York, Chicago, Denver, Los Angeles,
+# Sao Paulo, Buenos Aires and more. For any other place, write its offset from UTC.
 #
 # `target` can be a program ("notepad.exe"), a folder, a file, a website address,
 # or a Windows place such as "shell:RecycleBinFolder".

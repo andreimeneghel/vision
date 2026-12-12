@@ -56,6 +56,28 @@ pub fn memory_usage() -> Option<(u64, u64)> {
     Some((total.saturating_sub(available), total))
 }
 
+/// Free and total bytes of the drive holding `/`, as (free, total).
+pub fn disk_usage() -> Option<(u64, u64)> {
+    let root = std::ffi::CString::new("/").ok()?;
+    // SAFETY: `stats` is a plain struct we own, and `statvfs` only writes into it.
+    let stats = unsafe {
+        let mut stats: libc::statvfs = std::mem::zeroed();
+        if libc::statvfs(root.as_ptr(), &mut stats) != 0 {
+            return None;
+        }
+        stats
+    };
+    let block = u64::from(stats.f_frsize);
+    Some((u64::from(stats.f_bavail) * block, u64::from(stats.f_blocks) * block))
+}
+
+/// Seconds since the computer started, from `/proc/uptime`.
+pub fn uptime_seconds() -> Option<u64> {
+    let uptime = fs::read_to_string("/proc/uptime").ok()?;
+    let seconds: f64 = uptime.split_whitespace().next()?.parse().ok()?;
+    Some(seconds as u64)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Battery {
     /// 0 to 100.

@@ -41,6 +41,33 @@ export struct ClaudeUsage {
     week: ClaudeLimit,
 }
 
+// What Claude Code used in one period, read from its conversations (src/claude_usage_stats.rs).
+// The numbers are already shortened for the screen, for example "12.3K".
+export struct ClaudeTotals {
+    messages: string,
+    // Tokens Claude read (new) plus tokens it wrote.
+    tokens: string,
+    input: string,
+    output: string,
+    cache: string,
+}
+
+export struct ClaudeModelUsage {
+    name: string,
+    tokens: string,
+    messages: string,
+    // 0 to 1: this model's part of the tokens of the busiest model.
+    share: float,
+}
+
+export struct ClaudeStats {
+    // False until the conversations have been read.
+    available: bool,
+    day: ClaudeTotals,
+    week: ClaudeTotals,
+    models: [ClaudeModelUsage],
+}
+
 export struct MediaInfo {
     // False when nothing is playing or paused.
     available: bool,
@@ -119,6 +146,27 @@ export struct SystemInfo {
     microphone-muted: bool,
 }
 
+// The slow numbers of the disk, uptime, year and moon widgets (src/widgets_system.rs).
+export struct ExtraInfo {
+    has-disk: bool,
+    // 0 to 1.
+    disk-used: float,
+    // Already formatted, for example "120 GB".
+    disk-free: string,
+    // For example "3h 12m".
+    uptime: string,
+    year-day: int,
+    year-days: int,
+    // 0 to 1.
+    year-progress: float,
+    // For example "Waxing crescent".
+    moon-name: string,
+    // SVG path of the lit part of the moon, in a 100 x 100 box.
+    moon-path: string,
+    // 0 (new moon) to 1 (full moon).
+    moon-light: float,
+}
+
 export enum TimerState {
     ready,
     running,
@@ -156,12 +204,15 @@ export global LiveData {
     in property <MediaInfo> media;
     in property <WeatherInfo> weather;
     in property <SystemInfo> system;
+    in property <ExtraInfo> extras;
     // Every recent Claude Code session, most recent first.
     in property <[ClaudeSession]> claude-sessions;
     // The single Claude activity worth showing in the small island, if `has-claude-headline` is true.
     in property <bool> has-claude-headline;
     in property <ClaudeActivity> claude-headline;
     in property <ClaudeUsage> claude-usage;
+    // The detailed numbers of the Claude panel (see `callback claude-stats-refresh`).
+    in property <ClaudeStats> claude-stats;
     in property <ClaudeAccountState> claude-account;
     // "Pro", "Max", "API"... or empty. Only meaningful when signed in.
     in property <string> claude-plan;
@@ -187,6 +238,8 @@ export global LiveData {
     callback lock-computer();
     // Signs in to Claude Code, opens it, or shows where to get it, depending on `claude-account`.
     callback claude-account-button();
+    // The detailed Claude panel was opened: read the tokens used again.
+    callback claude-stats-refresh();
 
     // 0 to 100.
     callback set-volume(int);

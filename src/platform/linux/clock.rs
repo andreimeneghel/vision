@@ -28,6 +28,19 @@ pub fn today(language: &str) -> Today {
     }
 }
 
+/// Today's date as (year, month 1 to 12, day 1 to 31).
+pub fn local_date() -> (i32, u32, u32) {
+    // SAFETY: `time` with a null pointer only returns the current time; `localtime_r` writes
+    // into `now`, a valid struct we own.
+    let now = unsafe {
+        let seconds = libc::time(std::ptr::null_mut());
+        let mut now: libc::tm = std::mem::zeroed();
+        libc::localtime_r(&seconds, &mut now);
+        now
+    };
+    (now.tm_year + 1900, (now.tm_mon + 1) as u32, now.tm_mday as u32)
+}
+
 /// The short name of the weekday of a date, in capitals, in `language` (for example "THU"
 /// or "QUI").
 pub fn weekday_of(year: u16, month: u16, day: u16, language: &str) -> String {

@@ -156,6 +156,47 @@ export component ProgressRing {
     }
 }
 
+// A solid cloud: three round bumps on a flat base, with a darker rim along the bottom.
+// Everything is opaque, so overlapping parts never show through each other.
+component SolidCloud inherits Rectangle {
+    in property <color> tone: #F1F6FC;
+    in property <color> shade: #C5D4E8;
+
+    // The darker underside, peeking out below the base.
+    Rectangle {
+        x: parent.width * 0.06;
+        y: parent.height * 0.46;
+        width: parent.width * 0.88;
+        height: parent.height * 0.54;
+        border-radius: self.height / 2;
+        background: shade;
+    }
+    Rectangle {
+        x: parent.width * 0.06;
+        y: parent.height * 0.42;
+        width: parent.width * 0.88;
+        height: parent.height * 0.5;
+        border-radius: self.height / 2;
+        background: tone;
+    }
+    Rectangle {
+        x: parent.width * 0.18;
+        y: parent.height * 0.18;
+        width: parent.height * 0.55;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: tone;
+    }
+    Rectangle {
+        x: parent.width * 0.40;
+        y: 0px;
+        width: parent.height * 0.7;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: tone;
+    }
+}
+
 // A small animated sky behind the weather: sun or stars, drifting clouds, falling rain or
 // snow, lightning. Everything moves slowly so it stays calm in the corner of the eye.
 export component WeatherSky inherits Rectangle {
@@ -205,12 +246,13 @@ export component WeatherSky inherits Rectangle {
         opacity: 0.35 + 0.65 * (0.5 + 0.5 * sin((time / 2600 + star.phase) * 360deg));
     }
 
-    // Clouds drift from left to right and come back from the left.
+    // Clouds drift from left to right and come back from the left. They are solid (nothing shows
+    // through them) and stay in the upper part, so the temperature below stays easy to read.
     for cloud in [
-        { y: 0.12, size: 0.55, speed: 46000, phase: 0.0, shown: 1 },
-        { y: 0.50, size: 0.42, speed: 61000, phase: 0.55, shown: 1 },
-        { y: 0.30, size: 0.48, speed: 53000, phase: 0.3, shown: 2 },
-    ]: Rectangle {
+        { y: 0.04, size: 0.36, speed: 46000, phase: 0.0, shown: 1 },
+        { y: 0.20, size: 0.30, speed: 61000, phase: 0.55, shown: 1 },
+        { y: 0.08, size: 0.33, speed: 53000, phase: 0.3, shown: 2 },
+    ]: SolidCloud {
         // Partly cloudy shows the first two clouds; grey skies, rain, snow and storms all three.
         visible: (some-clouds && cloud.shown == 1) || grey || wet || snowing;
         private property <length> cloud-width: parent.height * cloud.size * 1.9;
@@ -219,33 +261,8 @@ export component WeatherSky inherits Rectangle {
         y: parent.height * cloud.y;
         width: cloud-width;
         height: parent.height * cloud.size;
-        opacity: grey || wet ? 0.35 : 0.55;
-
-        // A cloud is three overlapping circles on a flat base.
-        Rectangle {
-            x: parent.width * 0.08;
-            y: parent.height * 0.4;
-            width: parent.width * 0.84;
-            height: parent.height * 0.6;
-            border-radius: self.height / 2;
-            background: white;
-        }
-        Rectangle {
-            x: parent.width * 0.18;
-            y: parent.height * 0.18;
-            width: parent.height * 0.65;
-            height: self.width;
-            border-radius: self.width / 2;
-            background: white;
-        }
-        Rectangle {
-            x: parent.width * 0.42;
-            y: 0px;
-            width: parent.height * 0.85;
-            height: self.width;
-            border-radius: self.width / 2;
-            background: white;
-        }
+        tone: grey || wet || snowing ? (is-day ? #C9D2DE : #7C879A) : (is-day ? #F1F6FC : #8E99B8);
+        shade: grey || wet || snowing ? (is-day ? #A3AFBF : #5B667A) : (is-day ? #C5D4E8 : #66729A);
     }
 
     // Rain: thin drops falling, each starting at its own moment.
@@ -298,8 +315,10 @@ export component WeatherSky inherits Rectangle {
 // A simple drawing of the weather: sun, clouds, rain, snow or lightning.
 export component WeatherIcon {
     in property <WeatherCondition> condition;
+    in property <bool> is-day: true;
 
-    private property <bool> has-sun: condition == WeatherCondition.clear || condition == WeatherCondition.partly-cloudy;
+    private property <bool> has-sun: is-day && (condition == WeatherCondition.clear || condition == WeatherCondition.partly-cloudy);
+    private property <bool> has-moon: !is-day && (condition == WeatherCondition.clear || condition == WeatherCondition.partly-cloudy);
     private property <bool> has-cloud: condition != WeatherCondition.clear;
     private property <bool> has-rain: condition == WeatherCondition.drizzle || condition == WeatherCondition.rain || condition == WeatherCondition.storm;
 
@@ -316,17 +335,36 @@ export component WeatherIcon {
         background: #FFD60A;
     }
 
+    // The moon: a solid crescent, alone in the middle or peeking out from behind a cloud.
+    if has-moon: Path {
+        width: has-cloud ? parent.width * 0.5 : parent.width * 0.62;
+        height: self.width;
+        x: has-cloud ? parent.width * 0.45 : (parent.width - self.width) / 2;
+        y: has-cloud ? parent.height * 0.05 : (parent.height - self.height) / 2;
+        viewbox-width: 20;
+        viewbox-height: 20;
+        fill: #FFE9A8;
+        commands: "M 12 1 A 9 9 0 1 0 19 14 A 7.5 7.5 0 0 1 12 1 Z";
+    }
+
     if has-cloud: Rectangle {
-        // A cloud made of a wide rounded base and two bumps.
+        // A cloud made of a wide rounded base and two bumps, solid, with a darker underside.
         x: 0px;
         y: parent.height * 0.3;
         width: parent.width * 0.9;
         height: parent.height * 0.45;
-        private property <color> cloud-color: condition == WeatherCondition.storm ? #8E8E93 : #E5E5EA;
+        private property <color> cloud-color: condition == WeatherCondition.storm ? #8E8E93 : #F2F2F7;
+        private property <color> underside-color: condition == WeatherCondition.storm ? #636366 : #C7C7CC;
 
         Rectangle {
+            y: parent.height * 0.5;
+            height: parent.height * 0.5;
+            border-radius: self.height / 2;
+            background: underside-color;
+        }
+        Rectangle {
             y: parent.height * 0.35;
-            height: parent.height * 0.65;
+            height: parent.height * 0.58;
             border-radius: self.height / 2;
             background: cloud-color;
         }

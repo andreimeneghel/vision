@@ -13,6 +13,13 @@ export component DockItemTouchArea inherits TouchArea {
     callback right-clicked();
     callback drag-started();
     callback drag-ended();
+    // The mouse wheel turned over the item: positive when scrolled up.
+    callback scrolled(length);
+
+    scroll-event(event) => {
+        root.scrolled(event.delta-y);
+        EventResult.accept
+    }
 
     // A press becomes a drag once the mouse moves this far; a shorter move is still a click.
     private property <length> drag-threshold: 8px;
@@ -47,13 +54,14 @@ export component DockItemTouchArea inherits TouchArea {
 
 // The rounded background shared by all widgets. Buttons inside a widget (like play / pause)
 // sit on top of it; the rest of the tile clicks, right-clicks and drags.
-component WidgetTile inherits Rectangle {
+export component WidgetTile inherits Rectangle {
     // True while this widget is being dragged to a new place: it fades.
     in property <bool> being-dragged;
     callback clicked();
     callback right-clicked();
     callback drag-started();
     callback drag-ended();
+    callback scrolled(length);
 
     // A rounded rectangle, whatever the dock's roundness.
     border-radius: min(Theme.data.dock-corner-radius * 0.6, self.height * 0.25);
@@ -66,6 +74,7 @@ component WidgetTile inherits Rectangle {
         right-clicked => { root.right-clicked(); }
         drag-started => { root.drag-started(); }
         drag-ended => { root.drag-ended(); }
+        scrolled(delta) => { root.scrolled(delta); }
     }
 
     @children
@@ -150,6 +159,20 @@ export component CalendarWidget inherits WidgetTile {
 }
 
 export component ClockWidget inherits WidgetTile {
+    // A soft backdrop behind the time: a lighter glow at the top fading into the tile, with a
+    // thin lighter outline. Built from the theme's own colors, so it suits dark and light themes.
+    Rectangle {
+        background: @linear-gradient(180deg, Theme.data.dock-widget-text.with-alpha(0.14) 0%, Theme.data.dock-widget-text.with-alpha(0.03) 100%);
+    }
+    Rectangle {
+        x: root.height * 0.08;
+        y: root.height * 0.08;
+        width: parent.width - root.height * 0.16;
+        height: parent.height - root.height * 0.16;
+        border-radius: max(root.border-radius - root.height * 0.08, 4px);
+        border-width: 1px;
+        border-color: Theme.data.dock-widget-text.with-alpha(0.12);
+    }
     Text {
         text: LiveData.date.time;
         color: Theme.data.dock-widget-text;
@@ -239,6 +262,7 @@ export component WeatherWidget inherits WidgetTile {
             height: self.width;
             y: (parent.height - self.height) / 2;
             condition: LiveData.weather.condition;
+            is-day: LiveData.weather.is-day;
         }
 
         VerticalLayout {

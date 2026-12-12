@@ -163,6 +163,8 @@ component TimerButton {
 
 component HomeTab {
     callback show-tab(IslandTab);
+    // The Claude card was clicked: the island opens the detailed Claude panel.
+    callback open-claude-details();
 
     VerticalLayout {
         spacing: 10px;
@@ -366,14 +368,14 @@ component HomeTab {
             }
         }
 
-        // Claude: how much of the subscription limits is used. Clicking it opens the Claude tab.
+        // Claude: how much of the subscription limits is used. Clicking it opens the detailed panel.
         if LiveData.claude-usage.five-hour.available || LiveData.claude-sessions.length > 0: Rectangle {
             height: 36px;
             border-radius: 12px;
             background: #FFFFFF12;
 
             TouchArea {
-                clicked => { root.show-tab(IslandTab.claude); }
+                clicked => { root.open-claude-details(); }
             }
 
             HorizontalLayout {
@@ -526,6 +528,314 @@ component ClaudeTab {
                 if session.context-percent >= 0: UsageBar {
                     label: @tr("Context");
                     used: session.context-percent / 100;
+                }
+            }
+        }
+    }
+}
+
+// The detailed Claude panel, opened by the Claude card on the Home tab. It covers the whole
+// expanded island: the limits, the sessions, and the tokens used in the last 24 hours and 7 days.
+component ClaudeDetails {
+    callback close();
+
+    // Dims the island; a click on it (outside the card) closes the panel.
+    Rectangle {
+        background: #000000A6;
+
+        TouchArea {
+            clicked => { root.close(); }
+        }
+    }
+
+    // Escape closes it too.
+    FocusScope {
+        init => { self.focus(); }
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.close();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    Rectangle {
+        x: 12px;
+        y: 8px;
+        width: parent.width - 24px;
+        height: parent.height - 16px;
+        border-radius: 18px;
+        background: Theme.data.island-background.mix(#FFFFFF, 0.1);
+
+        // Clicks on the card itself do not reach the dimmed background.
+        TouchArea {}
+
+        VerticalLayout {
+            padding: 14px;
+            spacing: 10px;
+
+            // Title, plan and the close button.
+            HorizontalLayout {
+                height: 26px;
+                spacing: 8px;
+
+                ClaudeStar {
+                    width: 16px;
+                    height: 16px;
+                    y: (parent.height - self.height) / 2;
+                    color: Theme.data.claude-logo;
+                }
+                Text {
+                    text: @tr("Claude usage");
+                    color: Theme.data.island-text;
+                    font-size: 15px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: LiveData.claude-account == ClaudeAccountState.signed-in
+                        ? (LiveData.claude-plan == "" ? @tr("Signed in") : @tr("Signed in · {}", LiveData.claude-plan))
+                        : LiveData.claude-account == ClaudeAccountState.signed-out ? @tr("Not signed in")
+                        : LiveData.claude-account == ClaudeAccountState.not-installed ? @tr("Claude Code is not installed") : "";
+                    color: Theme.data.island-text-secondary;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    overflow: elide;
+                }
+                IconButton {
+                    // "Cancel"
+                    glyph: "\u{E711}";
+                    glyph-size: 12px;
+                    width: 26px;
+                    height: 26px;
+                    clicked => { root.close(); }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 20px;
+                vertical-stretch: 1;
+
+                // Left: subscription limits and sessions.
+                VerticalLayout {
+                    width: 214px;
+                    spacing: 8px;
+                    alignment: start;
+
+                    for limit in [
+                        { name: @tr("5 hours"), data: LiveData.claude-usage.five-hour },
+                        { name: @tr("Week"), data: LiveData.claude-usage.week },
+                    ]: HorizontalLayout {
+                        spacing: 12px;
+                        height: 60px;
+
+                        Rectangle {
+                            width: 60px;
+                            height: 60px;
+
+                            ProgressRing {
+                                width: parent.width;
+                                height: parent.height;
+                                progress: limit.data.used;
+                                color: limit.data.used >= 0.9 ? #FF453A : limit.data.used >= 0.7 ? #FFD60A : Theme.data.claude-logo;
+                                thickness: 5px;
+                            }
+                            Text {
+                                text: limit.data.available ? round(limit.data.used * 100) + "%" : "--";
+                                color: Theme.data.island-text;
+                                font-size: 15px;
+                                font-weight: 600;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 2px;
+                            horizontal-stretch: 1;
+
+                            Text {
+                                text: limit.name;
+                                color: Theme.data.island-text;
+                                font-size: 13px;
+                                font-weight: 600;
+                            }
+                            Text {
+                                text: limit.data.available ? @tr("resets in {}", limit.data.resets-in) : @tr("not reported");
+                                color: Theme.data.island-text-secondary;
+                                font-size: 11px;
+                                overflow: elide;
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: @tr("Sessions");
+                        color: Theme.data.island-text-secondary;
+                        font-size: 11px;
+                        font-weight: 600;
+                    }
+                    if LiveData.claude-sessions.length == 0: Text {
+                        text: @tr("No Claude Code session right now.");
+                        color: Theme.data.island-text-secondary;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+                    // Only the first three fit; the rest take no room.
+                    VerticalLayout {
+                        spacing: 0px;
+
+                        for session[index] in LiveData.claude-sessions: HorizontalLayout {
+                            spacing: 6px;
+                            height: index < 3 ? 20px : 0px;
+                            visible: index < 3;
+
+                            ClaudeStar {
+                                width: 11px;
+                                height: 11px;
+                                y: (parent.height - self.height) / 2;
+                                color: ClaudeText.color(session.activity);
+                            }
+                            Text {
+                                text: session.project;
+                                color: Theme.data.island-text;
+                                font-size: 12px;
+                                vertical-alignment: center;
+                                overflow: elide;
+                                horizontal-stretch: 1;
+                            }
+                            Text {
+                                text: session.context-percent >= 0 ? @tr("Context") + " " + session.context-percent + "%"
+                                    : ClaudeText.label(session.activity);
+                                color: session.context-percent >= 90 ? #FF453A
+                                    : session.context-percent >= 70 ? #FFD60A : Theme.data.island-text-secondary;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+
+                // Right: tokens used, from Claude Code's own conversation files.
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 4px;
+                    alignment: start;
+
+                    if !LiveData.claude-stats.available: Text {
+                        text: @tr("Reading your conversations…");
+                        color: Theme.data.island-text-secondary;
+                        font-size: 12px;
+                    }
+
+                    if LiveData.claude-stats.available: HorizontalLayout {
+                        height: 16px;
+
+                        Rectangle {
+                            horizontal-stretch: 1;
+                        }
+                        Text {
+                            text: @tr("24 hours");
+                            color: Theme.data.island-text-secondary;
+                            font-size: 11px;
+                            font-weight: 600;
+                            width: 84px;
+                            horizontal-alignment: right;
+                        }
+                        Text {
+                            text: @tr("7 days");
+                            color: Theme.data.island-text-secondary;
+                            font-size: 11px;
+                            font-weight: 600;
+                            width: 84px;
+                            horizontal-alignment: right;
+                        }
+                    }
+
+                    if LiveData.claude-stats.available: VerticalLayout {
+                        spacing: 2px;
+
+                        for row in [
+                            { name: @tr("Messages"), day: LiveData.claude-stats.day.messages, week: LiveData.claude-stats.week.messages, strong: false },
+                            { name: @tr("Tokens"), day: LiveData.claude-stats.day.tokens, week: LiveData.claude-stats.week.tokens, strong: true },
+                            { name: @tr("Input"), day: LiveData.claude-stats.day.input, week: LiveData.claude-stats.week.input, strong: false },
+                            { name: @tr("Output"), day: LiveData.claude-stats.day.output, week: LiveData.claude-stats.week.output, strong: false },
+                            { name: @tr("Cache"), day: LiveData.claude-stats.day.cache, week: LiveData.claude-stats.week.cache, strong: false },
+                        ]: HorizontalLayout {
+                            height: 18px;
+
+                            Text {
+                                text: row.name;
+                                color: row.strong ? Theme.data.island-text : Theme.data.island-text-secondary;
+                                font-size: 12px;
+                                font-weight: row.strong ? 600 : 400;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                            Text {
+                                text: row.day;
+                                color: Theme.data.island-text;
+                                font-size: 12px;
+                                font-weight: row.strong ? 600 : 400;
+                                vertical-alignment: center;
+                                width: 84px;
+                                horizontal-alignment: right;
+                            }
+                            Text {
+                                text: row.week;
+                                color: Theme.data.island-text;
+                                font-size: 12px;
+                                font-weight: row.strong ? 600 : 400;
+                                vertical-alignment: center;
+                                width: 84px;
+                                horizontal-alignment: right;
+                            }
+                        }
+                    }
+
+                    if LiveData.claude-stats.available && LiveData.claude-stats.models.length > 0: Text {
+                        text: @tr("Models · 7 days");
+                        color: Theme.data.island-text-secondary;
+                        font-size: 11px;
+                        font-weight: 600;
+                    }
+                    if LiveData.claude-stats.available: VerticalLayout {
+                        spacing: 6px;
+
+                        for model in LiveData.claude-stats.models: VerticalLayout {
+                            spacing: 3px;
+
+                            HorizontalLayout {
+                                spacing: 8px;
+
+                                Text {
+                                    text: model.name;
+                                    color: Theme.data.island-text;
+                                    font-size: 12px;
+                                    overflow: elide;
+                                    horizontal-stretch: 1;
+                                }
+                                Text {
+                                    text: @tr("{} tokens · {} messages", model.tokens, model.messages);
+                                    color: Theme.data.island-text-secondary;
+                                    font-size: 11px;
+                                }
+                            }
+                            Rectangle {
+                                height: 4px;
+                                border-radius: 2px;
+                                background: #FFFFFF26;
+                                clip: true;
+
+                                Rectangle {
+                                    x: 0px;
+                                    width: parent.width * max(0, min(1, model.share));
+                                    border-radius: 2px;
+                                    background: Theme.data.claude-logo;
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -989,6 +1299,8 @@ export component IslandWindow inherits Window {
     in property <bool> announcing-track;
     // Keeps the panel open even when the mouse leaves. Changed by the pin button or the tray menu.
     in-out property <bool> pinned: false;
+    // The detailed Claude panel covers the island. Rust keeps the island open while it is shown.
+    in-out property <bool> claude-details-open: false;
     // A short message, shown in the expanded panel (for example a settings error).
     in property <string> status-text;
     // The gear button: Rust opens the tray menu.
@@ -1003,6 +1315,12 @@ export component IslandWindow inherits Window {
     callback show-shelf-file-in-folder(int);
     callback remove-shelf-file(int);
     callback clear-shelf();
+
+    changed expanded => {
+        if !self.expanded {
+            self.claude-details-open = false;
+        }
+    }
 
     changed file-drag-over => {
         if self.file-drag-over {
@@ -1263,6 +1581,10 @@ export component IslandWindow inherits Window {
                     width: parent.width;
                     height: parent.height;
                     show-tab(tab) => { root.tab = tab; }
+                    open-claude-details => {
+                        root.claude-details-open = true;
+                        LiveData.claude-stats-refresh();
+                    }
                 }
                 if root.tab == IslandTab.music: MusicTab {
                     width: parent.width;
@@ -1299,6 +1621,15 @@ export component IslandWindow inherits Window {
                 font-size: 12px;
                 wrap: word-wrap;
             }
+        }
+
+        // ---- The detailed Claude panel, over everything ----
+        if root.claude-details-open && expanded: ClaudeDetails {
+            x: 0px;
+            y: 0px;
+            width: Theme.data.island-expanded-width;
+            height: Theme.data.island-expanded-height;
+            close => { root.claude-details-open = false; }
         }
     }
 }
