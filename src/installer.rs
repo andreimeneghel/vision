@@ -129,17 +129,19 @@ pub fn run() -> Result<()> {
 /// Starts from the user's current settings when Vision was installed before; otherwise from
 /// the installer's defaults (taskbar hidden, dock hiding itself, everything on).
 fn show_current_choices(window: &SetupWindow) {
-    window.set_connect_claude(claude_code_folder().is_some_and(|claude_folder| claude_folder.exists()));
+    // Every option starts on (the defaults in setup.slint), even when Vision was installed
+    // before; only the theme is kept from the user's current settings.
+    window.set_hide_taskbar(true);
+    window.set_auto_hide_dock(true);
+    window.set_show_island(true);
+    window.set_start_with_windows(true);
+    window.set_connect_claude(true);
     let has_settings = settings::settings_file_path().is_ok_and(|path| path.exists());
     if !has_settings {
         return;
     }
     if let Ok(current) = settings::load_settings() {
-        window.set_hide_taskbar(current.hide_windows_taskbar);
-        window.set_auto_hide_dock(current.auto_hide_dock);
-        window.set_show_island(current.show_island);
         window.set_light_theme(current.theme == "light");
-        window.set_start_with_windows(startup::is_enabled());
     }
 }
 
