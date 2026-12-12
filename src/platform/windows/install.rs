@@ -96,18 +96,28 @@ pub fn register_installed_app(app: &InstalledApp) -> Result<()> {
     result
 }
 
-/// The file types that get "Pin to Vision Dock": programs and shortcuts.
-const PIN_COMMAND_KEYS: [&str; 2] = [
+/// What gets "Pin to Vision Dock": every file (`*`, so programs and shortcuts too), folders and
+/// drives.
+const PIN_COMMAND_KEYS: [&str; 3] = [
+    "Software\\Classes\\*\\shell\\VisionPin",
+    "Software\\Classes\\Directory\\shell\\VisionPin",
+    "Software\\Classes\\Drive\\shell\\VisionPin",
+];
+
+/// Keys earlier versions wrote (programs and shortcuts only). `*` covers them now, and keeping
+/// them would show the entry twice, so installing and uninstalling remove them.
+const OLD_PIN_COMMAND_KEYS: [&str; 2] = [
     "Software\\Classes\\exefile\\shell\\VisionPin",
     "Software\\Classes\\lnkfile\\shell\\VisionPin",
 ];
 
-/// Adds `label` ("Pin to Vision Dock") to the right-click menu of programs and shortcuts in
-/// File Explorer; it runs `vision.exe pin <file>`. Windows 11 lists it under "Show more options"
+/// Adds `label` ("Pin to Vision Dock") to the right-click menu of files, folders, drives and
+/// shortcuts in File Explorer; it runs `vision.exe pin <path>`. Windows 11 lists it under "Show more options"
 /// (its short menu only takes Store-packaged apps' commands). The Start menu's own menu cannot
 /// be changed by apps.
 pub fn register_pin_command(program: &Path, label: &str) -> Result<()> {
     let program = program.display().to_string();
+    remove_keys(&OLD_PIN_COMMAND_KEYS);
     for key_name in PIN_COMMAND_KEYS {
         let key = create_key(key_name)?;
         let result = set_text(key, PCWSTR::null(), label).and_then(|()| set_text(key, w!("Icon"), &program));
@@ -126,9 +136,14 @@ pub fn register_pin_command(program: &Path, label: &str) -> Result<()> {
 
 /// Removes "Pin to Vision Dock" from File Explorer.
 pub fn unregister_pin_command() {
-    for key_name in PIN_COMMAND_KEYS {
+    remove_keys(&PIN_COMMAND_KEYS);
+    remove_keys(&OLD_PIN_COMMAND_KEYS);
+}
+
+fn remove_keys(key_names: &[&str]) {
+    for key_name in key_names {
         // SAFETY: the key name is an owned wide string. "Not found" is fine: already removed.
-        let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(key_name)) };
+        let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(*key_name)) };
     }
 }
 

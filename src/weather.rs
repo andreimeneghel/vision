@@ -181,7 +181,11 @@ fn locate_by_internet_address(agent: &ureq::Agent) -> Result<Place> {
         .context("the location service sent an unexpected answer")?;
     match (location.success, location.latitude, location.longitude) {
         (true, Some(latitude), Some(longitude)) => Ok(Place {
-            name: if location.city.is_empty() { "—".to_string() } else { location.city },
+            name: if location.city.is_empty() {
+                "—".to_string()
+            } else {
+                location.city
+            },
             latitude,
             longitude,
         }),

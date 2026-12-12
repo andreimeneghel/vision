@@ -1,0 +1,320 @@
+// More widgets for the dock: battery, volume, disk, uptime, the progress of the year and the
+// phase of the moon. They are tiles like the ones in `dock_widgets.slint` (same height as an
+// app icon; the width comes from Rust, `resting_width` in `src/dock.rs`).
+//
+// The numbers come from `LiveData`: `system` for the battery and the volume (every second) and
+// `extras` for the rest (every half minute, see `src/widgets_system.rs`).
+
+import { Theme } from "theme.slint";
+import { LiveData } from "live_data.slint";
+import { FluentIcon, ProgressRing } from "components.slint";
+import { WidgetTile } from "dock_widgets.slint";
+
+// Green, yellow and red, the colors of the other gauges of the dock.
+global Gauge {
+    pure public function warning-color(used: float, normal: color) -> color {
+        return used >= 0.9 ? #FF453A : used >= 0.75 ? #FFD60A : normal;
+    }
+}
+
+// A thin horizontal bar that fills from the left.
+component ThinBar inherits Rectangle {
+    // 0 to 1.
+    in property <float> value;
+    in property <color> bar-color: Theme.data.island-accent;
+
+    height: max(3px, self.width * 0.05);
+    border-radius: self.height / 2;
+    background: Theme.data.dock-widget-text.with-alpha(0.16);
+
+    Rectangle {
+        width: parent.width * max(0, min(value, 1));
+        height: parent.height;
+        border-radius: parent.border-radius;
+        background: root.bar-color;
+    }
+}
+
+// The battery as a drawn battery, with its charge in the middle, a bolt while charging.
+export component BatteryWidget inherits WidgetTile {
+    private property <bool> charging: LiveData.system.battery-charging;
+    private property <int> percent: LiveData.system.battery-percent;
+    private property <color> level-color: charging ? #30D158 : percent <= 20 ? #FF453A : Theme.data.dock-widget-text;
+
+    clicked => { LiveData.open-quick-settings(); }
+
+    if !LiveData.system.has-battery: Text {
+        text: @tr("No battery");
+        color: Theme.data.dock-widget-text-secondary;
+        font-size: root.height * 0.2;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    if LiveData.system.has-battery: HorizontalLayout {
+        alignment: center;
+        spacing: root.height * 0.12;
+
+        Rectangle {
+            width: root.height * 0.52;
+
+            // The body: an outline, a fill for the charge and a small cap on the right.
+            Rectangle {
+                x: 0px;
+                y: (parent.height - self.height) / 2;
+                width: parent.width - 3px;
+                height: root.height * 0.28;
+                border-radius: 3px;
+                border-width: 1.5px;
+                border-color: root.level-color;
+
+                Rectangle {
+                    x: 2.5px;
+                    y: 2.5px;
+                    width: max(0px, (parent.width - 5px) * root.percent / 100);
+                    height: parent.height - 5px;
+                    border-radius: 1.5px;
+                    background: root.level-color.with-alpha(root.charging ? 0.55 : 0.9);
+                }
+
+                // A solid bolt, with a dark edge so it reads on the fill and on the empty part.
+                if root.charging: Path {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: parent.height * 0.62;
+                    height: parent.height * 0.82;
+                    viewbox-width: 6;
+                    viewbox-height: 8;
+                    commands: "M 4 0 L 0 4.5 L 2.5 4.5 L 2 8 L 6 3.2 L 3.5 3.2 Z";
+                    fill: white;
+                    stroke: #00000099;
+                    stroke-width: 0.5px;
+                }
+            }
+            Rectangle {
+                x: parent.width - 2px;
+                y: (parent.height - self.height) / 2;
+                width: 2px;
+                height: root.height * 0.12;
+                border-radius: 1px;
+                background: root.level-color;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            Text {
+                text: root.percent + "%";
+                color: Theme.data.dock-widget-text;
+                font-size: root.height * 0.3;
+                font-weight: 600;
+            }
+            Text {
+                text: root.charging ? @tr("CHARGING") : @tr("BATTERY");
+                color: Theme.data.dock-widget-text-secondary;
+                font-size: root.height * 0.15;
+            }
+        }
+    }
+}
+
+// The sound volume. Click to mute, turn the mouse wheel to change it.
+export component VolumeWidget inherits WidgetTile {
+    private property <bool> silent: LiveData.system.muted || !LiveData.system.has-speakers;
+
+    clicked => { LiveData.toggle-mute(); }
+    scrolled(delta) => {
+        if LiveData.system.has-speakers {
+            LiveData.set-volume(min(100, max(0, LiveData.system.volume-percent + (delta > 0px ? 5 : -5))));
+        }
+    }
+
+    HorizontalLayout {
+        alignment: center;
+        spacing: root.height * 0.1;
+
+        Rectangle {
+            width: root.height * 0.4;
+
+            // "Mute" or "Volume"
+            FluentIcon {
+                text: root.silent ? "\u{E74F}" : "\u{E767}";
+                color: root.silent ? Theme.data.dock-widget-text-secondary : Theme.data.dock-widget-text;
+                font-size: root.height * 0.36;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            spacing: root.height * 0.06;
+            width: root.height * 0.72;
+
+            Text {
+                text: !LiveData.system.has-speakers ? "–" : LiveData.system.muted ? @tr("Muted") : LiveData.system.volume-percent + "%";
+                color: Theme.data.dock-widget-text;
+                font-size: root.height * 0.28;
+                font-weight: 600;
+                overflow: elide;
+            }
+            ThinBar {
+                width: parent.width;
+                value: root.silent ? 0 : LiveData.system.volume-percent / 100;
+            }
+        }
+    }
+}
+
+// How full the system drive is, and how much is free.
+export component DiskWidget inherits WidgetTile {
+    HorizontalLayout {
+        alignment: center;
+        spacing: root.height * 0.12;
+
+        Rectangle {
+            width: root.height * 0.72;
+
+            ProgressRing {
+                width: parent.width;
+                height: parent.width;
+                progress: LiveData.extras.has-disk ? LiveData.extras.disk-used : 0;
+                color: Gauge.warning-color(LiveData.extras.disk-used, Theme.data.island-accent);
+                thickness: 3px;
+            }
+            Text {
+                text: LiveData.extras.has-disk ? round(LiveData.extras.disk-used * 100) + "%" : "–";
+                color: Theme.data.dock-widget-text;
+                // Sized to the ring, so the text fits at every dock size.
+                font-size: parent.width * 0.27;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            Text {
+                text: LiveData.extras.disk-free;
+                color: Theme.data.dock-widget-text;
+                font-size: root.height * 0.26;
+                font-weight: 600;
+            }
+            Text {
+                text: @tr("FREE");
+                color: Theme.data.dock-widget-text-secondary;
+                font-size: root.height * 0.15;
+            }
+        }
+    }
+}
+
+// How long the computer has been on.
+export component UptimeWidget inherits WidgetTile {
+    VerticalLayout {
+        alignment: center;
+
+        Text {
+            text: LiveData.extras.uptime == "" ? "–" : LiveData.extras.uptime;
+            color: Theme.data.dock-widget-text;
+            font-size: root.height * 0.32;
+            font-weight: 600;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: @tr("UPTIME");
+            color: Theme.data.dock-widget-text-secondary;
+            font-size: root.height * 0.15;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+// The day of the year and how much of the year has gone.
+export component YearProgressWidget inherits WidgetTile {
+    VerticalLayout {
+        alignment: center;
+        spacing: root.height * 0.1;
+        padding-left: root.height * 0.16;
+        padding-right: root.height * 0.16;
+
+        Text {
+            text: @tr("Day {} of {}", LiveData.extras.year-day, LiveData.extras.year-days);
+            color: Theme.data.dock-widget-text;
+            font-size: root.height * 0.22;
+            font-weight: 600;
+            overflow: elide;
+        }
+        HorizontalLayout {
+            spacing: root.height * 0.08;
+
+            Rectangle {
+                horizontal-stretch: 1;
+
+                ThinBar {
+                    y: (parent.height - self.height) / 2;
+                    width: parent.width;
+                    value: LiveData.extras.year-progress;
+                }
+            }
+            Text {
+                text: round(LiveData.extras.year-progress * 100) + "%";
+                color: Theme.data.dock-widget-text-secondary;
+                font-size: root.height * 0.17;
+            }
+        }
+    }
+}
+
+// The moon as it is tonight: a solid disc with the lit part drawn on it.
+export component MoonPhaseWidget inherits WidgetTile {
+    HorizontalLayout {
+        alignment: center;
+        spacing: root.height * 0.14;
+        padding-left: root.height * 0.12;
+        padding-right: root.height * 0.12;
+
+        Rectangle {
+            width: root.height * 0.6;
+
+            // The dark side.
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: root.height * 0.58;
+                height: self.width;
+                border-radius: self.width / 2;
+                background: Theme.data.dock-widget-text.with-alpha(0.2);
+            }
+            // The lit side.
+            Path {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: root.height * 0.58;
+                height: self.width;
+                viewbox-width: 100;
+                viewbox-height: 100;
+                commands: LiveData.extras.moon-path;
+                fill: #F6EDCB;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            Text {
+                text: LiveData.extras.moon-name;
+                color: Theme.data.dock-widget-text;
+                font-size: root.height * 0.22;
+                font-weight: 600;
+                overflow: elide;
+            }
+            Text {
+                text: round(LiveData.extras.moon-light * 100) + "%";
+                color: Theme.data.dock-widget-text-secondary;
+                font-size: root.height * 0.16;
+            }
+        }
+    }
+}

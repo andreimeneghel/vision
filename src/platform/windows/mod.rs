@@ -21,6 +21,7 @@ pub mod screen;
 pub mod session;
 pub mod shell;
 pub mod shell_flyouts;
+pub mod shortcuts;
 pub mod single_instance;
 pub mod sound;
 pub mod startup;
