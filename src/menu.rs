@@ -15,7 +15,7 @@ use crate::theme;
 use crate::ui::{LanguageChoice, MenuWindow, Theme, ThemeChoice, ThemeData};
 
 /// How many language or theme chips fit on one row of the menu.
-const CHIPS_PER_ROW: usize = 3;
+const CHIPS_PER_ROW: usize = 4;
 
 /// The language choices ("Automatic", then each language), in rows that fit the menu.
 pub fn language_rows() -> ModelRc<ModelRc<LanguageChoice>> {
@@ -114,7 +114,17 @@ impl Menu {
             return;
         }
         fill(&self.window);
+        self.limit_height_to_screen();
         self.popup.open(self.window.window(), in_screen_corner);
+    }
+
+    /// A menu taller than the screen scrolls instead of being cut off.
+    fn limit_height_to_screen(&self) {
+        if let Some(work_area) = screen::main_screen_work_area() {
+            let available = (work_area.bottom - work_area.top - 2 * SCREEN_MARGIN).max(200);
+            let scale = self.window.window().scale_factor();
+            self.window.set_screen_limit_height(available as f32 / scale);
+        }
     }
 
     pub fn is_open(&self) -> bool {
@@ -137,5 +147,8 @@ fn in_screen_corner(size: slint::PhysicalSize) -> PhysicalPosition {
     } else {
         work_area.bottom - size.height as i32 - SCREEN_MARGIN
     };
-    PhysicalPosition::new(work_area.right - size.width as i32 - SCREEN_MARGIN, top)
+    PhysicalPosition::new(
+        work_area.right - size.width as i32 - SCREEN_MARGIN,
+        top.max(work_area.top + SCREEN_MARGIN),
+    )
 }

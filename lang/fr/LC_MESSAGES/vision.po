@@ -263,6 +263,24 @@ msgstr "Icônes de la zone de notification"
 msgid "Claude usage"
 msgstr "Utilisation de Claude"
 
+msgid "Recycle Bin"
+msgstr "Corbeille"
+
+msgid "Downloads"
+msgstr "Téléchargements"
+
+msgid "Screenshot"
+msgstr "Capture d'écran"
+
+msgid "Lock screen"
+msgstr "Verrouiller l'écran"
+
+msgid "Calculator"
+msgstr "Calculatrice"
+
+msgid "Empty Recycle Bin"
+msgstr "Vider la corbeille"
+
 msgid "Update"
 msgstr "Mettre à jour"
 
@@ -463,3 +481,243 @@ msgstr "Sakura"
 
 msgid "Starry night"
 msgstr "Nuit étoilée"
+
+msgid "Hide {}"
+msgstr "Masquer {}"
+
+msgid "Reading your conversations…"
+msgstr "Lecture de vos conversations…"
+
+msgid "24 hours"
+msgstr "24 heures"
+
+msgid "7 days"
+msgstr "7 jours"
+
+msgid "Messages"
+msgstr "Messages"
+
+msgid "Tokens"
+msgstr "Tokens"
+
+msgid "Input"
+msgstr "Entrée"
+
+msgid "Output"
+msgstr "Sortie"
+
+msgid "Cache"
+msgstr "Cache"
+
+msgid "Models · 7 days"
+msgstr "Modèles · 7 jours"
+
+msgid "{} tokens · {} messages"
+msgstr "{} tokens · {} messages"
+
+msgid "Widgets"
+msgstr "Widgets"
+
+msgid "Widgets…"
+msgstr "Widgets…"
+
+msgid "On your dock"
+msgstr "Dans votre dock"
+
+msgid "Nothing here yet: add widgets from the list below."
+msgstr "Rien ici pour l'instant : ajoutez des widgets depuis la liste ci-dessous."
+
+msgid "Time & productivity"
+msgstr "Temps et productivité"
+
+msgid "Shortcuts"
+msgstr "Raccourcis"
+
+msgid "Info"
+msgstr "Infos"
+
+msgid "Processor and memory use"
+msgstr "Utilisation du processeur et de la mémoire"
+
+msgid "Download and upload speed"
+msgstr "Vitesse de téléchargement et d'envoi"
+
+msgid "Battery, network, volume and hidden icons"
+msgstr "Batterie, réseau, volume et icônes masquées"
+
+msgid "Open or empty the recycle bin"
+msgstr "Ouvre ou vide la corbeille"
+
+msgid "The time, with a soft backdrop"
+msgstr "L'heure, sur un fond doux"
+
+msgid "Today's date, opens the calendar"
+msgstr "La date du jour, ouvre le calendrier"
+
+msgid "The time in another city"
+msgstr "L'heure dans une autre ville"
+
+msgid "Count time up, with laps"
+msgstr "Compte le temps, avec des tours"
+
+msgid "Days left until a date"
+msgstr "Jours restants jusqu'à une date"
+
+msgid "Focus and break cycles"
+msgstr "Cycles de concentration et de pause"
+
+msgid "A quick note, always at hand"
+msgstr "Une note rapide, toujours sous la main"
+
+msgid "Opens the Start menu"
+msgstr "Ouvre le menu Démarrer"
+
+msgid "Opens your Downloads folder"
+msgstr "Ouvre votre dossier Téléchargements"
+
+msgid "Takes a screenshot"
+msgstr "Prend une capture d'écran"
+
+msgid "Locks the computer"
+msgstr "Verrouille l'ordinateur"
+
+msgid "Opens the calculator"
+msgstr "Ouvre la calculatrice"
+
+msgid "What is playing, with controls"
+msgstr "Ce qui joue, avec les commandes"
+
+msgid "Temperature and sky where you are"
+msgstr "Température et ciel là où vous êtes"
+
+msgid "How much of your Claude limits is used"
+msgstr "Part de vos limites Claude utilisée"
+
+msgid "How long the computer has been on"
+msgstr "Depuis combien de temps l'ordinateur est allumé"
+
+msgid "The phase of the moon tonight"
+msgstr "La phase de la lune ce soir"
+
+msgid "Battery"
+msgstr "Batterie"
+
+msgid "Volume"
+msgstr "Volume"
+
+msgid "Disk"
+msgstr "Disque"
+
+msgid "Uptime"
+msgstr "Durée d'activité"
+
+msgid "Year progress"
+msgstr "Progression de l'année"
+
+msgid "Moon phase"
+msgstr "Phase de la lune"
+
+msgid "New moon"
+msgstr "Nouvelle lune"
+
+msgid "Waxing crescent"
+msgstr "Premier croissant"
+
+msgid "First quarter"
+msgstr "Premier quartier"
+
+msgid "Waxing gibbous"
+msgstr "Gibbeuse croissante"
+
+msgid "Full moon"
+msgstr "Pleine lune"
+
+msgid "Waning gibbous"
+msgstr "Gibbeuse décroissante"
+
+msgid "Last quarter"
+msgstr "Dernier quartier"
+
+msgid "Waning crescent"
+msgstr "Dernier croissant"
+
+msgid "FREE"
+msgstr "LIBRE"
+
+msgid "UPTIME"
+msgstr "ACTIF"
+
+msgid "BATTERY"
+msgstr "BATTERIE"
+
+msgid "CHARGING"
+msgstr "EN CHARGE"
+
+msgid "No battery"
+msgstr "Pas de batterie"
+
+msgid "Day {} of {}"
+msgstr "Jour {} sur {}"
+
+msgid "Battery charge, with a bolt while charging"
+msgstr "Charge de la batterie, avec un éclair en charge"
+
+msgid "Click to mute, scroll to change the volume"
+msgstr "Clic pour couper le son, molette pour le volume"
+
+msgid "How full the system drive is"
+msgstr "Remplissage du disque système"
+
+msgid "The day of the year and how much has gone"
+msgstr "Le jour de l'année et la part écoulée"
+
+msgid "Stopwatch"
+msgstr "Chronomètre"
+
+msgid "Pomodoro"
+msgstr "Pomodoro"
+
+msgid "Countdown"
+msgstr "Compte à rebours"
+
+msgid "World clock"
+msgstr "Heure mondiale"
+
+msgid "Note"
+msgstr "Note"
+
+msgid "Break"
+msgstr "Pause"
+
+msgid "Long break"
+msgstr "Pause longue"
+
+msgid "same time"
+msgstr "même heure"
+
+msgid "Yesterday"
+msgstr "Hier"
+
+msgid "Tomorrow"
+msgstr "Demain"
+
+msgid "Unknown city"
+msgstr "Ville inconnue"
+
+msgid "Set a date"
+msgstr "Choisissez une date"
+
+msgid "day left"
+msgstr "jour restant"
+
+msgid "days left"
+msgstr "jours restants"
+
+msgid "day ago"
+msgstr "il y a un jour"
+
+msgid "days ago"
+msgstr "jours passés"
+
+msgid "Click to write a note"
+msgstr "Cliquez pour écrire une note"

@@ -5,8 +5,9 @@ use std::ffi::c_void;
 use windows::Win32::Foundation::FILETIME;
 use windows::Win32::NetworkManagement::IpHelper::{FreeMibTable, GetIfTable2, MIB_IF_TABLE2};
 use windows::Win32::NetworkManagement::Ndis::IfOperStatusUp;
+use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
-use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+use windows::Win32::System::SystemInformation::{GetTickCount64, GlobalMemoryStatusEx, MEMORYSTATUSEX};
 use windows::Win32::System::Threading::GetSystemTimes;
 
 /// Interface types from the Windows SDK (ipifcons.h).
@@ -55,6 +56,33 @@ pub fn memory_usage() -> Option<(u64, u64)> {
     // SAFETY: `status` is writable and its `dwLength` is set, as the function requires.
     unsafe { GlobalMemoryStatusEx(&mut status) }.ok()?;
     Some((status.ullTotalPhys - status.ullAvailPhys, status.ullTotalPhys))
+}
+
+/// Free and total bytes of the drive Windows is installed on, as (free, total).
+pub fn disk_usage() -> Option<(u64, u64)> {
+    let drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".to_owned());
+    let root: Vec<u16> = format!("{drive}\\").encode_utf16().chain(std::iter::once(0)).collect();
+    let (mut free, mut total) = (0_u64, 0_u64);
+    // SAFETY: `root` is a null-terminated UTF-16 string that lives until the call returns, and
+    // `free` and `total` are valid, writable numbers.
+    unsafe {
+        GetDiskFreeSpaceExW(
+            windows::core::PCWSTR(root.as_ptr()),
+            Some(&mut free),
+            Some(&mut total),
+            None,
+        )
+    }
+    .ok()?;
+    Some((free, total))
+}
+
+/// Seconds since Windows started.
+pub fn uptime_seconds() -> Option<u64> {
+    // SAFETY: GetTickCount64 has no preconditions.
+    #[allow(unused_unsafe)]
+    let milliseconds = unsafe { GetTickCount64() };
+    Some(milliseconds / 1000)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

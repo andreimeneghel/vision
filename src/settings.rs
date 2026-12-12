@@ -134,6 +134,48 @@ pub enum DockItemSettings {
     Tray,
     /// How much of the Claude 5-hour and weekly limits is used.
     Claude,
+    /// The battery: charge and charging state. Click opens the quick settings.
+    Battery,
+    /// The sound volume. Click mutes, the mouse wheel changes it.
+    Volume,
+    /// How full the system drive is, and how much is free.
+    Disk,
+    /// How long the computer has been on.
+    Uptime,
+    /// The day of the year and how much of the year has gone.
+    YearProgress,
+    /// The phase of the moon tonight.
+    MoonPhase,
+    /// The Recycle Bin: click opens it; its right-click menu empties it.
+    RecycleBin,
+    /// The Downloads folder, with how many files arrived in the last 24 hours.
+    Downloads,
+    /// Starts a screenshot (the Snipping Tool on Windows).
+    Screenshot,
+    /// Locks the computer.
+    LockScreen,
+    /// Opens the Calculator.
+    Calculator,
+    /// A stopwatch: click to start and pause, right-click or double-click to reset.
+    Stopwatch,
+    /// A Pomodoro timer: 25 minutes of focus, 5 of rest. Click to start and pause.
+    Pomodoro,
+    /// Days left until a date, for example `date = "2027-01-01"` and `label = "New Year"`.
+    Countdown {
+        #[serde(default)]
+        label: String,
+        /// "YYYY-MM-DD". Empty until the user writes one.
+        #[serde(default)]
+        date: String,
+    },
+    /// The time in another city or time zone, for example `city = "Tokyo"` or `city = "UTC-3"`.
+    WorldClock {
+        /// A city Vision knows (see `src/widgets_time.rs`) or an offset like "UTC+5:30".
+        #[serde(default)]
+        city: String,
+    },
+    /// A sticky note. Click it to write in `note.txt`, in the settings folder.
+    Note,
 }
 
 /// Used by serde for settings that are on unless the user turns them off.
@@ -312,6 +354,43 @@ mod tests {
         assert_eq!(settings.dock.items, items);
         assert_eq!(settings.weather.city.as_deref(), Some("Porto"));
         assert!(saved.contains("# The dock\n[[dock.items]]"));
+    }
+
+    #[test]
+    fn time_widgets_are_read_and_saved() {
+        let text = "theme = \"dark\"\n[[dock.items]]\ntype = \"stopwatch\"\n[[dock.items]]\ntype = \"pomodoro\"\n\
+            [[dock.items]]\ntype = \"countdown\"\nlabel = \"Trip\"\ndate = \"2027-01-01\"\n\
+            [[dock.items]]\ntype = \"world-clock\"\ncity = \"Tokyo\"\n[[dock.items]]\ntype = \"note\"\n\
+            [[dock.items]]\ntype = \"countdown\"\n";
+        let settings: Settings = toml::from_str(text).unwrap();
+        let items = settings.dock.items;
+        assert_eq!(items[0], DockItemSettings::Stopwatch);
+        assert_eq!(items[1], DockItemSettings::Pomodoro);
+        assert_eq!(
+            items[2],
+            DockItemSettings::Countdown {
+                label: "Trip".to_string(),
+                date: "2027-01-01".to_string()
+            }
+        );
+        assert_eq!(
+            items[3],
+            DockItemSettings::WorldClock {
+                city: "Tokyo".to_string()
+            }
+        );
+        assert_eq!(items[4], DockItemSettings::Note);
+        // Without a label and a date, the widget still exists: it asks for them.
+        assert_eq!(
+            items[5],
+            DockItemSettings::Countdown {
+                label: String::new(),
+                date: String::new()
+            }
+        );
+        let saved = with_dock_items("theme = \"dark\"\n", &items).unwrap();
+        let again: Settings = toml::from_str(&saved).unwrap();
+        assert_eq!(again.dock.items, items);
     }
 
     #[test]

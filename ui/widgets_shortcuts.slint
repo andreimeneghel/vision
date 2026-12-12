@@ -1,0 +1,195 @@
+// Shortcut widgets for the dock: Recycle Bin, Downloads, Screenshot, Lock screen and Calculator.
+//
+// Each one is an icon tile as big as an app icon. What they do is in `src/widgets_shortcuts.rs`;
+// the two that show a number (the Recycle Bin and Downloads) read it from `Shortcuts`.
+
+import { Theme } from "theme.slint";
+import { LiveData } from "live_data.slint";
+import { FluentIcon } from "components.slint";
+import { DockItemTouchArea } from "dock_widgets.slint";
+
+export global Shortcuts {
+    // How many things are in the Recycle Bin.
+    in property <int> recycle-bin-items;
+    // How many files arrived in the Downloads folder in the last 24 hours.
+    in property <int> recent-downloads;
+    callback open-recycle-bin();
+    callback open-downloads();
+    callback open-screenshot();
+    callback open-calculator();
+}
+
+// The rounded tile behind every shortcut: lighter under the mouse; click, right-click and drag
+// to move it, like the other widgets.
+component ShortcutTile inherits Rectangle {
+    // True while this widget is being dragged to a new place: it fades.
+    in property <bool> being-dragged;
+    callback clicked();
+    callback right-clicked();
+    callback drag-started();
+    callback drag-ended();
+
+    border-radius: min(Theme.data.dock-corner-radius * 0.6, self.height * 0.25);
+    background: Theme.data.dock-widget-background;
+    clip: true;
+    opacity: being-dragged ? 0.35 : 1;
+
+    Rectangle {
+        background: touch.has-hover ? Theme.data.dock-widget-text.with-alpha(0.1) : transparent;
+        animate background { duration: 120ms; }
+    }
+
+    @children
+
+    touch := DockItemTouchArea {
+        item-clicked => { root.clicked(); }
+        right-clicked => { root.right-clicked(); }
+        drag-started => { root.drag-started(); }
+        drag-ended => { root.drag-ended(); }
+    }
+}
+
+// A screenshot frame: four corner brackets and a dot in the middle.
+component ViewfinderIcon inherits Rectangle {
+    in property <color> tint;
+    private property <length> arm: self.width * 0.34;
+    private property <length> thickness: max(1.5px, self.width * 0.1);
+
+    for corner in [0, 1, 2, 3]: Rectangle {
+        width: root.arm;
+        height: root.thickness;
+        x: mod(corner, 2) == 0 ? 0px : root.width - self.width;
+        y: corner < 2 ? 0px : root.height - self.height;
+        border-radius: self.height / 2;
+        background: root.tint;
+    }
+    for corner in [0, 1, 2, 3]: Rectangle {
+        width: root.thickness;
+        height: root.arm;
+        x: mod(corner, 2) == 0 ? 0px : root.width - self.width;
+        y: corner < 2 ? 0px : root.height - self.height;
+        border-radius: self.width / 2;
+        background: root.tint;
+    }
+    Rectangle {
+        width: root.width * 0.2;
+        height: self.width;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        border-radius: self.width / 2;
+        background: root.tint;
+    }
+}
+
+// A calculator: the body, the display and two rows of keys.
+component CalculatorIcon inherits Rectangle {
+    in property <color> tint;
+
+    border-width: max(1.5px, self.width * 0.08);
+    border-color: root.tint;
+    border-radius: self.width * 0.18;
+
+    Rectangle {
+        x: root.width * 0.2;
+        y: root.height * 0.16;
+        width: root.width * 0.6;
+        height: root.height * 0.2;
+        border-radius: 1px;
+        background: root.tint;
+    }
+    for key in [0, 1, 2, 3, 4, 5]: Rectangle {
+        width: root.width * 0.15;
+        height: self.width;
+        x: root.width * (0.2 + mod(key, 3) * 0.225);
+        y: root.height * (0.5 + floor(key / 3) * 0.2);
+        border-radius: self.width / 2;
+        background: root.tint;
+    }
+}
+
+// The Recycle Bin: a dimmer bin while it is empty, and a dot when there is something in it.
+// Right-click it for "Empty Recycle Bin".
+export component RecycleBinWidget inherits ShortcutTile {
+    clicked => { Shortcuts.open-recycle-bin(); }
+
+    FluentIcon {
+        // "Delete"
+        text: "\u{E74D}";
+        font-size: root.height * 0.5;
+        color: Shortcuts.recycle-bin-items > 0 ? Theme.data.dock-widget-text : Theme.data.dock-widget-text-secondary;
+    }
+    if Shortcuts.recycle-bin-items > 0: Rectangle {
+        width: root.height * 0.16;
+        height: self.width;
+        x: root.width - self.width - root.height * 0.1;
+        y: root.height * 0.1;
+        border-radius: self.width / 2;
+        background: Theme.data.island-accent;
+    }
+}
+
+// The Downloads folder, with a red badge for the files that arrived in the last day.
+export component DownloadsWidget inherits ShortcutTile {
+    clicked => { Shortcuts.open-downloads(); }
+
+    FluentIcon {
+        // "Download"
+        text: "\u{E896}";
+        font-size: root.height * 0.5;
+        color: Theme.data.dock-widget-text;
+    }
+    if Shortcuts.recent-downloads > 0: Rectangle {
+        width: max(root.height * 0.32, badge-text.preferred-width + root.height * 0.14);
+        height: root.height * 0.32;
+        x: root.width - self.width - root.height * 0.06;
+        y: root.height * 0.06;
+        border-radius: self.height / 2;
+        background: #FF3B30;
+
+        badge-text := Text {
+            text: Shortcuts.recent-downloads > 99 ? "99+" : "\{Shortcuts.recent-downloads}";
+            color: white;
+            font-size: root.height * 0.2;
+            font-weight: 700;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Starts a screenshot (the Snipping Tool on Windows).
+export component ScreenshotWidget inherits ShortcutTile {
+    clicked => { Shortcuts.open-screenshot(); }
+
+    ViewfinderIcon {
+        width: root.height * 0.46;
+        height: self.width;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        tint: Theme.data.dock-widget-text;
+    }
+}
+
+// Locks the computer, like Windows + L.
+export component LockScreenWidget inherits ShortcutTile {
+    clicked => { LiveData.lock-computer(); }
+
+    FluentIcon {
+        // "Lock"
+        text: "\u{E72E}";
+        font-size: root.height * 0.5;
+        color: Theme.data.dock-widget-text;
+    }
+}
+
+export component CalculatorWidget inherits ShortcutTile {
+    clicked => { Shortcuts.open-calculator(); }
+
+    CalculatorIcon {
+        width: root.height * 0.42;
+        height: root.height * 0.56;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        tint: Theme.data.dock-widget-text;
+    }
+}

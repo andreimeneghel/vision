@@ -27,6 +27,13 @@ pub fn today(language: &str) -> Today {
     }
 }
 
+/// Today's date as (year, month 1 to 12, day 1 to 31).
+pub fn local_date() -> (i32, u32, u32) {
+    // SAFETY: GetLocalTime has no preconditions and only returns a plain struct.
+    let now = unsafe { GetLocalTime() };
+    (i32::from(now.wYear), u32::from(now.wMonth), u32::from(now.wDay))
+}
+
 /// The short name of the weekday of a date, in capitals, in `language` (for example "THU"
 /// or "QUI"). Empty if Windows does not know the date.
 pub fn weekday_of(year: u16, month: u16, day: u16, language: &str) -> String {

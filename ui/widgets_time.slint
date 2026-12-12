@@ -1,0 +1,256 @@
+// Time and productivity widgets of the dock: stopwatch, Pomodoro, countdown to a date, the
+// time in another city, and a sticky note.
+//
+// Their numbers come from `TimeWidgets`, which Rust fills (`src/widgets_time.rs`).
+
+import { Theme } from "theme.slint";
+import { FluentIcon, IconButton } from "components.slint";
+import { WidgetTile } from "dock_widgets.slint";
+
+// One line of text for a countdown or a world clock. `key` is the position of the widget in
+// the settings, which is what `DockItem.label` holds for these widgets.
+export struct TimeTile {
+    key: string,
+    title: string,
+    value: string,
+    detail: string,
+}
+
+export global TimeWidgets {
+    in property <string> stopwatch-text: "0:00";
+    in property <bool> stopwatch-running;
+
+    // "25:00", "Focus" or "Break", how far the current phase has come (0 to 1), and whether
+    // a phase has just ended (the tile flashes for a few seconds).
+    in property <string> pomodoro-text: "25:00";
+    in property <string> pomodoro-phase;
+    in property <bool> pomodoro-running;
+    in property <bool> pomodoro-alert;
+    in property <float> pomodoro-progress;
+
+    // The first lines of the note, or empty when there is none yet.
+    in property <string> note-text;
+
+    in property <[TimeTile]> tiles;
+
+    callback stopwatch-toggle();
+    callback stopwatch-reset();
+    callback pomodoro-toggle();
+    callback pomodoro-reset();
+    callback open-note();
+}
+
+export component StopwatchWidget inherits WidgetTile {
+    clicked => { TimeWidgets.stopwatch-toggle(); }
+
+    HorizontalLayout {
+        padding: root.height * 0.14;
+        spacing: root.height * 0.1;
+
+        FluentIcon {
+            width: root.height * 0.3;
+            // "Pause" while it runs, "Play" otherwise.
+            text: TimeWidgets.stopwatch-running ? "\u{E769}" : "\u{E768}";
+            font-size: root.height * 0.28;
+            color: TimeWidgets.stopwatch-running ? Theme.data.island-accent : Theme.data.dock-widget-text-secondary;
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            Text {
+                text: TimeWidgets.stopwatch-text;
+                color: Theme.data.dock-widget-text;
+                font-size: root.height * 0.3;
+                font-weight: 600;
+                overflow: elide;
+            }
+            Text {
+                text: @tr("Stopwatch");
+                color: Theme.data.dock-widget-text-secondary;
+                font-size: root.height * 0.18;
+                overflow: elide;
+            }
+        }
+    }
+
+    // Starts over, when it is stopped and has counted something.
+    if !TimeWidgets.stopwatch-running && TimeWidgets.stopwatch-text != "0:00": IconButton {
+        x: parent.width - self.width - root.height * 0.04;
+        y: root.height * 0.04;
+        width: root.height * 0.3;
+        height: root.height * 0.3;
+        // "Refresh"
+        glyph: "\u{E72C}";
+        glyph-size: root.height * 0.18;
+        color: Theme.data.dock-widget-text-secondary;
+        clicked => { TimeWidgets.stopwatch-reset(); }
+    }
+}
+
+export component PomodoroWidget inherits WidgetTile {
+    // While a phase has just ended, the whole tile pulses.
+    in property <color> pulse: Theme.data.island-accent.with-alpha(0.22 + 0.2 * abs(sin((animation-tick() / 1ms) * 0.25deg)));
+
+    clicked => { TimeWidgets.pomodoro-toggle(); }
+
+    if TimeWidgets.pomodoro-alert: Rectangle {
+        background: root.pulse;
+    }
+
+    HorizontalLayout {
+        padding: root.height * 0.14;
+        spacing: root.height * 0.1;
+
+        FluentIcon {
+            width: root.height * 0.3;
+            // "Pause" while it runs, "Play" otherwise.
+            text: TimeWidgets.pomodoro-running ? "\u{E769}" : "\u{E768}";
+            font-size: root.height * 0.28;
+            color: TimeWidgets.pomodoro-running ? Theme.data.island-accent : Theme.data.dock-widget-text-secondary;
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            Text {
+                text: TimeWidgets.pomodoro-text;
+                color: Theme.data.dock-widget-text;
+                font-size: root.height * 0.3;
+                font-weight: 600;
+                overflow: elide;
+            }
+            Text {
+                text: TimeWidgets.pomodoro-phase;
+                color: Theme.data.dock-widget-text-secondary;
+                font-size: root.height * 0.18;
+                overflow: elide;
+            }
+        }
+    }
+
+    // How far the current phase has come.
+    Rectangle {
+        x: 0px;
+        y: root.height - 3px;
+        width: root.width * TimeWidgets.pomodoro-progress;
+        height: 3px;
+        background: Theme.data.island-accent;
+    }
+
+    // Starts over from the first focus, when something is under way.
+    if !TimeWidgets.pomodoro-running && TimeWidgets.pomodoro-progress > 0: IconButton {
+        x: parent.width - self.width - root.height * 0.04;
+        y: root.height * 0.04;
+        width: root.height * 0.3;
+        height: root.height * 0.3;
+        // "Refresh"
+        glyph: "\u{E72C}";
+        glyph-size: root.height * 0.18;
+        color: Theme.data.dock-widget-text-secondary;
+        clicked => { TimeWidgets.pomodoro-reset(); }
+    }
+}
+
+// Days left until a date: the number, and what it counts.
+export component CountdownWidget inherits WidgetTile {
+    in property <string> key;
+
+    for tile in TimeWidgets.tiles: Rectangle {
+        if tile.key == root.key: VerticalLayout {
+            padding: root.height * 0.1;
+            alignment: center;
+
+            Text {
+                text: tile.title;
+                color: Theme.data.dock-widget-text-secondary;
+                font-size: root.height * 0.18;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+            Text {
+                text: tile.value;
+                color: Theme.data.dock-widget-text;
+                font-size: root.height * 0.38;
+                font-weight: 700;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+            Text {
+                text: tile.detail;
+                color: Theme.data.dock-widget-text-secondary;
+                font-size: root.height * 0.17;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+}
+
+// The time in another city: its name, the time there, and how it compares with here.
+export component WorldClockWidget inherits WidgetTile {
+    in property <string> key;
+
+    Rectangle {
+        background: @linear-gradient(180deg, Theme.data.dock-widget-text.with-alpha(0.10) 0%, Theme.data.dock-widget-text.with-alpha(0.02) 100%);
+    }
+
+    for tile in TimeWidgets.tiles: Rectangle {
+        if tile.key == root.key: VerticalLayout {
+            padding: root.height * 0.1;
+            alignment: center;
+
+            Text {
+                text: tile.title;
+                color: Theme.data.dock-widget-text-secondary;
+                font-size: root.height * 0.18;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+            Text {
+                text: tile.value;
+                color: Theme.data.dock-widget-text;
+                font-size: root.height * 0.34;
+                font-weight: 600;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+            Text {
+                text: tile.detail;
+                color: Theme.data.dock-widget-text-secondary;
+                font-size: root.height * 0.17;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+}
+
+// A sticky note. Clicking it opens `note.txt` to write in.
+export component NoteWidget inherits WidgetTile {
+    // A paper yellow whatever the theme, like a real sticky note.
+    background: @linear-gradient(180deg, #FFE27A 0%, #F6CF4D 100%);
+    clicked => { TimeWidgets.open-note(); }
+
+    HorizontalLayout {
+        padding: root.height * 0.12;
+        spacing: root.height * 0.1;
+
+        if TimeWidgets.note-text == "": FluentIcon {
+            width: root.height * 0.3;
+            // "Edit"
+            text: "\u{E70F}";
+            font-size: root.height * 0.26;
+            color: #5C4A00;
+        }
+        Text {
+            text: TimeWidgets.note-text == "" ? @tr("Click to write a note") : TimeWidgets.note-text;
+            color: #3A2F00;
+            font-size: root.height * 0.2;
+            font-weight: TimeWidgets.note-text == "" ? 400 : 500;
+            vertical-alignment: center;
+            wrap: word-wrap;
+            overflow: elide;
+        }
+    }
+}
