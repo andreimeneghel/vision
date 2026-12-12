@@ -173,7 +173,8 @@ shows the animations (`decoration`). Pull requests with new themes are welcome.
 ## Privacy
 
 Nothing about you leaves your computer. The weather sends only the city you set to
-[Open-Meteo](https://open-meteo.com), and the updater asks GitHub for the latest version number
+[Open-Meteo](https://open-meteo.com) (with `city = "auto"`, the default, [ipwho.is](https://ipwho.is)
+finds your city from your internet address first), and the updater asks GitHub for the latest version number
 (turn it off with `auto_update = false`). The clipboard history and the files list live in
 memory only, and Claude Code data stays in small files in Vision's settings folder.
 

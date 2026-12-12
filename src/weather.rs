@@ -1,5 +1,6 @@
 //! Weather for the city in the settings, from Open-Meteo (https://open-meteo.com):
-//! free, no account, no key. Only the city name and its coordinates are sent.
+//! free, no account, no key. Only the city name and its coordinates are sent. With the city
+//! set to "auto" (the default), the city is found from the computer's internet address.
 //!
 //! Requests run on a background thread, every 30 minutes and whenever the settings change.
 
@@ -154,21 +155,59 @@ struct DailyWeather {
     temperature_2m_min: Vec<f64>,
 }
 
-fn fetch_weather(agent: &ureq::Agent, city: &str, unit: TemperatureUnit) -> Result<WeatherReport> {
-    let places: GeocodingResponse = agent
-        .get("https://geocoding-api.open-meteo.com/v1/search")
-        .query("name", city)
-        .query("count", "1")
+/// The city setting that asks Vision to find where the computer is, instead of a fixed city.
+const AUTOMATIC: &str = "auto";
+
+#[derive(Deserialize)]
+struct IpLocation {
+    #[serde(default)]
+    success: bool,
+    #[serde(default)]
+    city: String,
+    latitude: Option<f64>,
+    longitude: Option<f64>,
+}
+
+/// Where the computer is, from its internet address (ipwho.is: free, no account, HTTPS).
+/// Only the address of the connection is seen by the service, as in any web request.
+fn locate_by_internet_address(agent: &ureq::Agent) -> Result<Place> {
+    let location: IpLocation = agent
+        .get("https://ipwho.is/")
+        .query("fields", "success,city,latitude,longitude")
         .call()
-        .context("could not reach Open-Meteo")?
+        .context("could not find where this computer is")?
         .body_mut()
         .read_json()
-        .context("Open-Meteo sent an unexpected answer")?;
-    let place = places
-        .results
-        .into_iter()
-        .next()
-        .with_context(|| format!("Open-Meteo does not know the city \"{city}\""))?;
+        .context("the location service sent an unexpected answer")?;
+    match (location.success, location.latitude, location.longitude) {
+        (true, Some(latitude), Some(longitude)) => Ok(Place {
+            name: if location.city.is_empty() { "—".to_string() } else { location.city },
+            latitude,
+            longitude,
+        }),
+        _ => anyhow::bail!("the location service could not tell where this computer is"),
+    }
+}
+
+fn fetch_weather(agent: &ureq::Agent, city: &str, unit: TemperatureUnit) -> Result<WeatherReport> {
+    let place = if city.trim().eq_ignore_ascii_case(AUTOMATIC) {
+        locate_by_internet_address(agent)?
+    } else {
+        let places: GeocodingResponse = agent
+            .get("https://geocoding-api.open-meteo.com/v1/search")
+            .query("name", city)
+            .query("count", "1")
+            .call()
+            .context("could not reach Open-Meteo")?
+            .body_mut()
+            .read_json()
+            .context("Open-Meteo sent an unexpected answer")?;
+        places
+            .results
+            .into_iter()
+            .next()
+            .with_context(|| format!("Open-Meteo does not know the city \"{city}\""))?
+    };
 
     let unit_name = match unit {
         TemperatureUnit::Celsius => "celsius",

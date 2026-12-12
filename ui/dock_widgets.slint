@@ -413,6 +413,20 @@ export component TrayWidget {
                         background: LiveData.system.battery-charging ? #30D158
                             : LiveData.system.battery-percent <= 20 ? #FF453A : icon-color;
                     }
+
+                    // A lightning bolt while the charger is plugged in.
+                    if LiveData.system.battery-charging: Path {
+                        x: (parent.width - self.width) / 2 - 1px;
+                        y: (parent.height - self.height) / 2 - 1px;
+                        width: 6px;
+                        height: 8px;
+                        viewbox-width: 6;
+                        viewbox-height: 8;
+                        commands: "M 4 0 L 0 4.5 L 2.5 4.5 L 2 8 L 6 3.2 L 3.5 3.2 Z";
+                        fill: white;
+                        stroke: #00000080;
+                        stroke-width: 0.5px;
+                    }
                 }
                 Rectangle {
                     width: 2px;

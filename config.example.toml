@@ -34,9 +34,10 @@ auto_hide_island = false
 auto_update = true
 
 [weather]
-# City for the weather widget. Only the city name is sent to open-meteo.com (free, no account).
+# City for the weather widget. "auto" finds where you are from your internet address (ipwho.is,
+# free, no account); or write a city, like "Lisbon", and only its name is sent to open-meteo.com.
 # Remove this line to turn weather requests off.
-city = "London"
+city = "auto"
 # "celsius" or "fahrenheit".
 temperature_unit = "celsius"
 
