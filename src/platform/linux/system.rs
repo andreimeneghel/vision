@@ -67,8 +67,8 @@ pub fn disk_usage() -> Option<(u64, u64)> {
         }
         stats
     };
-    let block = u64::from(stats.f_frsize);
-    Some((u64::from(stats.f_bavail) * block, u64::from(stats.f_blocks) * block))
+    let block = stats.f_frsize;
+    Some((stats.f_bavail * block, stats.f_blocks * block))
 }
 
 /// Seconds since the computer started, from `/proc/uptime`.
