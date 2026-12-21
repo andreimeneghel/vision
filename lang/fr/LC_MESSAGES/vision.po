@@ -758,3 +758,17 @@ msgstr "Paramètres système"
 
 msgid "Show desktop"
 msgstr "Afficher le bureau"
+
+msgid "New Vision version"
+msgstr "Nouvelle version de Vision"
+
+
+
+msgid "Later"
+msgstr "Plus tard"
+
+msgid "Version {} is ready"
+msgstr "La version {} est prête"
+
+msgid "Version {} is out"
+msgstr "La version {} est sortie"

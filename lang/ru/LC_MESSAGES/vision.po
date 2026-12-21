@@ -759,3 +759,17 @@ msgstr "Параметры системы"
 
 msgid "Show desktop"
 msgstr "Показать рабочий стол"
+
+msgid "New Vision version"
+msgstr "Новая версия Vision"
+
+
+
+msgid "Later"
+msgstr "Позже"
+
+msgid "Version {} is ready"
+msgstr "Версия {} готова"
+
+msgid "Version {} is out"
+msgstr "Вышла версия {}"

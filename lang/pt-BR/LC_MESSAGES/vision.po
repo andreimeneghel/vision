@@ -758,3 +758,17 @@ msgstr "Configurações do sistema"
 
 msgid "Show desktop"
 msgstr "Mostrar área de trabalho"
+
+msgid "New Vision version"
+msgstr "Nova versão do Vision"
+
+
+
+msgid "Later"
+msgstr "Depois"
+
+msgid "Version {} is ready"
+msgstr "Versão {} pronta"
+
+msgid "Version {} is out"
+msgstr "Saiu a versão {}"

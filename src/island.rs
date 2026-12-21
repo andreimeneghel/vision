@@ -44,6 +44,22 @@ pub struct Island {
     announce_track_until: Cell<Option<Instant>>,
 }
 
+thread_local! {
+    /// The new version the user answered "Later" to: not announced again until Vision restarts.
+    static UPDATE_PUT_OFF: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// Brings the island down to say a newer Vision is here, with "Later" and "Restart" (when
+/// `ready`, it is installed) or "Install". It stays until the user answers, once per version.
+/// Takes the window, not the [`Island`], so the updater's thread can reach it.
+pub fn announce_update(window: &IslandWindow, version: &str, ready: bool) {
+    if UPDATE_PUT_OFF.with_borrow(|put_off| put_off.as_deref() == Some(version)) {
+        return;
+    }
+    window.set_update_notice(version.into());
+    window.set_update_notice_ready(ready);
+}
+
 impl Island {
     pub fn new() -> Result<Rc<Self>> {
         let island = Rc::new(Self {
@@ -200,6 +216,14 @@ impl Island {
         self.window.set_pinned(pinned);
     }
 
+    /// Takes the update notice away. With `put_off` ("Later"), this version is not announced again.
+    pub fn end_update_notice(&self, put_off: bool) {
+        if put_off {
+            UPDATE_PUT_OFF.set(Some(self.window.get_update_notice().to_string()));
+        }
+        self.window.set_update_notice("".into());
+    }
+
     /// Shows a short message in the expanded island, or clears it when `text` is empty.
     pub fn set_status(&self, text: &str) {
         self.window.set_status_text(text.into());
@@ -217,6 +241,7 @@ impl Island {
 
         let live_data = self.window.global::<LiveData>();
         let announcing_track = self.announce_new_track(&live_data, mouse_is_over_island);
+        let announcing_update = !self.window.get_update_notice().is_empty();
         let claude_needs_the_user =
             live_data.get_has_claude_headline() && live_data.get_claude_headline() == ClaudeActivity::WaitingForYou;
         let surroundings = Surroundings {
@@ -226,7 +251,8 @@ impl Island {
                 || self.window.get_claude_details_open()
                 || self.window.get_file_drag_over()
                 || claude_needs_the_user
-                || announcing_track,
+                || announcing_track
+                || announcing_update,
         };
         let hidden = self.auto_hide.borrow_mut().update(surroundings, Instant::now());
         let in_view = self.arrived.get() && !hidden;
@@ -234,12 +260,13 @@ impl Island {
             self.window.set_in_view(in_view);
         }
 
-        // While a new song is shown, the mouse over it uses its buttons instead of opening the panel.
+        // While a new song or a new version is shown, the mouse over it uses its buttons instead of
+        // opening the panel.
         // The detailed Claude panel keeps the island open until it is closed.
         let should_expand = in_view
             && (self.window.get_pinned()
                 || self.window.get_claude_details_open()
-                || (mouse_is_over_island && !announcing_track));
+                || (mouse_is_over_island && !announcing_track && !announcing_update));
         if self.window.get_expanded() != should_expand {
             self.window.set_expanded(should_expand);
         }

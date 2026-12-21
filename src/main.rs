@@ -262,9 +262,11 @@ fn run_app() -> Result<()> {
     let weather_settings = weather::start_watching(move |report| live_data_for_weather.show_weather(report));
 
     let menu_for_updates = menu.window().as_weak();
+    let island_for_updates = island.window().as_weak();
     let install_automatically = settings::load_settings().map_or(true, |user_settings| user_settings.auto_update);
     let update_commands = updater::start_watching(install_automatically, move |status| {
         let menu = menu_for_updates.clone();
+        let island = island_for_updates.clone();
         // Ignoring the error is fine: it only fails when the app is closing.
         let _ = slint::invoke_from_event_loop(move || {
             if let UpdateStatus::RestartNow { version } = &status {
@@ -276,6 +278,13 @@ fn run_app() -> Result<()> {
             }
             if let Some(menu) = menu.upgrade() {
                 show_update_status(&menu, &status);
+            }
+            if let Some(island) = island.upgrade() {
+                match &status {
+                    UpdateStatus::Available { version } => island::announce_update(&island, version, false),
+                    UpdateStatus::ReadyToRestart { version } => island::announce_update(&island, version, true),
+                    _ => {}
+                }
             }
         });
     });
@@ -507,6 +516,21 @@ impl App {
         }
     }
 
+    /// Restarts into the new version when it is installed (`ready`), else installs it (Vision
+    /// then restarts by itself, see `UpdateStatus::RestartNow`).
+    fn update_now(&self, ready: bool) {
+        if ready {
+            match updater::restart() {
+                Ok(()) => quit_for_next_copy(),
+                Err(error) => self.show_error("Could not restart Vision", &error),
+            }
+        } else {
+            // Ignoring the error is fine: it only fails if the update thread stopped.
+            let _ = self.update_commands.send(UpdateCommand::InstallNow);
+            self.menu.close();
+        }
+    }
+
     fn show_error(&self, what_failed: &str, error: &anyhow::Error) {
         let message = format!("{what_failed}: {error:#}");
         eprintln!("{message}");
@@ -715,18 +739,20 @@ fn connect_menu(app: &Rc<App>) {
 
     let app_for_update = Rc::clone(app);
     window.on_update_clicked(move || {
-        let window = app_for_update.menu.window();
-        if window.get_update_ready() {
-            match updater::restart() {
-                Ok(()) => quit_for_next_copy(),
-                Err(error) => app_for_update.show_error("Could not restart Vision", &error),
-            }
-        } else {
-            // Ignoring the error is fine: it only fails if the update thread stopped.
-            let _ = app_for_update.update_commands.send(UpdateCommand::InstallNow);
-            app_for_update.menu.close();
-        }
+        let ready = app_for_update.menu.window().get_update_ready();
+        app_for_update.update_now(ready);
     });
+
+    // The same choice, from the notice the island shows when a new version arrives.
+    let island_window = app.island.window();
+    let app_for_notice = Rc::clone(app);
+    island_window.on_update_notice_accepted(move || {
+        let ready = app_for_notice.island.window().get_update_notice_ready();
+        app_for_notice.island.end_update_notice(false);
+        app_for_notice.update_now(ready);
+    });
+    let app_for_later = Rc::clone(app);
+    island_window.on_update_notice_dismissed(move || app_for_later.island.end_update_notice(true));
 }
 
 fn show_update_status(menu: &MenuWindow, status: &UpdateStatus) {

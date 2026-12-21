@@ -758,3 +758,17 @@ msgstr "Systemeinstellungen"
 
 msgid "Show desktop"
 msgstr "Desktop anzeigen"
+
+msgid "New Vision version"
+msgstr "Neue Vision-Version"
+
+
+
+msgid "Later"
+msgstr "Später"
+
+msgid "Version {} is ready"
+msgstr "Version {} ist bereit"
+
+msgid "Version {} is out"
+msgstr "Version {} ist erschienen"

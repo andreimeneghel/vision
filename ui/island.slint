@@ -1297,6 +1297,12 @@ export component IslandWindow inherits Window {
     // True for a few seconds after the song changes: the pill grows to show the new song with
     // its buttons, like a media flyout. Set by Rust (src/island.rs).
     in property <bool> announcing-track;
+    // A newer Vision to announce: its version, or empty. `update-notice-ready` is true when it is
+    // already installed and only needs a restart. Set by Rust until the user answers.
+    in property <string> update-notice;
+    in property <bool> update-notice-ready;
+    callback update-notice-accepted();
+    callback update-notice-dismissed();
     // Keeps the panel open even when the mouse leaves. Changed by the pin button or the tray menu.
     in-out property <bool> pinned: false;
     // The detailed Claude panel covers the island. Rust keeps the island open while it is shown.
@@ -1339,15 +1345,17 @@ export component IslandWindow inherits Window {
 
     // The size the pill is moving towards. We use the final size, not the size in the
     // middle of an animation, so the clickable area does not flicker while animating.
-    private property <bool> shows-track: announcing-track && !expanded && LiveData.media.available;
+    // A new version asks first; the new song waits behind it.
+    private property <bool> shows-update: update-notice != "" && !expanded;
+    private property <bool> shows-track: announcing-track && !expanded && LiveData.media.available && !shows-update;
     private property <length> track-width: 400px;
     private property <length> track-height: 84px;
     private property <length> target-width: expanded ? Theme.data.island-expanded-width
-        : shows-track ? track-width
+        : shows-track || shows-update ? track-width
         : shows-activity ? Theme.data.island-activity-width
         : Theme.data.island-collapsed-width;
     private property <length> target-height: expanded ? Theme.data.island-expanded-height
-        : shows-track ? track-height
+        : shows-track || shows-update ? track-height
         : Theme.data.island-collapsed-height;
 
     // The rectangle (in logical pixels, relative to this window) that should receive clicks.
@@ -1384,7 +1392,7 @@ export component IslandWindow inherits Window {
             padding-left: 14px;
             padding-right: 14px;
             alignment: space-between;
-            opacity: !expanded && !shows-track && shows-activity ? 1 : 0;
+            opacity: !expanded && !shows-track && !shows-update && shows-activity ? 1 : 0;
             animate opacity { duration: Theme.data.animation-duration / 2; }
 
             if shows-claude-activity: ClaudeStar {
@@ -1491,6 +1499,77 @@ export component IslandWindow inherits Window {
                     glyph-size: 14px;
                     y: (parent.height - self.height) / 2;
                     clicked => { LiveData.media-next(); }
+                }
+            }
+        }
+
+        // ---- A new version of Vision: restart (or install) now, or later ----
+        if update-notice != "": HorizontalLayout {
+            y: 0px;
+            width: track-width;
+            height: track-height;
+            padding-left: 14px;
+            padding-right: 12px;
+            padding-top: 12px;
+            padding-bottom: 12px;
+            spacing: 12px;
+            opacity: shows-update ? 1 : 0;
+            animate opacity {
+                duration: Theme.data.animation-duration;
+                delay: shows-update ? Theme.data.animation-duration / 3 : 0ms;
+            }
+
+            Image {
+                source: @image-url("../assets/logo.svg");
+                width: 44px;
+                height: 44px;
+                y: (parent.height - self.height) / 2;
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                horizontal-stretch: 1;
+
+                Text {
+                    text: @tr("New Vision version");
+                    color: Theme.data.island-text;
+                    font-size: 14px;
+                    font-weight: 600;
+                    overflow: elide;
+                }
+                Text {
+                    text: update-notice-ready ? @tr("Version {} is ready", update-notice) : @tr("Version {} is out", update-notice);
+                    color: Theme.data.island-text-secondary;
+                    font-size: 12px;
+                    overflow: elide;
+                }
+            }
+            for choice[index] in [
+                { label: @tr("Later"), main: false },
+                { label: update-notice-ready ? @tr("Restart") : @tr("Install"), main: true },
+            ]: Rectangle {
+                width: choice-label.preferred-width + 24px;
+                height: 30px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 15px;
+                background: choice.main
+                    ? (choice-touch.has-hover ? Theme.data.island-accent.brighter(0.15) : Theme.data.island-accent)
+                    : (choice-touch.has-hover ? Theme.data.island-text.with-alpha(0.18) : Theme.data.island-text.with-alpha(0.1));
+
+                choice-label := Text {
+                    text: choice.label;
+                    color: choice.main ? white : Theme.data.island-text;
+                    font-size: 12px;
+                    font-weight: 600;
+                }
+                choice-touch := TouchArea {
+                    clicked => {
+                        if choice.main {
+                            root.update-notice-accepted();
+                        } else {
+                            root.update-notice-dismissed();
+                        }
+                    }
                 }
             }
         }
