@@ -10,7 +10,13 @@ use windows::core::{HSTRING, w};
 ///
 /// Environment variables written like `%USERPROFILE%` are replaced by their values first.
 pub fn open(target: &str) -> Result<()> {
-    let expanded_target = expand_environment_variables(target)?;
+    let mut expanded_target = expand_environment_variables(target)?;
+    // A program pinned from a version folder the app has since deleted (see `newer_version_of`).
+    if !std::path::Path::new(&expanded_target).exists()
+        && let Some(newer) = super::icons::newer_version_of(std::path::Path::new(&expanded_target))
+    {
+        expanded_target = newer;
+    }
     let target_text = HSTRING::from(expanded_target.as_str());
 
     // SAFETY: every text parameter is a valid, null-terminated wide string

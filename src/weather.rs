@@ -1,6 +1,7 @@
 //! Weather for the city in the settings, from Open-Meteo (https://open-meteo.com):
 //! free, no account, no key. Only the city name and its coordinates are sent. With the city
-//! set to "auto" (the default), the city is found from the computer's internet address.
+//! set to "auto" (the default), the city is found from Windows' location service (rounded to
+//! about 1 km, named by BigDataCloud), or else from the computer's internet address.
 //!
 //! Requests run on a background thread, every 30 minutes and whenever the settings change.
 
@@ -11,6 +12,7 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use serde::Deserialize;
 
+use crate::platform::location;
 use crate::settings::{TemperatureUnit, WeatherSettings};
 
 const REFRESH_INTERVAL: Duration = Duration::from_secs(30 * 60);
@@ -39,6 +41,9 @@ pub struct WeatherReport {
     pub condition: Condition,
     /// False between sunset and sunrise in the city: the widget shows a night sky.
     pub is_day: bool,
+    /// Today's sunrise and sunset in the city's time, like "05:48", or empty if unknown.
+    pub sunrise: String,
+    pub sunset: String,
     /// This hour and the next ones.
     pub hours: Vec<HourForecast>,
     /// Today and the next days.
@@ -153,6 +158,11 @@ struct DailyWeather {
     weather_code: Vec<u8>,
     temperature_2m_max: Vec<f64>,
     temperature_2m_min: Vec<f64>,
+    /// Like "2026-12-21T05:48", in the city's time.
+    #[serde(default)]
+    sunrise: Vec<String>,
+    #[serde(default)]
+    sunset: Vec<String>,
 }
 
 /// The city setting that asks Vision to find where the computer is, instead of a fixed city.
@@ -166,6 +176,53 @@ struct IpLocation {
     city: String,
     latitude: Option<f64>,
     longitude: Option<f64>,
+}
+
+/// Where the computer is: from the system's location service when it can tell (the internet
+/// address often points to the provider's city, hundreds of kilometers away), else from the
+/// internet address.
+fn locate_computer(agent: &ureq::Agent) -> Result<Place> {
+    let Some((latitude, longitude)) = location::current_position() else {
+        return locate_by_internet_address(agent);
+    };
+    // About 1 km: plenty for the weather, without giving away the street.
+    let round = |degrees: f64| (degrees * 100.0).round() / 100.0;
+    let (latitude, longitude) = (round(latitude), round(longitude));
+    let name = name_of_position(agent, latitude, longitude).unwrap_or_else(|error| {
+        eprintln!("City name not found: {error:#}");
+        "—".to_string()
+    });
+    Ok(Place {
+        name,
+        latitude,
+        longitude,
+    })
+}
+
+#[derive(Deserialize)]
+struct ReverseGeocoding {
+    #[serde(default)]
+    city: String,
+    #[serde(default)]
+    locality: String,
+}
+
+/// The city at a position, in Vision's language (BigDataCloud: free, no account, HTTPS).
+fn name_of_position(agent: &ureq::Agent, latitude: f64, longitude: f64) -> Result<String> {
+    let place: ReverseGeocoding = agent
+        .get("https://api.bigdatacloud.net/data/reverse-geocode-client")
+        .query("latitude", latitude.to_string())
+        .query("longitude", longitude.to_string())
+        .query("localityLanguage", crate::language::current().code)
+        .call()
+        .context("could not reach the place name service")?
+        .body_mut()
+        .read_json()
+        .context("the place name service sent an unexpected answer")?;
+    [place.city, place.locality]
+        .into_iter()
+        .find(|name| !name.is_empty())
+        .context("no city at this position")
 }
 
 /// Where the computer is, from its internet address (ipwho.is: free, no account, HTTPS).
@@ -195,7 +252,7 @@ fn locate_by_internet_address(agent: &ureq::Agent) -> Result<Place> {
 
 fn fetch_weather(agent: &ureq::Agent, city: &str, unit: TemperatureUnit) -> Result<WeatherReport> {
     let place = if city.trim().eq_ignore_ascii_case(AUTOMATIC) {
-        locate_by_internet_address(agent)?
+        locate_computer(agent)?
     } else {
         let places: GeocodingResponse = agent
             .get("https://geocoding-api.open-meteo.com/v1/search")
@@ -223,7 +280,10 @@ fn fetch_weather(agent: &ureq::Agent, city: &str, unit: TemperatureUnit) -> Resu
         .query("longitude", place.longitude.to_string())
         .query("current", "temperature_2m,apparent_temperature,weather_code,is_day")
         .query("hourly", "temperature_2m,weather_code")
-        .query("daily", "weather_code,temperature_2m_max,temperature_2m_min")
+        .query(
+            "daily",
+            "weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset",
+        )
         .query("temperature_unit", unit_name)
         .query("timezone", "auto")
         .query("forecast_days", FORECAST_DAYS.to_string())
@@ -243,6 +303,18 @@ fn fetch_weather(agent: &ureq::Agent, city: &str, unit: TemperatureUnit) -> Resu
         today_low: forecast.daily.temperature_2m_min.first().copied().unwrap_or_default(),
         condition: condition_for_code(forecast.current.weather_code),
         is_day: forecast.current.is_day != 0,
+        sunrise: forecast
+            .daily
+            .sunrise
+            .first()
+            .map(|time| clock_time(time))
+            .unwrap_or_default(),
+        sunset: forecast
+            .daily
+            .sunset
+            .first()
+            .map(|time| clock_time(time))
+            .unwrap_or_default(),
         hours: hours_of(&forecast.hourly),
         days: days_of(&forecast.daily),
     })
@@ -293,6 +365,14 @@ fn days_of(daily: &DailyWeather) -> Vec<DayForecast> {
 }
 
 /// Turns a WMO weather code (the standard Open-Meteo uses) into one of our conditions.
+/// "2026-12-21T05:48" -> "05:48".
+fn clock_time(date_and_time: &str) -> String {
+    date_and_time
+        .split_once('T')
+        .map(|(_, time)| time.chars().take(5).collect())
+        .unwrap_or_default()
+}
+
 /// Code list: https://open-meteo.com/en/docs (section "WMO Weather interpretation codes").
 fn condition_for_code(code: u8) -> Condition {
     match code {
@@ -333,11 +413,19 @@ mod tests {
             weather_code: vec![3, 0],
             temperature_2m_max: vec![17.0, 18.0],
             temperature_2m_min: vec![9.0, 10.0],
+            sunrise: Vec::new(),
+            sunset: Vec::new(),
         };
         let days = days_of(&daily);
         assert_eq!(days.len(), 1);
         assert_eq!((days[0].year, days[0].month, days[0].day), (2026, 12, 10));
         assert_eq!(days[0].condition, Condition::Cloudy);
+    }
+
+    #[test]
+    fn sunrise_and_sunset_keep_only_the_time() {
+        assert_eq!(clock_time("2026-12-21T05:48"), "05:48");
+        assert_eq!(clock_time("not a time"), "");
     }
 
     #[test]

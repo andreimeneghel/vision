@@ -135,6 +135,19 @@ pub fn activate_or_minimize(app: &RunningApp) {
     });
 }
 
+/// Shows the desktop, or brings the windows back if it is already shown: the window manager's
+/// own "show desktop" (EWMH `_NET_SHOWING_DESKTOP`), which leaves docks like Vision alone.
+pub fn toggle_desktop() {
+    x11::with(|display| {
+        let showing = display
+            .numbers(display.root, "_NET_SHOWING_DESKTOP", AtomEnum::CARDINAL)
+            .first()
+            .is_some_and(|value| *value != 0);
+        display.ask_window_manager(display.root, "_NET_SHOWING_DESKTOP", [u32::from(!showing), 0, 0, 0, 0]);
+        Some(())
+    });
+}
+
 /// Asks every window of the app to close, like clicking its X. The app may still ask to save first.
 pub fn close(app: &RunningApp) {
     for window in &app.windows {

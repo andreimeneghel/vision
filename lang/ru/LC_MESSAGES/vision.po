@@ -227,6 +227,9 @@ msgstr "Закрепить в доке"
 msgid "Close {} windows"
 msgstr "Закрыть окна ({})"
 
+msgid "New window"
+msgstr "Новое окно"
+
 msgid "Close window"
 msgstr "Закрыть окно"
 
@@ -549,8 +552,8 @@ msgstr "Батарея, сеть, громкость и скрытые знач�
 msgid "Open or empty the recycle bin"
 msgstr "Открыть или очистить корзину"
 
-msgid "The time, with a soft backdrop"
-msgstr "Время на мягком фоне"
+msgid "The time on a sky that follows the hour"
+msgstr "Время на фоне неба, которое меняется в течение дня"
 
 msgid "Today's date, opens the calendar"
 msgstr "Сегодняшняя дата, открывает календарь"
@@ -722,3 +725,37 @@ msgstr "дн. назад"
 
 msgid "Click to write a note"
 msgstr "Нажмите, чтобы написать заметку"
+
+msgid "Settings"
+msgstr "Настройки"
+
+msgid "Updates"
+msgstr "Обновления"
+
+
+msgid "Opens the system settings"
+msgstr "Открывает параметры системы"
+
+msgid "Minimizes every window, click again to bring them back"
+msgstr "Сворачивает все окна, повторный щелчок возвращает их"
+
+msgid "How much of today has gone"
+msgstr "Сколько прошло от сегодняшнего дня"
+
+msgid "Today's sunrise and sunset"
+msgstr "Восход и закат сегодня"
+
+msgid "left today"
+msgstr "осталось сегодня"
+
+msgid "Day progress"
+msgstr "Прогресс дня"
+
+msgid "Sunrise and sunset"
+msgstr "Восход и закат"
+
+msgid "System settings"
+msgstr "Параметры системы"
+
+msgid "Show desktop"
+msgstr "Показать рабочий стол"

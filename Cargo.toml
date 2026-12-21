@@ -1,6 +1,6 @@
 [package]
 name = "vision"
-version = "0.15.0"
+version = "0.16.0"
 edition = "2024"
 description = "A macOS-style dock for Windows and Linux, with a Dynamic Island on top. Written in Rust."
 license = "MIT"
@@ -31,6 +31,7 @@ ureq = { version = "3", features = ["json"] }
 windows-core = "0.101.0"
 windows = { version = "0.101.0", features = [
     "ApplicationModel",
+    "Devices_Geolocation",
     "Foundation",
     "Graphics_Imaging",
     "Media_Control",

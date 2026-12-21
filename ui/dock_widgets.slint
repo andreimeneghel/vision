@@ -158,24 +158,68 @@ export component CalendarWidget inherits WidgetTile {
     }
 }
 
+// The time on a sky that follows the hour: dawn, day, dusk and a starry night.
 export component ClockWidget inherits WidgetTile {
-    // A soft backdrop behind the time: a lighter glow at the top fading into the tile, with a
-    // thin lighter outline. Built from the theme's own colors, so it suits dark and light themes.
-    Rectangle {
-        background: @linear-gradient(180deg, Theme.data.dock-widget-text.with-alpha(0.14) 0%, Theme.data.dock-widget-text.with-alpha(0.03) 100%);
+    private property <int> minute: LiveData.date.minute-of-day;
+    private property <bool> night: minute < 330 || minute >= 1170;
+    private property <bool> dawn: minute >= 330 && minute < 450;
+    private property <bool> dusk: minute >= 1020 && minute < 1170;
+    private property <bool> day: !night && !dawn && !dusk;
+    // Milliseconds since the app started, for the twinkling stars.
+    private property <float> time: animation-tick() / 1ms;
+
+    background: night ? @linear-gradient(160deg, #1B2A5C 0%, #070B1F 100%)
+        : dawn ? @linear-gradient(160deg, #FFB37A 0%, #C2569A 55%, #4B3A8C 100%)
+        : dusk ? @linear-gradient(160deg, #FF8A5B 0%, #B8407A 55%, #3A2A6E 100%)
+        : @linear-gradient(160deg, #4FB3FF 0%, #1D63D8 100%);
+    animate background { duration: 1500ms; }
+
+    // The sun: low and warm at dawn and dusk, a soft glow high in the corner by day.
+    if !night: Rectangle {
+        width: root.height * 1.2;
+        height: self.width;
+        x: dawn ? -self.width * 0.35 : root.width - self.width * 0.6;
+        y: day ? -self.height * 0.45 : root.height - self.height * 0.35;
+        background: day
+            ? @radial-gradient(circle, #FFE27AAA 0%, #FFB13B44 35%, #FFB13B00 70%)
+            : @radial-gradient(circle, #FFD27ACC 0%, #FF8A3B55 35%, #FF8A3B00 70%);
     }
-    Rectangle {
-        x: root.height * 0.08;
-        y: root.height * 0.08;
-        width: parent.width - root.height * 0.16;
-        height: parent.height - root.height * 0.16;
-        border-radius: max(root.border-radius - root.height * 0.08, 4px);
-        border-width: 1px;
-        border-color: Theme.data.dock-widget-text.with-alpha(0.12);
+
+    // The moon and stars at night.
+    if night: Rectangle {
+        x: root.width - root.height * 0.42;
+        y: root.height * 0.12;
+        width: root.height * 0.22;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: #F4F1DE;
+        // The dark part of a crescent moon.
+        Rectangle {
+            x: parent.width * 0.32;
+            y: -parent.height * 0.12;
+            width: parent.width;
+            height: parent.height;
+            border-radius: self.width / 2;
+            background: #1B2A5C;
+        }
     }
+    for star in [
+        { x: 0.10, y: 0.22, phase: 0.0 }, { x: 0.26, y: 0.70, phase: 0.4 }, { x: 0.44, y: 0.14, phase: 0.8 },
+        { x: 0.62, y: 0.78, phase: 0.2 }, { x: 0.18, y: 0.46, phase: 0.6 }, { x: 0.86, y: 0.72, phase: 0.9 },
+    ]: Rectangle {
+        visible: night;
+        x: root.width * star.x;
+        y: root.height * star.y;
+        width: 2px;
+        height: 2px;
+        border-radius: 1px;
+        background: white;
+        opacity: 0.3 + 0.7 * (0.5 + 0.5 * sin((time / 2600 + star.phase) * 360deg));
+    }
+
     Text {
         text: LiveData.date.time;
-        color: Theme.data.dock-widget-text;
+        color: white;
         font-size: root.height * 0.36;
         font-weight: 600;
     }
@@ -249,6 +293,8 @@ export component WeatherWidget inherits WidgetTile {
         border-radius: root.border-radius;
         condition: LiveData.weather.condition;
         is-day: LiveData.weather.is-day;
+        // The tile is small: faint clouds keep the temperature and the city readable.
+        cloud-opacity: 0.3;
     }
 
     HorizontalLayout {

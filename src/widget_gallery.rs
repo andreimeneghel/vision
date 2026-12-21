@@ -30,7 +30,8 @@ type Move = Box<dyn Fn(&DockItemSettings, bool)>;
 pub struct WidgetGallery {
     window: WidgetGalleryWindow,
     popup: PopupState,
-    catalog: Vec<WidgetInfo>,
+    /// Made again on every change, so the texts follow the language (set after this starts).
+    catalog: RefCell<Vec<WidgetInfo>>,
     dock_widgets: Rc<VecModel<GalleryWidget>>,
     sections: Rc<VecModel<GallerySection>>,
     on_toggle: RefCell<Option<Toggle>>,
@@ -49,7 +50,7 @@ impl WidgetGallery {
         let gallery = Rc::new(Self {
             window,
             popup: PopupState::default(),
-            catalog: widget_catalog::catalog(),
+            catalog: RefCell::new(widget_catalog::catalog()),
             dock_widgets,
             sections,
             on_toggle: RefCell::default(),
@@ -71,23 +72,29 @@ impl WidgetGallery {
         });
         let weak = Rc::downgrade(&gallery);
         gallery.window.on_toggle_widget(move |index| {
+            // The kind is copied: toggling changes the dock, which makes the catalog again.
             if let Some(gallery) = weak.upgrade()
-                && let Some(info) = usize::try_from(index).ok().and_then(|index| gallery.catalog.get(index))
+                && let Some(kind) = gallery.kind_at(index)
                 && let Some(toggle) = gallery.on_toggle.borrow().as_ref()
             {
-                toggle(&info.kind);
+                toggle(&kind);
             }
         });
         let weak = Rc::downgrade(&gallery);
         gallery.window.on_move_widget(move |index, to_the_right| {
             if let Some(gallery) = weak.upgrade()
-                && let Some(info) = usize::try_from(index).ok().and_then(|index| gallery.catalog.get(index))
+                && let Some(kind) = gallery.kind_at(index)
                 && let Some(move_widget) = gallery.on_move.borrow().as_ref()
             {
-                move_widget(&info.kind, to_the_right);
+                move_widget(&kind, to_the_right);
             }
         });
         Ok(gallery)
+    }
+
+    fn kind_at(&self, index: i32) -> Option<DockItemSettings> {
+        let index = usize::try_from(index).ok()?;
+        self.catalog.borrow().get(index).map(|info| info.kind.clone())
     }
 
     pub fn apply_theme(&self, theme: &ThemeData) {
@@ -106,7 +113,8 @@ impl WidgetGallery {
 
     /// Shows what the dock has now. Called at start and after every change of the dock.
     pub fn set_items(&self, items: &[DockItemSettings]) {
-        let visible: Vec<DockItemSettings> = self.catalog.iter().map(|info| info.kind.clone()).collect();
+        *self.catalog.borrow_mut() = widget_catalog::catalog();
+        let visible: Vec<DockItemSettings> = self.catalog.borrow().iter().map(|info| info.kind.clone()).collect();
 
         // The widgets in the dock, in the dock's order.
         let on_dock: Vec<GalleryWidget> = items
@@ -114,6 +122,7 @@ impl WidgetGallery {
             .filter_map(|item| {
                 let index = self
                     .catalog
+                    .borrow()
                     .iter()
                     .position(|info| widget_catalog::same_widget(&info.kind, item))?;
                 Some(self.row_for(index, items, &visible))
@@ -125,12 +134,17 @@ impl WidgetGallery {
         let sections: Vec<GallerySection> = Category::ALL
             .iter()
             .filter_map(|category| {
-                let widgets: Vec<GalleryWidget> = self
+                let indexes: Vec<usize> = self
                     .catalog
+                    .borrow()
                     .iter()
                     .enumerate()
                     .filter(|(_, info)| info.category == *category)
-                    .map(|(index, _)| self.row_for(index, items, &visible))
+                    .map(|(index, _)| index)
+                    .collect();
+                let widgets: Vec<GalleryWidget> = indexes
+                    .into_iter()
+                    .map(|index| self.row_for(index, items, &visible))
                     .collect();
                 (!widgets.is_empty()).then(|| GallerySection {
                     title: category.title().into(),
@@ -142,7 +156,8 @@ impl WidgetGallery {
     }
 
     fn row_for(&self, index: usize, items: &[DockItemSettings], visible: &[DockItemSettings]) -> GalleryWidget {
-        let info = &self.catalog[index];
+        let catalog = self.catalog.borrow();
+        let info = &catalog[index];
         GalleryWidget {
             catalog_index: index as i32,
             name: info.name.as_str().into(),

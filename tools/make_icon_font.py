@@ -69,6 +69,13 @@ SYMBOLS = {
     0xEB9F: "image",
     # The dock's notification bell.
     0xEA8F: "alert",
+    # The Vision menu's folded lists.
+    0xE70D: "chevron_down",
+    # Widgets: Task Manager, Show desktop, sunrise and sunset, moon phase.
+    0xE9D9: "pulse",
+    0xE7C4: "desktop_arrow_down",
+    0xE706: "weather_sunny",
+    0xE708: "weather_moon",
 }
 
 FAMILY_NAME = "Vision Icons"

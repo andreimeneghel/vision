@@ -318,3 +318,94 @@ export component MoonPhaseWidget inherits WidgetTile {
         }
     }
 }
+
+// How much of today has gone: a ring, and the hours left until midnight.
+export component DayProgressWidget inherits WidgetTile {
+    private property <int> minutes-left: 24 * 60 - LiveData.date.minute-of-day;
+    private property <float> gone: LiveData.date.minute-of-day / (24 * 60);
+
+    HorizontalLayout {
+        alignment: center;
+        spacing: root.height * 0.14;
+        padding-left: root.height * 0.12;
+        padding-right: root.height * 0.12;
+
+        Rectangle {
+            width: root.height * 0.64;
+
+            ProgressRing {
+                y: (parent.height - self.height) / 2;
+                width: parent.width;
+                height: parent.width;
+                progress: root.gone;
+                color: Theme.data.island-accent;
+                track-color: Theme.data.dock-widget-text.with-alpha(0.16);
+                thickness: 3px;
+            }
+            Text {
+                text: floor(root.gone * 100) + "%";
+                color: Theme.data.dock-widget-text;
+                font-size: root.height * 0.16;
+                font-weight: 600;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+
+            Text {
+                text: floor(root.minutes-left / 60) + "h " + mod(root.minutes-left, 60) + "m";
+                color: Theme.data.dock-widget-text;
+                font-size: root.height * 0.2;
+                font-weight: 600;
+            }
+            Text {
+                text: @tr("left today");
+                color: Theme.data.dock-widget-text-secondary;
+                font-size: root.height * 0.14;
+            }
+        }
+    }
+}
+
+// Today's sunrise and sunset where the weather is (from the weather widget's forecast).
+export component SunWidget inherits WidgetTile {
+    clicked => { LiveData.open-weather-panel(); }
+
+    HorizontalLayout {
+        alignment: center;
+        spacing: root.height * 0.14;
+        padding-left: root.height * 0.12;
+        padding-right: root.height * 0.12;
+
+        FluentIcon {
+            // "Sunny"
+            text: "\u{E706}";
+            font-size: root.height * 0.42;
+            color: #FFB13B;
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: root.height * 0.02;
+
+            for row in [
+                // "Arrow up" and "Arrow down"
+                { glyph: "\u{E74A}", time: LiveData.weather.sunrise },
+                { glyph: "\u{E74B}", time: LiveData.weather.sunset },
+            ]: HorizontalLayout {
+                spacing: root.height * 0.06;
+
+                FluentIcon {
+                    text: row.glyph;
+                    font-size: root.height * 0.15;
+                    color: Theme.data.dock-widget-text-secondary;
+                }
+                Text {
+                    text: row.time != "" ? row.time : "--:--";
+                    color: Theme.data.dock-widget-text;
+                    font-size: root.height * 0.19;
+                    font-weight: 600;
+                }
+            }
+        }
+    }
+}

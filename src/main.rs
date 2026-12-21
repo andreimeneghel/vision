@@ -94,6 +94,8 @@ const MOUSE_CHECK_INTERVAL: Duration = Duration::from_millis(16);
 const TOOLS_UPDATE_INTERVAL: Duration = Duration::from_millis(250);
 /// How often the clock, open apps, system numbers and Claude Code status are updated.
 const STATUS_UPDATE_INTERVAL: Duration = Duration::from_secs(1);
+/// Where the menu's "Buy me a coffee" button leads: the author's page there.
+const SUPPORT_PAGE: &str = "https://buymeacoffee.com/andreimeneghel";
 
 fn main() -> Result<()> {
     // `vision.exe claude-hook` is run by Claude Code on each event (see README): record it and exit.
@@ -524,6 +526,7 @@ impl App {
             .unwrap_or_default();
         window.set_theme_rows(menu::theme_rows(&theme_names));
         window.set_current_theme(current_settings.theme.as_str().into());
+        window.set_current_theme_name(theme::display_name(&current_settings.theme).into());
         window.set_language_rows(menu::language_rows());
         window.set_dock_size(
             settings::DockSize::ALL
@@ -531,7 +534,15 @@ impl App {
                 .position(|size| *size == current_settings.dock_size)
                 .unwrap_or(1) as i32,
         );
-        window.set_current_language(language::choice_for_setting(&current_settings.language) as i32);
+        let language_choice = language::choice_for_setting(&current_settings.language);
+        window.set_current_language(language_choice as i32);
+        window.set_current_language_name(
+            language::choices()
+                .get(language_choice)
+                .cloned()
+                .unwrap_or_default()
+                .into(),
+        );
         window.set_hide_taskbar(current_settings.hide_windows_taskbar);
         window.set_auto_hide_dock(current_settings.auto_hide_dock);
         window.set_show_island(current_settings.show_island);
@@ -687,6 +698,14 @@ fn connect_menu(app: &Rc<App>) {
     });
 
     window.on_quit(quit);
+
+    let app_for_support = Rc::clone(app);
+    window.on_support_clicked(move || {
+        app_for_support.menu.close();
+        if let Err(error) = shell::open(SUPPORT_PAGE) {
+            app_for_support.show_error("Could not open the support page", &error);
+        }
+    });
 
     let app_for_check = Rc::clone(app);
     window.on_check_for_updates(move || {

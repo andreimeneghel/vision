@@ -148,6 +148,8 @@ pub fn save_screenshots(folder: &Path, language: &str) -> Result<()> {
     .to_vec();
     menu.set_theme_rows(crate::menu::theme_rows(&theme_names));
     menu.set_current_theme("dark".into());
+    menu.set_current_theme_name(crate::theme::display_name("dark").into());
+    menu.set_current_language_name(crate::language::choices()[0].clone().into());
     menu.set_language_rows(crate::menu::language_rows());
     menu.set_current_language(crate::language::choice_for_setting(crate::language::AUTOMATIC) as i32);
     menu.set_hide_taskbar(true);
@@ -296,6 +298,7 @@ fn fill_live_data(live_data: &LiveData) {
         time: "14:05".into(),
         weekday: "THU".into(),
         day: 10,
+        minute_of_day: 14 * 60 + 5,
     });
     live_data.set_media(MediaInfo {
         available: true,
@@ -314,6 +317,8 @@ fn fill_live_data(live_data: &LiveData) {
         low: "18°".into(),
         condition: WeatherCondition::PartlyCloudy,
         is_day: true,
+        sunrise: "06:12".into(),
+        sunset: "20:47".into(),
         hours: ModelRc::new(VecModel::from(
             [
                 ("Now", "24°", WeatherCondition::PartlyCloudy),

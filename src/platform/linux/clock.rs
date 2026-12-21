@@ -9,6 +9,8 @@ pub struct Today {
     pub weekday: String,
     /// Day of the month, 1 to 31.
     pub day: u16,
+    /// Minutes since midnight, 0 to 1439: the clock widget's sky follows the time of day.
+    pub minute_of_day: u16,
 }
 
 /// `language` is a language code like "en" or "pt-BR", for the weekday name.
@@ -25,6 +27,7 @@ pub fn today(language: &str) -> Today {
         time: format!("{:02}:{:02}", now.tm_hour, now.tm_min),
         weekday: weekday_name(now.tm_wday as usize, language).to_owned(),
         day: now.tm_mday as u16,
+        minute_of_day: (now.tm_hour * 60 + now.tm_min) as u16,
     }
 }
 

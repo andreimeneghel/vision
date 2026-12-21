@@ -151,6 +151,127 @@ component MiniChip {
     }
 }
 
+// A setting with several choices, folded: its name and current value. Clicking it shows the
+// choices below it (one such list open at a time keeps the menu short).
+component PickerRow {
+    in property <string> label;
+    in property <string> value;
+    in property <bool> open;
+    in property <color> background;
+    in property <color> text-color;
+    in property <color> secondary-text-color;
+    callback clicked();
+
+    height: 30px;
+
+    Rectangle {
+        border-radius: 10px;
+        background: touch.has-hover || open ? root.background.brighter(0.2) : root.background;
+        animate background { duration: 120ms; }
+    }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 8px;
+
+        Text {
+            text: label;
+            color: text-color;
+            font-size: 11px;
+            font-weight: 600;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        Text {
+            text: value;
+            color: secondary-text-color;
+            font-size: 11px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        FluentIcon {
+            // "Chevron up" when open, "Chevron down" when folded.
+            text: open ? "\u{E70E}" : "\u{E70D}";
+            font-size: 9px;
+            color: secondary-text-color;
+        }
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+// A button of the grid at the bottom: an icon above its label.
+component ActionButton {
+    in property <string> glyph;
+    in property <string> label;
+    in property <color> background;
+    in property <color> color;
+    callback clicked();
+
+    height: 52px;
+    // All the buttons of a row share it equally, whatever their labels.
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+
+    Rectangle {
+        border-radius: 12px;
+        background: touch.has-hover ? root.background.brighter(0.25) : root.background;
+        animate background { duration: 120ms; }
+    }
+
+    VerticalLayout {
+        padding: 6px;
+        spacing: 3px;
+        alignment: center;
+
+        FluentIcon {
+            text: glyph;
+            font-size: 15px;
+            color: root.color;
+        }
+        Text {
+            text: label;
+            color: root.color;
+            font-size: 10px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+// A small round button with only an icon, for the footer.
+component FooterButton {
+    in property <string> glyph;
+    in property <color> color;
+    callback clicked();
+
+    width: 28px;
+    height: 28px;
+
+    Rectangle {
+        border-radius: self.height / 2;
+        background: touch.has-hover ? Theme.data.dock-widget-background : transparent;
+        animate background { duration: 100ms; }
+    }
+    FluentIcon {
+        text: glyph;
+        font-size: 12px;
+        color: root.color;
+    }
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
 // One language chip of the menu: its name and its index in the list of choices.
 export struct LanguageChoice {
     name: string,
@@ -174,6 +295,9 @@ export component MenuWindow inherits Window {
     // The themes, a few per row so they fit.
     in property <[[ThemeChoice]]> theme-rows;
     in property <string> current-theme;
+    // The names shown for the current theme and language, on their folded rows.
+    in property <string> current-theme-name;
+    in property <string> current-language-name;
     // "Automatic" first, then each language by its own name, a few per row so they fit;
     // `current-language` is an index in that whole list.
     in property <[[LanguageChoice]]> language-rows;
@@ -217,6 +341,7 @@ export component MenuWindow inherits Window {
     callback edit-settings();
     callback open-settings-folder();
     callback reload-settings();
+    callback support-clicked();
     callback quit();
     // Escape was pressed: Rust hides the menu.
     callback escape-pressed();
@@ -228,6 +353,10 @@ export component MenuWindow inherits Window {
     default-font-family: Theme.data.font-family;
     width: 312px;
     height: panel.height + 2 * shadow-space;
+
+    // Which folded list is open: "theme", "size", "language" or none.
+    private property <string> open-picker;
+    private property <length> quit-label-width: 130px;
 
     FocusScope {
         key-pressed(event) => {
@@ -447,120 +576,178 @@ export component MenuWindow inherits Window {
                 }
             }
 
-            // ---- Theme ----
+            // ---- Theme, dock size and language: folded, one list open at a time ----
             VerticalLayout {
                 spacing: 4px;
 
-                Text {
-                    text: @tr("Theme");
-                    color: secondary-text-color;
-                    font-size: 10px;
-                    font-weight: 600;
-                }
-                for row in theme-rows: HorizontalLayout {
-                    spacing: 4px;
-                    alignment: start;
-
-                    for theme in row: MiniChip {
-                        text: theme.name;
-                        selected: theme.id == current-theme;
-                        text-color: text-color;
-                        background: tile-background;
-                        clicked => { root.theme-chosen(theme.id); }
-                    }
-                }
-            }
-
-            // ---- Dock size ----
-            HorizontalLayout {
-                spacing: 4px;
-
-                Text {
-                    text: @tr("Dock size");
-                    color: secondary-text-color;
-                    font-size: 10px;
-                    font-weight: 600;
-                    vertical-alignment: center;
-                    horizontal-stretch: 1;
-                }
-                for size-name[index] in [@tr("Small"), @tr("Medium"), @tr("Large")]: MiniChip {
-                    text: size-name;
-                    selected: index == dock-size;
-                    text-color: text-color;
+                PickerRow {
+                    label: @tr("Theme");
+                    value: root.current-theme-name;
+                    open: root.open-picker == "theme";
                     background: tile-background;
-                    clicked => { root.dock-size-chosen(index); }
+                    text-color: text-color;
+                    secondary-text-color: secondary-text-color;
+                    clicked => { root.open-picker = root.open-picker == "theme" ? "" : "theme"; }
                 }
-            }
-
-            // ---- Language ----
-            VerticalLayout {
-                spacing: 4px;
-
-                Text {
-                    text: @tr("Language");
-                    color: secondary-text-color;
-                    font-size: 10px;
-                    font-weight: 600;
-                }
-                for row in language-rows: HorizontalLayout {
+                if root.open-picker == "theme": VerticalLayout {
                     spacing: 4px;
-                    alignment: start;
+                    padding-left: 4px;
+                    padding-bottom: 4px;
 
-                    for language in row: MiniChip {
-                        text: language.name;
-                        selected: language.index == current-language;
-                        text-color: text-color;
-                        background: tile-background;
-                        clicked => { root.language-chosen(language.index); }
+                    for row in theme-rows: HorizontalLayout {
+                        spacing: 4px;
+                        alignment: start;
+
+                        for theme in row: MiniChip {
+                            text: theme.name;
+                            selected: theme.id == current-theme;
+                            text-color: text-color;
+                            background: tile-background;
+                            clicked => { root.theme-chosen(theme.id); }
+                        }
                     }
                 }
-            }
 
-            Rectangle {
-                height: 1px;
-                background: Theme.data.dock-border;
+                PickerRow {
+                    label: @tr("Dock size");
+                    value: [@tr("Small"), @tr("Medium"), @tr("Large")][root.dock-size];
+                    open: root.open-picker == "size";
+                    background: tile-background;
+                    text-color: text-color;
+                    secondary-text-color: secondary-text-color;
+                    clicked => { root.open-picker = root.open-picker == "size" ? "" : "size"; }
+                }
+                if root.open-picker == "size": HorizontalLayout {
+                    spacing: 4px;
+                    padding-left: 4px;
+                    padding-bottom: 4px;
+                    alignment: start;
+
+                    for size-name[index] in [@tr("Small"), @tr("Medium"), @tr("Large")]: MiniChip {
+                        text: size-name;
+                        selected: index == dock-size;
+                        text-color: text-color;
+                        background: tile-background;
+                        clicked => { root.dock-size-chosen(index); }
+                    }
+                }
+
+                PickerRow {
+                    label: @tr("Language");
+                    value: root.current-language-name;
+                    open: root.open-picker == "language";
+                    background: tile-background;
+                    text-color: text-color;
+                    secondary-text-color: secondary-text-color;
+                    clicked => { root.open-picker = root.open-picker == "language" ? "" : "language"; }
+                }
+                if root.open-picker == "language": VerticalLayout {
+                    spacing: 4px;
+                    padding-left: 4px;
+                    padding-bottom: 4px;
+
+                    for row in language-rows: HorizontalLayout {
+                        spacing: 4px;
+                        alignment: start;
+
+                        for language in row: MiniChip {
+                            text: language.name;
+                            selected: language.index == current-language;
+                            text-color: text-color;
+                            background: tile-background;
+                            clicked => { root.language-chosen(language.index); }
+                        }
+                    }
+                }
             }
 
             // ---- Actions ----
-            VerticalLayout {
-                spacing: 0px;
+            HorizontalLayout {
+                spacing: 6px;
 
-                MenuRow {
+                ActionButton {
                     // "Grid"
                     glyph: "\u{E8A9}";
-                    label: @tr("Widgets…");
+                    label: @tr("Widgets");
+                    background: tile-background;
+                    color: text-color;
                     clicked => { root.open-widgets(); }
                 }
-                MenuRow {
+                ActionButton {
                     // "Edit"
                     glyph: "\u{E70F}";
-                    label: @tr("Edit settings");
+                    label: @tr("Settings");
+                    background: tile-background;
+                    color: text-color;
                     clicked => { root.edit-settings(); }
                 }
-                MenuRow {
-                    // "Folder"
-                    glyph: "\u{E8B7}";
-                    label: @tr("Open settings folder");
-                    clicked => { root.open-settings-folder(); }
-                }
-                MenuRow {
-                    // "Refresh"
-                    glyph: "\u{E72C}";
-                    label: @tr("Reload settings and theme");
-                    clicked => { root.reload-settings(); }
-                }
-                MenuRow {
+                ActionButton {
                     // "Sync"
                     glyph: "\u{E895}";
-                    label: @tr("Check for updates");
-                    detail: update-check-result;
+                    label: update-check-result != "" ? update-check-result : @tr("Updates");
+                    background: tile-background;
+                    color: text-color;
                     clicked => { root.check-for-updates(); }
+                }
+            }
+
+            // ---- Support: the author's Buy Me a Coffee page, with its own look ----
+            Rectangle {
+                height: 44px;
+                border-radius: 12px;
+                background: support-touch.has-hover ? #FFE740 : #FFDD00;
+                animate background { duration: 120ms; }
+
+                support-touch := TouchArea {
+                    clicked => { root.support-clicked(); }
+                }
+
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 10px;
+
+                    Image {
+                        source: @image-url("../assets/buymeacoffee-logo.svg");
+                        width: 18px;
+                        height: 26px;
+                        y: (parent.height - self.height) / 2;
+                    }
+                    Text {
+                        // The service's name, not translated.
+                        text: "Buy me a coffee";
+                        color: #0D0C22;
+                        font-size: 15px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            // ---- Footer ----
+            HorizontalLayout {
+                spacing: 2px;
+
+                FooterButton {
+                    // "Folder"
+                    glyph: "\u{E8B7}";
+                    color: secondary-text-color;
+                    clicked => { root.open-settings-folder(); }
+                }
+                FooterButton {
+                    // "Refresh"
+                    glyph: "\u{E72C}";
+                    color: secondary-text-color;
+                    clicked => { root.reload-settings(); }
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
                 }
                 MenuRow {
                     // "Power button"
                     glyph: "\u{E7E8}";
                     label: @tr("Quit Vision");
                     color: #FF6961;
+                    width: quit-label-width;
                     clicked => { root.quit(); }
                 }
             }

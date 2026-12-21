@@ -17,6 +17,7 @@ song playing, a timer or what Claude Code is doing.
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
 ![Ubuntu](https://img.shields.io/badge/Ubuntu-24.04%2B-E95420)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey.svg)](LICENSE)
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/andreimeneghel)
 
 <br>
 
@@ -173,8 +174,9 @@ shows the animations (`decoration`). Pull requests with new themes are welcome.
 ## Privacy
 
 Nothing about you leaves your computer. The weather sends only the city you set to
-[Open-Meteo](https://open-meteo.com) (with `city = "auto"`, the default, [ipwho.is](https://ipwho.is)
-finds your city from your internet address first), and the updater asks GitHub for the latest version number
+[Open-Meteo](https://open-meteo.com) (with `city = "auto"`, the default, your city comes first from Windows' location service, rounded to
+about 1 km and named by [BigDataCloud](https://www.bigdatacloud.com), or else from your internet address
+through [ipwho.is](https://ipwho.is)), and the updater asks GitHub for the latest version number
 (turn it off with `auto_update = false`). The clipboard history and the files list live in
 memory only, and Claude Code data stays in small files in Vision's settings folder.
 
@@ -199,3 +201,9 @@ The pictures here are drawn by `vision.exe screenshots docs/screenshots` with sa
 ## License
 
 [MIT](LICENSE). Vision is not affiliated with Apple or Anthropic.
+
+## Support
+
+If Vision is useful to you, you can support its development:
+
+<a href="https://buymeacoffee.com/andreimeneghel"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="48"></a>

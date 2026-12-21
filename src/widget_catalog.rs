@@ -93,7 +93,12 @@ pub fn catalog() -> Vec<WidgetInfo> {
             "\u{E74D}",
         ),
         // Time and productivity
-        entry(Item::Clock, tr("The time, with a soft backdrop"), Time, "\u{E916}"),
+        entry(
+            Item::Clock,
+            tr("The time on a sky that follows the hour"),
+            Time,
+            "\u{E916}",
+        ),
         entry(Item::Calendar, tr("Today's date, opens the calendar"), Time, "\u{E8A9}"),
         entry(
             Item::WorldClock { city: String::new() },
@@ -124,6 +129,18 @@ pub fn catalog() -> Vec<WidgetInfo> {
         entry(Item::Screenshot, tr("Takes a screenshot"), Shortcuts, "\u{E740}"),
         entry(Item::LockScreen, tr("Locks the computer"), Shortcuts, "\u{E72E}"),
         entry(Item::Calculator, tr("Opens the calculator"), Shortcuts, ""),
+        entry(
+            Item::SystemSettings,
+            tr("Opens the system settings"),
+            Shortcuts,
+            "\u{E713}",
+        ),
+        entry(
+            Item::ShowDesktop,
+            tr("Minimizes every window, click again to bring them back"),
+            Shortcuts,
+            "\u{E7C4}",
+        ),
         // Info
         entry(Item::Music, tr("What is playing, with controls"), Info, "\u{EC4F}"),
         entry(Item::Weather, tr("Temperature and sky where you are"), Info, ""),
@@ -139,7 +156,9 @@ pub fn catalog() -> Vec<WidgetInfo> {
             Info,
             "",
         ),
-        entry(Item::MoonPhase, tr("The phase of the moon tonight"), Info, ""),
+        entry(Item::MoonPhase, tr("The phase of the moon tonight"), Info, "\u{E708}"),
+        entry(Item::DayProgress, tr("How much of today has gone"), Time, ""),
+        entry(Item::Sun, tr("Today's sunrise and sunset"), Info, "\u{E706}"),
     ]
 }
 

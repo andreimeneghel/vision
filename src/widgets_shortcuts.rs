@@ -31,6 +31,8 @@ pub fn start(dock: &DockWindow) {
     });
     shortcuts_of_dock.on_open_screenshot(|| report("the screenshot tool", shortcuts::open_screenshot_tool()));
     shortcuts_of_dock.on_open_calculator(|| report("the Calculator", shortcuts::open_calculator()));
+    shortcuts_of_dock.on_open_settings(|| report("the settings", shortcuts::open_settings()));
+    shortcuts_of_dock.on_show_desktop(crate::platform::running_apps::toggle_desktop);
 
     let dock = dock.as_weak();
     thread::spawn(move || {

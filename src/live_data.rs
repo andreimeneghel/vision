@@ -60,6 +60,7 @@ impl LiveDataWriter {
                 time: today.time.as_str().into(),
                 weekday: today.weekday.as_str().into(),
                 day: i32::from(today.day),
+                minute_of_day: i32::from(today.minute_of_day),
             });
         });
     }
@@ -275,6 +276,8 @@ fn to_ui_weather(report: Option<&WeatherReport>) -> ui::WeatherInfo {
         high: format_temperature(report.today_high).into(),
         low: format_temperature(report.today_low).into(),
         is_day: report.is_day,
+        sunrise: report.sunrise.as_str().into(),
+        sunset: report.sunset.as_str().into(),
         condition: to_ui_condition(report.condition),
         hours: ModelRc::new(VecModel::from(
             report

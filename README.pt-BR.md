@@ -17,6 +17,7 @@ música tocando, um timer ou o que o Claude Code está fazendo.
 ![Windows 10 e 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
 ![Ubuntu](https://img.shields.io/badge/Ubuntu-24.04%2B-E95420)
 [![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-lightgrey.svg)](LICENSE)
+[![Me pague um café](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/andreimeneghel)
 
 <br>
 
@@ -175,7 +176,10 @@ mostra as animações (`decoration`). Pull requests com temas novos são bem-vin
 ## Privacidade
 
 Nada sobre você sai do seu computador. O clima envia só a cidade configurada ao
-[Open-Meteo](https://open-meteo.com), e o atualizador pergunta ao GitHub o número da versão mais
+[Open-Meteo](https://open-meteo.com) (com `city = "auto"`, o padrão, a cidade vem primeiro da
+localização do Windows, arredondada a cerca de 1 km e com o nome dado pelo
+[BigDataCloud](https://www.bigdatacloud.com), ou senão do seu endereço de internet pelo
+[ipwho.is](https://ipwho.is)), e o atualizador pergunta ao GitHub o número da versão mais
 recente (desligue com `auto_update = false`). O histórico da área de transferência e a lista de
 arquivos ficam só na memória, e os dados do Claude Code ficam em pequenos arquivos na
 pasta de configurações do Vision.
@@ -202,3 +206,9 @@ exemplo.
 ## Licença
 
 [MIT](LICENSE). O Vision não tem ligação com a Apple nem com a Anthropic.
+
+## Apoie
+
+Se o Vision é útil para você, dá para apoiar o desenvolvimento:
+
+<a href="https://buymeacoffee.com/andreimeneghel"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Me pague um café" height="48"></a>

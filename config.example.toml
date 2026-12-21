@@ -34,8 +34,9 @@ auto_hide_island = false
 auto_update = true
 
 [weather]
-# City for the weather widget. "auto" finds where you are from your internet address (ipwho.is,
-# free, no account); or write a city, like "Lisbon", and only its name is sent to open-meteo.com.
+# City for the weather widget. "auto" finds where you are from Windows' location service (the
+# position, rounded to about 1 km, is named by bigdatacloud.com), or else from your internet
+# address (ipwho.is); both free, no account. Or write a city, like "Lisbon", and only its name is sent to open-meteo.com.
 # Remove this line to turn weather requests off.
 city = "auto"
 # "celsius" or "fahrenheit".

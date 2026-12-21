@@ -42,8 +42,37 @@ pub fn file_path_for(target: &str) -> Option<String> {
     if Path::new(&expanded_target).exists() {
         return Some(expanded_target);
     }
+    if let Some(newer) = newer_version_of(Path::new(&expanded_target)) {
+        return Some(newer);
+    }
     // A bare program name such as "notepad.exe": look for it the way the command line would.
     find_program_in_search_path(&expanded_target)
+}
+
+/// Apps that update themselves (Discord, apps made with Squirrel...) keep each version in its own
+/// folder, like "Discord\phoenix-2.0.101321\Discord.exe", and delete the old one: a program
+/// pinned from the old folder is then found in the newest folder that has it.
+pub(super) fn newer_version_of(program: &Path) -> Option<String> {
+    let is_program = program
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("exe"));
+    let version_folder = program.parent()?;
+    let is_versioned = version_folder
+        .file_name()?
+        .to_string_lossy()
+        .chars()
+        .any(|character| character.is_ascii_digit());
+    if !is_program || !is_versioned {
+        return None;
+    }
+    let program_name = program.file_name()?;
+    std::fs::read_dir(version_folder.parent()?)
+        .ok()?
+        .flatten()
+        .map(|folder| folder.path().join(program_name))
+        .filter_map(|candidate| Some((candidate.metadata().ok()?.modified().ok()?, candidate)))
+        .max_by_key(|(modified, _)| *modified)
+        .map(|(_, newest)| newest.to_string_lossy().into_owned())
 }
 
 /// For "https", returns the path of the default web browser.

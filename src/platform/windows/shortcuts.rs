@@ -62,3 +62,8 @@ pub fn open_screenshot_tool() -> Result<()> {
 pub fn open_calculator() -> Result<()> {
     shell::open("calc.exe")
 }
+
+/// The Settings app.
+pub fn open_settings() -> Result<()> {
+    shell::open("ms-settings:")
+}

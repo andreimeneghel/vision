@@ -138,7 +138,8 @@ fn place_above(panel: HWND, anchor: PhysicalPosition) {
 
     let mut x = anchor.x - width / 2;
     let y = anchor.y - space_above_mouse - height;
-    if let Some(work_area) = screen::main_screen_work_area() {
+    // The screen the dock is on, which is not always the main one.
+    if let Some(work_area) = screen::active_screen_work_area() {
         x = x.clamp(work_area.left, (work_area.right - width).max(work_area.left));
     }
     if x == rectangle.left && y == rectangle.top {

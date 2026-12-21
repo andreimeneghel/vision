@@ -17,6 +17,8 @@ export global Shortcuts {
     callback open-downloads();
     callback open-screenshot();
     callback open-calculator();
+    callback open-settings();
+    callback show-desktop();
 }
 
 // The rounded tile behind every shortcut: lighter under the mouse; click, right-click and drag
@@ -191,5 +193,29 @@ export component CalculatorWidget inherits ShortcutTile {
         x: (root.width - self.width) / 2;
         y: (root.height - self.height) / 2;
         tint: Theme.data.dock-widget-text;
+    }
+}
+
+// Opens the system's Settings app.
+export component SystemSettingsWidget inherits ShortcutTile {
+    clicked => { Shortcuts.open-settings(); }
+
+    FluentIcon {
+        // "Settings" (a gear)
+        text: "\u{E713}";
+        font-size: root.height * 0.5;
+        color: Theme.data.dock-widget-text;
+    }
+}
+
+// Minimizes every window to show the desktop; a second click brings them back.
+export component ShowDesktopWidget inherits ShortcutTile {
+    clicked => { Shortcuts.show-desktop(); }
+
+    FluentIcon {
+        // A screen with an arrow down.
+        text: "\u{E7C4}";
+        font-size: root.height * 0.5;
+        color: Theme.data.dock-widget-text;
     }
 }

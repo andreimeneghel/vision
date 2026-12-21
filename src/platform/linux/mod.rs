@@ -15,6 +15,7 @@ pub mod file_drop;
 pub mod folders;
 pub mod icons;
 pub mod keyboard;
+pub mod location;
 pub mod media;
 pub mod notifications;
 pub mod running_apps;

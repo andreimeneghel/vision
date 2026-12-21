@@ -146,6 +146,10 @@ pub enum DockItemSettings {
     YearProgress,
     /// The phase of the moon tonight.
     MoonPhase,
+    /// How much of today has gone, as a ring.
+    DayProgress,
+    /// Today's sunrise and sunset where the weather is.
+    Sun,
     /// The Recycle Bin: click opens it; its right-click menu empties it.
     RecycleBin,
     /// The Downloads folder, with how many files arrived in the last 24 hours.
@@ -156,6 +160,10 @@ pub enum DockItemSettings {
     LockScreen,
     /// Opens the Calculator.
     Calculator,
+    /// Opens the system's Settings app.
+    SystemSettings,
+    /// Minimizes every window to show the desktop; a second click brings them back.
+    ShowDesktop,
     /// A stopwatch: click to start and pause, right-click or double-click to reset.
     Stopwatch,
     /// A Pomodoro timer: 25 minutes of focus, 5 of rest. Click to start and pause.

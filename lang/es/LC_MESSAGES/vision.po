@@ -227,6 +227,9 @@ msgstr "Fijar al dock"
 msgid "Close {} windows"
 msgstr "Cerrar {} ventanas"
 
+msgid "New window"
+msgstr "Nueva ventana"
+
 msgid "Close window"
 msgstr "Cerrar ventana"
 
@@ -548,8 +551,8 @@ msgstr "Batería, red, volumen e iconos ocultos"
 msgid "Open or empty the recycle bin"
 msgstr "Abre o vacía la papelera"
 
-msgid "The time, with a soft backdrop"
-msgstr "La hora, con un fondo suave"
+msgid "The time on a sky that follows the hour"
+msgstr "La hora sobre un cielo que sigue el momento del día"
 
 msgid "Today's date, opens the calendar"
 msgstr "La fecha de hoy, abre el calendario"
@@ -721,3 +724,37 @@ msgstr "días atrás"
 
 msgid "Click to write a note"
 msgstr "Haz clic para escribir una nota"
+
+msgid "Settings"
+msgstr "Ajustes"
+
+msgid "Updates"
+msgstr "Actualizaciones"
+
+
+msgid "Opens the system settings"
+msgstr "Abre la configuración del sistema"
+
+msgid "Minimizes every window, click again to bring them back"
+msgstr "Minimiza todas las ventanas; otro clic las devuelve"
+
+msgid "How much of today has gone"
+msgstr "Cuánto del día ya pasó"
+
+msgid "Today's sunrise and sunset"
+msgstr "Salida y puesta del sol de hoy"
+
+msgid "left today"
+msgstr "quedan hoy"
+
+msgid "Day progress"
+msgstr "Progreso del día"
+
+msgid "Sunrise and sunset"
+msgstr "Salida y puesta del sol"
+
+msgid "System settings"
+msgstr "Configuración del sistema"
+
+msgid "Show desktop"
+msgstr "Mostrar escritorio"

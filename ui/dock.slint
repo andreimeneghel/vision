@@ -10,13 +10,13 @@
 import { DockDecoration } from "dock_decorations.slint";
 import { Theme } from "theme.slint";
 import { LiveData } from "live_data.slint";
-import { CalculatorWidget, DownloadsWidget, LockScreenWidget, RecycleBinWidget, ScreenshotWidget } from "widgets_shortcuts.slint";
+import { CalculatorWidget, DownloadsWidget, LockScreenWidget, RecycleBinWidget, ScreenshotWidget, ShowDesktopWidget, SystemSettingsWidget } from "widgets_shortcuts.slint";
 import {
     CalendarWidget, ClaudeWidget, ClockWidget, DockItemTouchArea, MusicWidget, NetworkWidget, SeparatorWidget, StartButtonWidget,
     SystemWidget, TrayWidget, WeatherWidget,
 } from "dock_widgets.slint";
 import { CountdownWidget, NoteWidget, PomodoroWidget, StopwatchWidget, WorldClockWidget } from "widgets_time.slint";
-import { BatteryWidget, DiskWidget, MoonPhaseWidget, UptimeWidget, VolumeWidget, YearProgressWidget } from "widgets_system.slint";
+import { BatteryWidget, DayProgressWidget, DiskWidget, MoonPhaseWidget, SunWidget, UptimeWidget, VolumeWidget, YearProgressWidget } from "widgets_system.slint";
 
 export enum DockItemKind {
     app,
@@ -36,6 +36,8 @@ export enum DockItemKind {
     uptime,
     year-progress,
     moon-phase,
+    day-progress,
+    sun,
     stopwatch,
     pomodoro,
     countdown,
@@ -46,6 +48,8 @@ export enum DockItemKind {
     screenshot,
     lock-screen,
     calculator,
+    system-settings,
+    show-desktop,
 }
 
 export struct DockItem {
@@ -514,6 +518,42 @@ export component DockWindow inherits Window {
                 drag-ended => { root.item-drag-ended(index); }
             }
             if item.kind == DockItemKind.calculator: CalculatorWidget {
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
+            }
+            if item.kind == DockItemKind.system-settings: SystemSettingsWidget {
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
+            }
+            if item.kind == DockItemKind.show-desktop: ShowDesktopWidget {
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
+            }
+            if item.kind == DockItemKind.day-progress: DayProgressWidget {
+                width: item.resting-width * widget-scale(item.resting-center-x);
+                height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
+                animate width, height { duration: 90ms; easing: ease-out; }
+                being-dragged: root.dragged-row == index;
+                right-clicked => { root.item-right-clicked(index); }
+                drag-started => { root.dragged-row = index; }
+                drag-ended => { root.item-drag-ended(index); }
+            }
+            if item.kind == DockItemKind.sun: SunWidget {
                 width: item.resting-width * widget-scale(item.resting-center-x);
                 height: Theme.data.dock-icon-size * widget-scale(item.resting-center-x);
                 animate width, height { duration: 90ms; easing: ease-out; }

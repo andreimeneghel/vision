@@ -202,6 +202,8 @@ component SolidCloud inherits Rectangle {
 export component WeatherSky inherits Rectangle {
     in property <WeatherCondition> condition;
     in property <bool> is-day: true;
+    // How visible the drifting clouds are: lower behind text, so it stays easy to read.
+    in property <float> cloud-opacity: 1;
 
     private property <bool> clear: condition == WeatherCondition.clear;
     private property <bool> some-clouds: condition == WeatherCondition.partly-cloudy;
@@ -261,6 +263,7 @@ export component WeatherSky inherits Rectangle {
         y: parent.height * cloud.y;
         width: cloud-width;
         height: parent.height * cloud.size;
+        opacity: root.cloud-opacity;
         tone: grey || wet || snowing ? (is-day ? #C9D2DE : #7C879A) : (is-day ? #F1F6FC : #8E99B8);
         shade: grey || wet || snowing ? (is-day ? #A3AFBF : #5B667A) : (is-day ? #C5D4E8 : #66729A);
     }

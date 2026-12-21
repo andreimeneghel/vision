@@ -118,6 +118,9 @@ export struct WeatherInfo {
     condition: WeatherCondition,
     // False between sunset and sunrise: the dock widget shows a night sky.
     is-day: bool,
+    // Today's sunrise and sunset, for example "05:48"; empty when unknown.
+    sunrise: string,
+    sunset: string,
     hours: [WeatherHour],
     days: [WeatherDay],
 }
@@ -197,6 +200,8 @@ export struct DateInfo {
     // Short weekday name in the user's language, for example "THU" or "QUI".
     weekday: string,
     day: int,
+    // Minutes since midnight, 0 to 1439.
+    minute-of-day: int,
 }
 
 export global LiveData {

@@ -7,9 +7,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Once;
 use std::sync::atomic::{AtomicIsize, Ordering};
 
+use windows::Win32::Foundation::PROPERTYKEY;
 use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HWND, LPARAM, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
-use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
+use windows::Win32::Storage::EnhancedStorage::{
+    PKEY_AppUserModel_ID, PKEY_AppUserModel_RelaunchCommand, PKEY_AppUserModel_RelaunchDisplayNameResource,
+};
 use windows::Win32::Storage::FileSystem::{
     CreateFileW, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE, FILE_SHARE_READ,
     FILE_SHARE_WRITE, OPEN_EXISTING,
@@ -214,15 +217,46 @@ fn start_com() {
 
 /// The app id an app gave its window, if it gave one.
 fn app_id_of_window(window: HWND) -> Option<String> {
+    window_property(window, &PKEY_AppUserModel_ID)
+}
+
+/// A text property an app gave its window (app id, relaunch command...), if it gave one.
+fn window_property(window: HWND, key: &PROPERTYKEY) -> Option<String> {
     // SAFETY: any window handle is accepted; the text Windows allocates is copied, then freed.
     unsafe {
         let store: IPropertyStore = SHGetPropertyStoreForWindow(window).ok()?;
-        let value = store.GetValue(&PKEY_AppUserModel_ID).ok()?;
+        let value = store.GetValue(key).ok()?;
         let text = PropVariantToStringAlloc(&value).ok()?;
-        let app_id = text.to_string().ok();
+        let property = text.to_string().ok();
         CoTaskMemFree(Some(text.0.cast()));
-        app_id.filter(|app_id| !app_id.is_empty())
+        property.filter(|property| !property.is_empty())
     }
+}
+
+/// The program and name a window asks the taskbar to use for it. Steam's windows come from
+/// "steamwebhelper.exe" (no icon) with an app id Windows does not list, and name "steam.exe"
+/// and "Steam" this way.
+fn relaunch_of_window(window: HWND) -> Option<(PathBuf, Option<String>)> {
+    let program = program_in_command(&window_property(window, &PKEY_AppUserModel_RelaunchCommand)?)?;
+    // A name starting with "@" points into a program's resources: not readable text.
+    let name =
+        window_property(window, &PKEY_AppUserModel_RelaunchDisplayNameResource).filter(|name| !name.starts_with('@'));
+    Some((program, name))
+}
+
+/// The program a command line starts: `"C:\a b\x.exe" --flag` or `C:\a b\x.exe --flag`
+/// (Steam leaves the spaces unquoted), only when that file exists.
+fn program_in_command(command: &str) -> Option<PathBuf> {
+    let command = command.trim();
+    let program = match command.strip_prefix('"') {
+        Some(rest) => &rest[..rest.find('"')?],
+        None => {
+            let end = command.to_lowercase().find(".exe")? + ".exe".len();
+            &command[..end]
+        }
+    };
+    let program = PathBuf::from(program);
+    program.is_file().then_some(program)
 }
 
 /// The name Windows' Apps folder shows for an app, like "Nexus" or "Terminal". Remembered,
@@ -317,11 +351,24 @@ pub fn running_apps() -> Vec<RunningApp> {
         // Windows tells apart apps that share a program (Store apps, web apps installed from
         // Chrome or Edge, like Nexus) by the app id of their windows; a packaged program has
         // its own. The window host of Store apps is not one of them (see STORE_APP_HOST).
-        let app_id = app_id_of_window(window).or_else(|| {
+        let mut app_id = app_id_of_window(window).or_else(|| {
             (!is_store_app(&program_path))
                 .then(|| app_id_of_process(process_id))
                 .flatten()
         });
+        let mut program_path = program_path;
+        let mut relaunch_name = None;
+        // An app id Windows does not list gives no icon nor name: use the program the window
+        // names for relaunching it instead, as the taskbar does.
+        if app_id
+            .as_deref()
+            .is_some_and(|app_id| name_in_apps_folder(app_id).is_none())
+            && let Some((program, name)) = relaunch_of_window(window)
+        {
+            program_path = program;
+            app_id = None;
+            relaunch_name = name;
+        }
         match apps
             .iter_mut()
             .find(|app| app.program_path == program_path && app.app_id == app_id)
@@ -331,6 +378,7 @@ pub fn running_apps() -> Vec<RunningApp> {
                 name: app_id
                     .as_deref()
                     .and_then(name_in_apps_folder)
+                    .or(relaunch_name)
                     .unwrap_or_else(|| app_name(&program_path, window_title(window))),
                 app_id,
                 program_path,
@@ -421,6 +469,40 @@ pub fn activate_or_minimize(app: &RunningApp) {
             let _ = SetForegroundWindow(main_window);
         }
     }
+}
+
+thread_local! {
+    /// The windows the last "show desktop" minimized, front-most first, to bring them back.
+    static MINIMIZED_FOR_DESKTOP: RefCell<Vec<AppWindow>> = RefCell::default();
+}
+
+/// Shows the desktop by minimizing every open app's window, or brings them back when none is
+/// left open. Windows + D would also hide Vision's own windows, so the dock does it itself.
+pub fn toggle_desktop() {
+    // SAFETY: these calls accept any window handle; a closed window makes them do nothing.
+    let is_open = |window: &AppWindow| unsafe { !IsIconic(window.0).as_bool() };
+    let open: Vec<AppWindow> = running_apps()
+        .into_iter()
+        .flat_map(|app| app.windows)
+        .filter(is_open)
+        .collect();
+    if open.is_empty() {
+        let minimized = MINIMIZED_FOR_DESKTOP.take();
+        // The back-most first, so the one that was in front ends up in front again.
+        for window in minimized.iter().rev() {
+            // SAFETY: see above.
+            let _ = unsafe { ShowWindow(window.0, SW_RESTORE) };
+        }
+        if let Some(front) = minimized.first() {
+            front.activate();
+        }
+        return;
+    }
+    for window in &open {
+        // SAFETY: see above. SW_MINIMIZE also lets the next window take the focus.
+        let _ = unsafe { ShowWindow(window.0, SW_MINIMIZE) };
+    }
+    MINIMIZED_FOR_DESKTOP.set(open);
 }
 
 /// Asks every window of the app to close, like clicking its X. The app may still ask to save first.

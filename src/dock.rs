@@ -231,7 +231,20 @@ impl Dock {
 
     /// Called about once per second: updates the open apps and their dots.
     pub fn update_running_apps(&self) {
-        let running_apps = running_apps::running_apps();
+        let mut running_apps = running_apps::running_apps();
+        // Windows lists them front-most first; keep each app where it was, so clicking one does
+        // not move it. Newly opened apps go after the others.
+        {
+            let state = self.state.borrow();
+            running_apps.sort_by_key(|app| {
+                let target = app.pin_target();
+                state
+                    .running_apps
+                    .iter()
+                    .position(|known| known.pin_target() == target)
+                    .unwrap_or(usize::MAX)
+            });
+        }
         if self.state.borrow().running_apps == running_apps {
             return;
         }
@@ -619,6 +632,21 @@ impl Dock {
         // Last group: the app's windows, like the taskbar's menu.
         let mut window_choices: Vec<DockMenuChoice> = Vec::new();
         if let Some(app) = running_app {
+            // Starting the program again opens another window (a new browser window, for example),
+            // like clicking the taskbar button with Shift held.
+            // Store apps without an app id only have the shared window host to start (see `can_be_pinned`).
+            if running_apps::can_be_pinned(&app) {
+                let target = app.pin_target();
+                let dock = Rc::downgrade(self);
+                // "Add"
+                window_choices.push(DockMenuChoice::new("\u{E710}", tr("New window"), move || {
+                    if let Err(error) = shell::open(&target)
+                        && let Some(dock) = dock.upgrade()
+                    {
+                        (dock.report_error)(&format!("{target}: {error:#}"));
+                    }
+                }));
+            }
             let label = if app.windows.len() > 1 {
                 tr("Close {} windows").replace("{}", &app.windows.len().to_string())
             } else {
@@ -815,11 +843,15 @@ fn widget_kind(item: &DockItemSettings) -> DockItemKind {
         DockItemSettings::Uptime => DockItemKind::Uptime,
         DockItemSettings::YearProgress => DockItemKind::YearProgress,
         DockItemSettings::MoonPhase => DockItemKind::MoonPhase,
+        DockItemSettings::DayProgress => DockItemKind::DayProgress,
+        DockItemSettings::Sun => DockItemKind::Sun,
         DockItemSettings::RecycleBin => DockItemKind::RecycleBin,
         DockItemSettings::Downloads => DockItemKind::Downloads,
         DockItemSettings::Screenshot => DockItemKind::Screenshot,
         DockItemSettings::LockScreen => DockItemKind::LockScreen,
         DockItemSettings::Calculator => DockItemKind::Calculator,
+        DockItemSettings::SystemSettings => DockItemKind::SystemSettings,
+        DockItemSettings::ShowDesktop => DockItemKind::ShowDesktop,
         DockItemSettings::Stopwatch => DockItemKind::Stopwatch,
         DockItemSettings::Pomodoro => DockItemKind::Pomodoro,
         DockItemSettings::Countdown { .. } => DockItemKind::Countdown,
@@ -837,7 +869,9 @@ fn resting_width(kind: DockItemKind, icon_size: f32, wide_tray: bool) -> f32 {
         | DockItemKind::Downloads
         | DockItemKind::Screenshot
         | DockItemKind::LockScreen
-        | DockItemKind::Calculator => 1.0,
+        | DockItemKind::Calculator
+        | DockItemKind::SystemSettings
+        | DockItemKind::ShowDesktop => 1.0,
         DockItemKind::Separator => 0.25,
         DockItemKind::Music => 4.2,
         DockItemKind::Clock => 1.6,
@@ -850,6 +884,8 @@ fn resting_width(kind: DockItemKind, icon_size: f32, wide_tray: bool) -> f32 {
         DockItemKind::Uptime => 1.5,
         DockItemKind::YearProgress => 2.3,
         DockItemKind::MoonPhase => 3.2,
+        DockItemKind::DayProgress => 2.1,
+        DockItemKind::Sun => 2.1,
         DockItemKind::Tray if wide_tray => 1.8,
         DockItemKind::Tray => 1.3,
         DockItemKind::Stopwatch | DockItemKind::Countdown | DockItemKind::WorldClock => 1.9,
@@ -964,11 +1000,15 @@ pub(crate) fn widget_name(item: &DockItemSettings) -> &'static str {
         DockItemSettings::Uptime => "Uptime",
         DockItemSettings::YearProgress => "Year progress",
         DockItemSettings::MoonPhase => "Moon phase",
+        DockItemSettings::DayProgress => "Day progress",
+        DockItemSettings::Sun => "Sunrise and sunset",
         DockItemSettings::RecycleBin => "Recycle Bin",
         DockItemSettings::Downloads => "Downloads",
         DockItemSettings::Screenshot => "Screenshot",
         DockItemSettings::LockScreen => "Lock screen",
         DockItemSettings::Calculator => "Calculator",
+        DockItemSettings::SystemSettings => "System settings",
+        DockItemSettings::ShowDesktop => "Show desktop",
         DockItemSettings::Stopwatch => "Stopwatch",
         DockItemSettings::Pomodoro => "Pomodoro",
         DockItemSettings::Countdown { .. } => "Countdown",

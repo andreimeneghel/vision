@@ -64,3 +64,13 @@ pub fn open_calculator() -> Result<()> {
     }
     bail!("could not find a calculator")
 }
+
+/// The desktop's settings app.
+pub fn open_settings() -> Result<()> {
+    for program in ["gnome-control-center", "systemsettings", "xfce4-settings-manager"] {
+        if Command::new(program).spawn().is_ok() {
+            return Ok(());
+        }
+    }
+    bail!("could not find the settings app")
+}
